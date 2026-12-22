@@ -1,51 +1,152 @@
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/logo-dark.svg"><img src="docs/images/logo.svg" alt="Drivestead" width="360"></picture></p>
+
 # Drivestead
 
-A self-hosted tracker for vehicle fuel mileage, service and upgrades.
+Self-hosted vehicle expense tracker: fuel, service, upgrades and documents.
 
-> **Status: early development.** There is nothing to install yet. The features below are planned.
+A self-hosted web app for tracking what your vehicles cost to run: fuel, service, upgrades and upcoming maintenance. It ships as one small Docker container with an embedded database, is built for phones first, and puts security first.
 
-Drivestead keeps the full history of your vehicles on your own server. It runs as a single Docker container with a built-in database, and it's designed for logging a fill-up from your phone at the pump.
+<p align="center">
+  <img src="docs/images/dashboard-dark.png" alt="Dashboard with yearly cost, cost per mile, average MPG and a monthly cost chart" width="720"><br>
+  <img src="docs/images/fillup-mobile.png" alt="Mobile fill-up form" width="240">
+  <img src="docs/images/fuel-log-mobile.png" alt="Fuel log with MPG per fill-up" width="240">
+</p>
 
-## Planned features
+## Features
 
-- **Vehicles:** details, notes and photos for each vehicle
-- **Fuel logs:** accurate MPG that accounts for partial and missed fill-ups
-- **Service records:** work done, parts, costs and receipts
-- **Upgrades:** planned, installed and removed parts, with costs and photos
-- **Reminders:** by mileage, by date, or whichever comes first
-- **Dashboard:** MPG trends, cost per mile and spending by category
-- **Your data:** CSV export and full backups, including photos
-- **Mobile-first:** quick fill-up entry, light and dark mode, and add to home screen
+**Vehicles**
+- Track any number of vehicles. Each has photos, a cover image, VIN, plate, purchase details and notes.
+- Archive vehicles you've sold and keep their history.
 
-## Security goals
+**Fuel**
+- A one-tap fill-up screen with numeric keypads. It defaults to the current time and your last-used vehicle, and shows the previous odometer reading.
+- Enter any two of volume, price per unit and total, and the third is calculated.
+- Accurate economy: MPG (or L/100 km, km/L) is measured only between full fill-ups. Partial fills roll into the next full one, and a missed fill-up breaks the chain instead of skewing the numbers.
+- Track by odometer reading (the default) or by trip distance per fill-up. This is a per-user setting.
+- Optional station and fuel grade fields. Past entries are remembered for quick selection.
 
-- Login required, with no open registration
-- Argon2id password hashing, server-side sessions, CSRF protection and login rate limiting
-- Location data stripped from uploaded photos
-- Non-root container with a read-only filesystem, except for the data folder
-- Works behind a reverse proxy that handles HTTPS
-- Two-factor authentication and single sign-on (OIDC) planned for later
+**Service and upgrades**
+- Service records with the type, date, odometer, shop or DIY, cost, notes and a parts list. Attach receipts as photos or PDFs.
+- Service types you can extend, rename or hide.
+- A separate upgrades section for planned, installed and removed modifications, with cost, part numbers and photos.
 
-## Planned tech stack
+**Scheduled maintenance**
+- Schedule services by mileage, by date, or by whichever comes first. Recurring schedules roll forward automatically.
+- Logging a service of the linked type completes the reminder.
+- Each service shows as approaching, due or past due. You set the thresholds.
+- Mileage-based services get a predicted "due around" date, estimated from your recent driving, with a confidence level. Confident estimates can warn you before your next fill-up, and are always labelled as estimates.
+- Optional email reminders and phone or desktop push notifications when a service changes state, plus a weekly nudge while it's overdue.
+- A maintenance history PDF for a vehicle, with or without costs, to hand to a buyer.
 
-| Part | Technology |
+**Vehicle documents**
+- Keep the registration, insurance card, inspection, emissions test, title and other papers with each vehicle: number, issuer, issue and expiry dates, notes, and up to four photos or PDFs (front and back of a card, or pages).
+- Expiry reminders by email, in the same digest as scheduled services, using your lead time or a per-document "remind me N days before". Expiring documents also show on the dashboard.
+- People you share a vehicle with can view and save its documents. Only the owner adds, changes or deletes them, and only the owner gets the expiry emails.
+- Optionally save a document on your phone for offline use, so you can show your insurance card with no signal. It's off by default for each document and removed when you sign out.
+
+**Dashboard and reports**
+- Year-to-date spending, fuel spend, total cost per mile, fuel cost per mile, average economy and distance driven.
+- A monthly cost chart split into fuel, service and upgrades, with a table view, and a monthly economy trend.
+- Per-vehicle economy and cost per mile.
+- A year in review, and fuel prices compared by station.
+- CSV export for every record type.
+- Scheduled reports you design yourself: pick the metrics, vehicles (including ones shared with you) and period (last week, month, quarter or year, month or year to date, or the last N days), compare with the period before, and break it down per vehicle. They're emailed weekly, monthly, quarterly or yearly, or on demand, with an optional CSV, and every report sent is kept in its history.
+
+**Bring your history**
+- Import from Fuelly (fuel-up CSV) and LubeLogger (Fuel, Service, Repairs and Upgrades CSV exports, or a zip of them), with a preview, unit and locale detection, duplicate skipping and one-click undo.
+
+**Accounts and security**
+- Optional passkeys: sign in and confirm admin actions with Face ID, a fingerprint or a device PIN. Password and two-factor stay as the fallback.
+- Role-based access. The first account is the administrator, and only administrators create accounts. There is no open sign-up.
+- Two-factor sign-in with an authenticator app (TOTP) or emailed codes, plus one-time recovery codes.
+- Optional single sign-on with OpenID Connect or SAML 2.0. Local two-factor still applies after SSO.
+- Per-user settings: username, email, password, two-factor, units (US or metric), currency, time zone, fuel tracking mode and reminder thresholds.
+- A full audit log of security events.
+
+**API for other apps**
+- A documented REST API (OpenAPI 3.1) for scripts, home automation and AI assistants.
+- Administrators enable the API and issue keys. Each key is read-only or read-write, is tied to one user and must expire.
+
+**Operations**
+- One container with SQLite (WAL mode) and data in a single `/data` volume.
+- One-click full backup and restore from the admin page. A restore is verified first and then applied on an automatic restart.
+- Scheduled local backups (daily or weekly) to their own volume, each one read back and verified, with configurable retention (last N, weekly, monthly), optional passphrase encryption (age), and email alerts on failure.
+- Optional encrypted cloud copies to S3-compatible storage (Backblaze B2, Wasabi, AWS S3), with their own retention and restore from the bucket.
+- Works behind a reverse proxy, including on a sub-path such as `https://example.com/vet/`, with [tested examples](docs/REVERSE-PROXY.md) for Caddy, nginx, Nginx Proxy Manager, SWAG, Traefik and Cloudflare.
+- Installable as a PWA, with light and dark modes.
+- Images for amd64 and arm64.
+
+## Built with
+
+| Layer | Technology |
 |---|---|
-| Backend | Go |
-| Database | SQLite |
-| Frontend | TypeScript, React, Vite, Tailwind CSS, shadcn/ui |
-| Packaging | One Docker image for amd64 and arm64 |
+| Backend | Go, standard-library `net/http` routing, `log/slog` |
+| Database | SQLite in WAL mode via [modernc.org/sqlite](https://pkg.go.dev/modernc.org/sqlite) (pure Go, no CGO). Type-safe queries generated by [sqlc](https://sqlc.dev); migrations by [goose](https://github.com/pressly/goose), embedded and run on start |
+| Auth | Argon2id passwords, server-side sessions, RFC 6238 TOTP, [go-oidc](https://github.com/coreos/go-oidc), [crewjam/saml](https://github.com/crewjam/saml) |
+| Images | Magic-byte type checks, EXIF stripping and auto-rotation, thumbnails ([x/image](https://pkg.go.dev/golang.org/x/image), [gen2brain/heic](https://github.com/gen2brain/heic)) |
+| Frontend | TypeScript, React, Vite, Tailwind CSS, TanStack Query, React Hook Form + Zod, Recharts, lucide icons. Compiled and embedded in the Go binary |
+| Container | Multi-stage build on a distroless, non-root base image (about 35 MB) |
+| CI | Race-enabled tests, staticcheck, gosec, govulncheck, npm audit and Trivy image and filesystem scans |
 
-## Roadmap
+## Quick start
 
-- [ ] Project scaffold, Docker setup and database
-- [ ] Login and security
-- [ ] Vehicles and photos
-- [ ] Fuel logs and MPG
-- [ ] Service records and upgrades
-- [ ] Dashboard and reminders
-- [ ] Export, backups, two-factor authentication and OIDC
-- [ ] Security review
+```sh
+git clone https://github.com/Drivestead/drivestead.git
+cd drivestead
+cp .env.example .env          # set VET_BASE_URL at minimum
+docker compose up -d --build
+docker compose logs vet | grep -i "setup"   # one-time setup token
+```
+
+Open the URL you set as `VET_BASE_URL`, paste the setup token and create the administrator account.
+
+To try it on your own machine without HTTPS, set `VET_BASE_URL=http://localhost:8080` and `VET_PUBLISH=127.0.0.1:8080`.
+
+See [docs/SETUP.md](docs/SETUP.md) for the full guide. It covers every setting, reverse proxy examples, SSO, email, backups, upgrades and the admin command line.
+
+## Security
+
+Security is a primary design goal.
+
+**Container**
+- Runs as a non-root user with a read-only root filesystem.
+- Drops all Linux capabilities and sets `no-new-privileges`.
+
+**Web security**
+- A strict Content Security Policy with no inline scripts or styles.
+- Secure, HttpOnly session cookies with the `__Host-` prefix.
+- Optional "Keep me signed in on this device": a rotating, hashed device token in a path-scoped HttpOnly cookie, with a trusted-device list and one-tap revoke.
+- CSRF tokens plus origin checks.
+- Rate limiting and lockouts on sign-in.
+
+**Data protection**
+- Every query is scoped to the signed-in user.
+- Uploads are re-encoded and served only to their owner.
+- Stored secrets are encrypted with AES-256-GCM.
+
+See [SECURITY.md](SECURITY.md) for how data is protected and how to report a vulnerability.
+
+## Documentation
+
+- [Setup and operations](docs/SETUP.md)
+- [API](docs/API.md)
+- [Contributing](CONTRIBUTING.md)
+- [Architecture decisions](docs/DECISIONS.md)
+- [Changelog](CHANGELOG.md)
+
+## Development
+
+You need Go (the version in `go.mod`) and Node 26.
+
+```sh
+make web        # build the frontend into web/dist
+make run        # run on http://localhost:8080 with data in ./data
+make test lint  # Go and frontend tests, vet, staticcheck, typecheck, eslint
+make sec        # gosec, govulncheck, npm audit
+```
+
+For frontend work, run `npm run dev` in `web/`. It proxies `/api` to the Go server.
 
 ## License
 
-No license has been chosen yet. All rights reserved.
+Copyright (C) 2026 Drivestead (github.com/lv-michael). Licensed under the [GNU Affero General Public License v3.0 only](LICENSE), with no warranty. If you change Drivestead and let others use it over a network, set `VET_SOURCE_URL` to where they can get your source. The Drivestead name and logo are not covered by the license. See [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt).

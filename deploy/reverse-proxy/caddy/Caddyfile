@@ -1,0 +1,31 @@
+# File: deploy/reverse-proxy/caddy/Caddyfile
+# Drivestead behind Caddy. Guide: docs/REVERSE-PROXY.md#caddy
+#
+# App settings that go with this file:
+#   VET_BASE_URL=https://vet.example.com
+#   VET_TRUSTED_PROXIES=<Caddy's address or Docker network, e.g. 172.18.0.0/16>
+#
+# Caddy's defaults already fit Drivestead: automatic HTTPS and HTTP->HTTPS
+# redirect, Host passed through, X-Forwarded-For/-Proto/-Host set, request
+# bodies streamed (no size limit, no buffering) and no proxy timeouts that
+# would cut off a long backup download or restore upload.
+# Don't add security headers here: the app sends its own CSP, HSTS,
+# X-Frame-Options and friends, and a second copy can conflict.
+
+{
+	# Only when Caddy itself sits behind another proxy (Cloudflare's orange
+	# cloud, cloudflared, a load balancer). Without this, Caddy replaces the
+	# incoming X-Forwarded-For with its peer's address and every client shows
+	# up as that proxy. List the upstream proxy's ranges (for Cloudflare, the
+	# current list from https://www.cloudflare.com/ips/).
+	# servers {
+	#	trusted_proxies static 192.0.2.0/24 2001:db8::/32
+	#	trusted_proxies_strict
+	# }
+}
+
+vet.example.com {
+	# Container name and port on a shared Docker network, or 127.0.0.1:8080
+	# if the app publishes its port on the host.
+	reverse_proxy vet:8080
+}

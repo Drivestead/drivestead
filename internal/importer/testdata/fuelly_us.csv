@@ -1,0 +1,6 @@
+car_name,model,mpg,odometer,miles,gallons,price,city_percentage,fuelup_date,date_added,tags,notes,missed_fuelup,partial_fuelup,latitude,longitude,brand
+"Daily Driver","Toyota Tacoma",0,45012.0,0,15.201,3.459,50,2024-01-03,2024-01-03 23:53:49,"","First fill",0,0,,,"Shell"
+"Daily Driver","Toyota Tacoma",21.4,45330.0,318.0,14.862,3.399,50,2024-01-10,2024-01-10 18:02:11,"commute","",0,0,,,"Costco"
+"Daily Driver","Toyota Tacoma",0,45480.0,150.0,6.500,3.499,50,2024-01-14,2024-01-14 08:15:00,"","topped off",0,1,,,"Shell"
+"Daily Driver","Toyota Tacoma",22.0,45640.0,160.0,7.100,3.459,40,2024-01-18,2024-01-18 17:44:31,"","",0,0,,,"Shell"
+"Daily Driver","Toyota Tacoma",0,46301.0,661.0,15.900,3.299,60,2024-02-02,2024-02-02 12:00:00,"","forgot to log one",1,0,,,"=HYPERLINK(""http://x"")"

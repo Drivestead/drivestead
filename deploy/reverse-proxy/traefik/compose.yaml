@@ -1,0 +1,72 @@
+# File: deploy/reverse-proxy/traefik/compose.yaml
+# Drivestead behind Traefik v3 with Let's Encrypt. Guide: docs/REVERSE-PROXY.md#traefik
+# If Traefik already runs, copy the labels and the readTimeout flag only.
+#
+#   docker network create proxy
+#   docker compose up -d
+
+name: vet-traefik
+
+services:
+  traefik:
+    image: traefik:v3
+    restart: unless-stopped
+    command:
+      - --providers.docker=true
+      - --providers.docker.exposedbydefault=false
+      - --providers.docker.network=proxy
+      - --entrypoints.web.address=:80
+      - --entrypoints.web.http.redirections.entrypoint.to=websecure
+      - --entrypoints.web.http.redirections.entrypoint.scheme=https
+      - --entrypoints.websecure.address=:443
+      # Traefik v3 gives a client 60s to send the whole request, body
+      # included. That cuts off restore uploads on slower links.
+      - --entrypoints.websecure.transport.respondingTimeouts.readTimeout=30m
+      - --certificatesresolvers.le.acme.tlschallenge=true
+      - --certificatesresolvers.le.acme.email=admin@example.com
+      - --certificatesresolvers.le.acme.storage=/letsencrypt/acme.json
+      # Only when Traefik sits behind another proxy (Cloudflare's orange
+      # cloud, cloudflared, a load balancer). Without it Traefik replaces the
+      # incoming X-Forwarded-For and every client shows up as that proxy.
+      # For Cloudflare use the current list from https://www.cloudflare.com/ips/.
+      # - --entrypoints.websecure.forwardedHeaders.trustedIPs=192.0.2.0/24,2001:db8::/32
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      # Read-only, but the Docker socket is still root-equivalent; consider a
+      # socket proxy (e.g. tecnativa/docker-socket-proxy) in production.
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - letsencrypt:/letsencrypt
+    networks: [proxy]
+
+  vet:
+    image: ghcr.io/drivestead/drivestead:latest
+    restart: unless-stopped
+    environment:
+      VET_BASE_URL: https://vet.example.com
+      # The proxy network's subnet (docker network inspect proxy).
+      VET_TRUSTED_PROXIES: ${VET_TRUSTED_PROXIES:?set to the proxy network subnet}
+    volumes:
+      - vet-data:/data
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    user: "65532:65532"
+    networks: [proxy]
+    # No ports: Traefik reaches the app over the proxy network.
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.vet.rule=Host(`vet.example.com`)
+      - traefik.http.routers.vet.entrypoints=websecure
+      - traefik.http.routers.vet.tls.certresolver=le
+      - traefik.http.services.vet.loadbalancer.server.port=8080
+      # Don't attach a headers middleware with CSP/HSTS: the app sends its own.
+
+networks:
+  proxy:
+    external: true
+
+volumes:
+  letsencrypt:
+  vet-data:

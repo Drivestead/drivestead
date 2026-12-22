@@ -1,0 +1,18 @@
+# Changelog
+
+All notable changes to this project are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+First public release.
+
+### Added
+
+- Vehicles with photos, fill-ups with fuel economy, service records, upgrades and other expenses.
+- Scheduled service and document reminders by email and push notification.
+- Dashboard, insights, scheduled email reports and a maintenance history PDF.
+- Vehicle documents, with offline copies on a phone.
+- Sharing vehicles with other users.
+- Import from Fuelly and LubeLogger, and CSV export.
+- Passwords, two-factor codes, passkeys and single sign-on (OIDC and SAML).
+- Scheduled, verified backups, with optional encrypted copies in S3-compatible storage.

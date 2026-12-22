@@ -1,0 +1,29 @@
+# Build output
+/bin/
+/vet
+web/dist/*
+!web/dist/.gitkeep
+web/node_modules/
+web/.vite/
+coverage.out
+*.test
+
+# Local data and secrets
+/data/
+*.db
+*.db-wal
+*.db-shm
+.env
+secrets/
+*.pem
+*.key
+
+# Editors / OS
+.DS_Store
+.idea/
+.vscode/
+*.tsbuildinfo
+
+# Browser click-through tests
+e2e/node_modules/
+e2e/results/

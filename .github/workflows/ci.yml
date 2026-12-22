@@ -1,0 +1,100 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  workflow_call: # the release workflow runs these checks first
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GO_PKGS: ./cmd/... ./internal/... ./web
+  GOFLAGS: -tags=nodynamic
+
+jobs:
+  go:
+    name: Go (test, vet, lint, security)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-go@v7
+        with: { go-version-file: go.mod }
+      - name: Tests (race detector)
+        run: go test -race -count=1 $GO_PKGS
+      - name: go vet
+        run: go vet $GO_PKGS
+      - name: staticcheck
+        run: go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 $GO_PKGS
+      - name: gosec
+        # G104 (unchecked errors) is excluded: the remaining cases are best-effort cleanup.
+        # Every other suppression is an inline "#nosec <rule> -- reason".
+        run: go run github.com/securego/gosec/v2/cmd/gosec@v2.30.0 -quiet -exclude-generated -exclude=G104 -tags nodynamic ./cmd/... ./internal/...
+      - name: govulncheck
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 -tags nodynamic $GO_PKGS
+      - name: sqlc generated code is up to date
+        run: |
+          go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1 diff
+      - name: gofmt
+        run: test -z "$(gofmt -l cmd internal web/embed.go)"
+
+  web:
+    name: Frontend (typecheck, lint, test, audit)
+    runs-on: ubuntu-latest
+    defaults:
+      run: { working-directory: web }
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v7
+        with: { node-version: 26, cache: npm, cache-dependency-path: web/package-lock.json }
+      - run: npm ci --no-fund
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - run: npm audit --audit-level=moderate
+      - run: npm run build
+
+  image:
+    name: Container image (build + Trivy)
+    runs-on: ubuntu-latest
+    needs: [go, web]
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - name: Build
+        run: docker build --build-arg VERSION=ci-${GITHUB_SHA::7} -t vet:ci .
+      - name: Trivy filesystem scan (dependencies, secrets, misconfig)
+        # Pinned by commit SHA: trivy-action tags were hijacked in March 2026 (CVE-2026-33634).
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,secret,misconfig
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+          skip-dirs: web/node_modules
+      - name: Trivy image scan
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: vet:ci
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+      - name: Smoke test (hardened runtime)
+        run: |
+          docker run -d --name vet --read-only --cap-drop ALL --security-opt no-new-privileges:true \
+            -e VET_BASE_URL=http://localhost:8080 -p 127.0.0.1:8080:8080 vet:ci
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8080/readyz && break; sleep 1; done
+          curl -fsS http://127.0.0.1:8080/readyz
+          curl -fsSI http://127.0.0.1:8080/ | grep -i content-security-policy
+          docker logs vet 2>&1 | grep -q "FIRST-RUN SETUP"
+          docker rm -f vet

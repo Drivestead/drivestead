@@ -1,0 +1,1140 @@
+openapi: 3.1.0
+info:
+  title: Drivestead API
+  version: "1"
+  license:
+    name: GNU Affero General Public License v3.0 only
+    identifier: AGPL-3.0-only
+  description: |
+    Programmatic access to one user's vehicles, fuel, service, upgrades,
+    scheduled services and vehicle documents. Intended for scripts, home automation and AI assistants.
+
+    **Enabling.** An administrator turns the API on (Admin → API Access) and
+    creates keys. Every key belongs to one user, has a scope (`read` or
+    `write`) and an expiry of at most 365 days.
+
+    **Authentication.** Send `Authorization: Bearer vet_<prefix>_<secret>`.
+    Keys only reach the endpoints below. They can't use account, session or
+    admin endpoints, whatever the user's role.
+
+    **Units.** Money fields ending in `_cents` are integer cents in the user's
+    currency. Other money values are decimal currency units. Odometer values
+    are in the vehicle's `odometer_unit`. Volumes are in `volume_unit`.
+    Economy is in the user's `economy_unit`. Dates are `YYYY-MM-DD`;
+    timestamps are Unix seconds.
+
+    **Shared vehicles.** An administrator can share other users' vehicles
+    with a user, view only or with "log" access. A key acts as its user, so
+    it reaches exactly the vehicles that user can: their own plus any shared
+    with them. Each vehicle carries `access` (`owner`, `log` or `view`).
+    With `log` access a client can add fill-ups and service records, change
+    or delete only the entries its user created, attach receipts to those
+    entries, and mark scheduled services done. Everything else on a shared
+    vehicle is owner-only. Records carry `created_by`, `logged_by` and
+    `can_edit`. A read-scope key never writes, whatever the user's access.
+
+    **Errors.** Errors are JSON: `{"error": "..."}`. Validation errors return
+    422 with `{"error": "...", "fields": {"name": "message"}}`. An ID that
+    doesn't exist, or belongs to a vehicle the user can't reach, returns 404.
+    A vehicle the user can see but not change at that level returns 403 with
+    `code: "vehicle_access"`.
+
+    **Limits.** 600 requests a minute per client IP (burst 120). Repeated
+    invalid keys from one IP are locked out for 15 minutes.
+servers:
+  - url: /
+security:
+  - apiKey: []
+tags:
+  - name: Vehicles
+  - name: Fuel
+  - name: Service
+  - name: Upgrades
+  - name: Expenses
+  - name: Scheduled services
+  - name: Documents
+  - name: Reports
+  - name: Import
+
+paths:
+  /api/me:
+    get:
+      tags: [Reports]
+      summary: The key's user and unit preferences
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/User" } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /api/dashboard:
+    get:
+      tags: [Reports]
+      summary: Year-to-date totals, cost per distance, monthly costs and due services
+      parameters:
+        - { name: vehicle_id, in: query, schema: { type: integer }, description: Limit to one vehicle }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: object } } } }
+
+  /api/vehicles:
+    get:
+      tags: [Vehicles]
+      summary: List vehicles
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Vehicle" } } } } }
+    post:
+      tags: [Vehicles]
+      summary: Add a vehicle (write scope)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/VehicleInput" } } } }
+      responses:
+        "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/Vehicle" } } } }
+        "422": { $ref: "#/components/responses/Invalid" }
+
+  /api/vehicles/{id}:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    get:
+      tags: [Vehicles]
+      summary: Get a vehicle
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Vehicle" } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      tags: [Vehicles]
+      summary: Replace a vehicle's details (write scope)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/VehicleInput" } } } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Vehicle" } } } }
+    delete:
+      tags: [Vehicles]
+      summary: Delete a vehicle and all of its records (write scope)
+      responses:
+        "204": { description: Deleted }
+
+  /api/fuel/defaults:
+    get:
+      tags: [Fuel]
+      summary: Last readings per vehicle, the default and last-used vehicle, and remembered stations and fuel grades
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: object } } } }
+
+  /api/fuel/default-vehicle:
+    put:
+      tags: [Fuel]
+      summary: Choose the vehicle preselected for new fill-ups (write scope)
+      description: Send null to clear it. Needs log access to the vehicle.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, properties: { vehicle_id: { type: [integer, "null"] } } } } }
+      responses:
+        "204": { description: Saved }
+
+  /api/vehicles/{id}/fuel:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    get:
+      tags: [Fuel]
+      summary: Fill-ups with per-fill economy and a summary
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  logs: { type: array, items: { $ref: "#/components/schemas/FuelLog" } }
+                  summary: { $ref: "#/components/schemas/EconomySummary" }
+                  economy_unit: { type: string, enum: [mpg_us, l_100km, km_l] }
+    post:
+      tags: [Fuel]
+      summary: Log a fill-up (write scope)
+      description: |
+        Give any two of volume, price_per_unit and total_cost; the third is calculated.
+        The odometer or trip distance is sanity-checked against the vehicle's history
+        (lower than an earlier reading, implausible jump, economy far outside the
+        vehicle's range). A suspect reading is answered with 422 and code
+        "odometer_confirm"; resend with confirm_odometer=true to save anyway.
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/FuelInput" } } } }
+      responses:
+        "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/FuelSaved" } } } }
+        "422": { description: Validation failed, or odometer warnings need confirming, content: { application/json: { schema: { $ref: "#/components/schemas/OdometerConfirm" } } } }
+
+  /api/fuel/{id}:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    put:
+      tags: [Fuel]
+      summary: Edit a fill-up (write scope)
+      description: Odometer checks run again only if the date, reading, trip distance, volume or fill flags changed.
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/FuelInput" } } } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/FuelSaved" } } } }
+        "422": { description: Validation failed, or odometer warnings need confirming, content: { application/json: { schema: { $ref: "#/components/schemas/OdometerConfirm" } } } }
+    delete:
+      tags: [Fuel]
+      summary: Delete a fill-up (write scope)
+      responses:
+        "204": { description: Deleted }
+
+  /api/service-types:
+    get:
+      tags: [Service]
+      summary: List service types
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/ServiceType" } } } } }
+    post:
+      tags: [Service]
+      summary: Add a service type (write scope)
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [name], properties: { name: { type: string, maxLength: 80 } } } } } }
+      responses:
+        "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/ServiceType" } } } }
+
+  /api/service-types/{id}:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    delete:
+      tags: [Service]
+      summary: Delete a service type that nothing uses (write scope)
+      responses:
+        "204": { description: Deleted }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { description: In use by a service record or scheduled service }
+
+  /api/vehicles/{id}/service:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    get:
+      tags: [Service]
+      summary: Service records for a vehicle
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/ServiceRecord" } } } } }
+    post:
+      tags: [Service]
+      summary: Log a service (write scope)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/ServiceInput" } } } }
+      responses:
+        "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/ServiceRecord" } } } }
+
+  /api/service/{id}:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    put:
+      tags: [Service]
+      summary: Edit a service record (write scope)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/ServiceInput" } } } }
+      responses:
+        "200": { description: OK }
+    delete:
+      tags: [Service]
+      summary: Delete a service record (write scope)
+      responses:
+        "204": { description: Deleted }
+
+  /api/vehicles/{id}/upgrades:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    get:
+      tags: [Upgrades]
+      summary: Upgrades for a vehicle, plus categories in use
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  upgrades: { type: array, items: { $ref: "#/components/schemas/Upgrade" } }
+                  categories: { type: array, items: { type: string } }
+    post:
+      tags: [Upgrades]
+      summary: Add an upgrade (write scope)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/UpgradeInput" } } } }
+      responses:
+        "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/Upgrade" } } } }
+
+  /api/upgrades/{id}:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    put:
+      tags: [Upgrades]
+      summary: Edit an upgrade (write scope)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/UpgradeInput" } } } }
+      responses:
+        "200": { description: OK }
+    delete:
+      tags: [Upgrades]
+      summary: Delete an upgrade (write scope)
+      responses:
+        "204": { description: Deleted }
+
+  /api/expense-categories:
+    get:
+      tags: [Expenses]
+      summary: Your expense categories (insurance, tolls, ...), including hidden ones
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/ExpenseCategory" } } } } }
+    post:
+      tags: [Expenses]
+      summary: Add a category (write scope)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/ExpenseCategoryInput" } } } }
+      responses:
+        "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/ExpenseCategory" } } } }
+
+  /api/expense-categories/{id}:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    put:
+      tags: [Expenses]
+      summary: Rename, share or hide a category (write scope)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/ExpenseCategoryInput" } } } }
+      responses:
+        "200": { description: OK }
+
+  /api/vehicles/{id}/expenses:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    get:
+      tags: [Expenses]
+      summary: Other expenses for a vehicle, the categories you can use, and repeating expenses (owner only)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  access: { type: string, enum: [owner, log, view] }
+                  expenses: { type: array, items: { $ref: "#/components/schemas/Expense" } }
+                  categories: { type: array, items: { type: object, properties: { id: { type: integer }, name: { type: string }, shared: { type: boolean } } } }
+                  recurrences: { type: array, items: { $ref: "#/components/schemas/ExpenseRecurrence" } }
+    post:
+      tags: [Expenses]
+      summary: Add an expense (write scope)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/ExpenseInput" } } } }
+      responses:
+        "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/Expense" } } } }
+
+  /api/expenses/{id}:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    put:
+      tags: [Expenses]
+      summary: Edit an expense (write scope)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/ExpenseInput" } } } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Expense" } } } }
+    delete:
+      tags: [Expenses]
+      summary: Delete an expense and its receipts (write scope)
+      responses:
+        "204": { description: Deleted }
+
+  /api/vehicles/{id}/expense-recurrences:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    post:
+      tags: [Expenses]
+      summary: Add a repeating expense; entries already due are created at once (write scope, owner only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [category_id, amount_cents, interval_months, start_date]
+              properties:
+                category_id: { type: integer }
+                amount_cents: { type: integer, minimum: 0 }
+                interval_months: { type: integer, enum: [1, 3, 6, 12] }
+                start_date: { type: string, format: date, description: First payment; 1970 or later }
+                end_date: { type: [string, "null"], format: date, description: Last payment (optional) }
+                vendor: { type: [string, "null"] }
+                notes: { type: [string, "null"] }
+      responses:
+        "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/ExpenseRecurrence" } } } }
+
+  /api/expense-recurrences/{id}:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    put:
+      tags: [Expenses]
+      summary: Change category, amount, end date, vendor or notes; applies to entries added from now on (write scope)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [category_id, amount_cents]
+              properties:
+                category_id: { type: integer }
+                amount_cents: { type: integer, minimum: 0 }
+                end_date: { type: [string, "null"], format: date }
+                vendor: { type: [string, "null"] }
+                notes: { type: [string, "null"] }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/ExpenseRecurrence" } } } }
+    delete:
+      tags: [Expenses]
+      summary: Stop a repeating expense; entries it already created are kept (write scope)
+      responses:
+        "204": { description: Deleted }
+
+  /api/reminders:
+    get:
+      tags: [Scheduled services]
+      summary: All scheduled services with current status
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Reminder" } } } } }
+
+  /api/vehicles/{id}/reminders:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    get:
+      tags: [Scheduled services]
+      summary: Scheduled services for a vehicle
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Reminder" } } } } }
+    post:
+      tags: [Scheduled services]
+      summary: Schedule a service (write scope)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/ReminderInput" } } } }
+      responses:
+        "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/Reminder" } } } }
+
+  /api/reminders/{id}:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    put:
+      tags: [Scheduled services]
+      summary: Edit a scheduled service (write scope)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/ReminderInput" } } } }
+      responses:
+        "200": { description: OK }
+    delete:
+      tags: [Scheduled services]
+      summary: Delete a scheduled service (write scope)
+      responses:
+        "204": { description: Deleted }
+
+  /api/reminders/{id}/complete:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    post:
+      tags: [Scheduled services]
+      summary: Mark done; recurring schedules roll forward (write scope)
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                date: { type: string, format: date, description: Defaults to today in the user's time zone }
+                odometer: { type: integer, description: Defaults to the latest reading }
+      responses:
+        "200": { description: OK }
+
+  /api/documents:
+    get:
+      tags: [Documents]
+      summary: All vehicle documents with expiry status
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Document" } } } } }
+
+  /api/vehicles/{id}/documents:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    get:
+      tags: [Documents]
+      summary: Documents of a vehicle (registration, insurance card, inspection, ...)
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Document" } } } } }
+    post:
+      tags: [Documents]
+      summary: Add a document (write scope)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/DocumentInput" } } } }
+      responses:
+        "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/Document" } } } }
+
+  /api/documents/{id}:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    get:
+      tags: [Documents]
+      summary: One document
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Document" } } } }
+    put:
+      tags: [Documents]
+      summary: Edit a document; a new expiry date restarts expiry notices (write scope)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/DocumentInput" } } } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Document" } } } }
+    delete:
+      tags: [Documents]
+      summary: Delete a document and its files (write scope)
+      responses:
+        "204": { description: Deleted }
+
+  /api/documents/{id}/files:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    post:
+      tags: [Documents]
+      summary: Add a photo or PDF to a document, at most 4 per document (write scope)
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary, description: "JPEG, PNG, WebP, HEIC or PDF. Images are re-encoded without metadata." }
+      responses:
+        "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/DocumentFile" } } } }
+
+  /api/document-files/{id}/file:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    get:
+      tags: [Documents]
+      summary: Download a document file (sent with Cache-Control no-store)
+      responses:
+        "200": { description: The file, content: { image/jpeg: {}, image/png: {}, application/pdf: {} } }
+
+  /api/document-files/{id}/thumb:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    get:
+      tags: [Documents]
+      summary: JPEG thumbnail of an image file (404 for PDFs)
+      responses:
+        "200": { description: Thumbnail, content: { image/jpeg: {} } }
+
+  /api/document-files/{id}:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    delete:
+      tags: [Documents]
+      summary: Delete one file of a document (write scope)
+      responses:
+        "204": { description: Deleted }
+
+  /api/export/{kind}:
+    get:
+      tags: [Reports]
+      summary: CSV export of one record type
+      parameters:
+        - { name: kind, in: path, required: true, schema: { type: string, enum: [vehicles, fuel, service, upgrades, expenses, reminders] } }
+      responses:
+        "200": { description: CSV file, content: { text/csv: { schema: { type: string } } } }
+
+  /api/insights/fuel-prices:
+    get:
+      tags: [Reports]
+      summary: Fuel prices by station, compared with other stations within 30 days
+      parameters:
+        - { name: vehicle_id, in: query, schema: { type: integer }, description: Limit to one vehicle }
+        - { name: grade, in: query, schema: { type: string }, description: Limit to one fuel grade }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: object } } } }
+
+  /api/insights/year:
+    get:
+      tags: [Reports]
+      summary: Year in review, compared with the year before
+      parameters:
+        - { name: year, in: query, schema: { type: integer }, description: Defaults to the current year }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: object } } } }
+
+  /api/vehicles/{id}/history.pdf:
+    get:
+      tags: [Service]
+      summary: Maintenance history as a PDF
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { name: costs, in: query, schema: { type: string, enum: ["1"] }, description: Include costs }
+        - { name: vin, in: query, schema: { type: string, enum: ["1"] }, description: Include the VIN }
+        - { name: notes, in: query, schema: { type: string, enum: ["1"] }, description: Include service notes }
+      responses:
+        "200": { description: PDF file, content: { application/pdf: { schema: { type: string, format: binary } } } }
+
+  /api/reports:
+    get:
+      tags: [Reports]
+      summary: List saved reports, the metric catalogue and whether email delivery is ready
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  reports: { type: array, items: { $ref: "#/components/schemas/Report" } }
+                  catalogue: { type: array, items: { $ref: "#/components/schemas/ReportMetric" } }
+                  groups: { type: array, items: { type: string } }
+                  email_ready: { type: boolean }
+                  email_note: { type: string, description: Why reports can't be emailed yet, if they can't }
+                  timezone: { type: string }
+                  max_reports: { type: integer }
+    post:
+      tags: [Reports]
+      summary: Create a report (write scope)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/ReportInput" } } } }
+      responses:
+        "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/Report" } } } }
+        "409": { description: Report limit reached }
+        "422": { $ref: "#/components/responses/Invalid" }
+
+  /api/reports/preview:
+    post:
+      tags: [Reports]
+      summary: Compute an unsaved report definition now; nothing is stored or sent (write scope)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/ReportInput" } } } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/ReportResult" } } } }
+        "422": { $ref: "#/components/responses/Invalid" }
+
+  /api/reports/{id}:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    get:
+      tags: [Reports]
+      summary: Get one report
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Report" } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      tags: [Reports]
+      summary: Replace a report's settings; the next send time is recomputed (write scope)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/ReportInput" } } } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Report" } } } }
+    delete:
+      tags: [Reports]
+      summary: Delete a report and its history (write scope)
+      responses:
+        "204": { description: Deleted }
+
+  /api/reports/{id}/send:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    post:
+      tags: [Reports]
+      summary: Generate the report now and email it to the owner's verified address (write scope, rate limited)
+      responses:
+        "200": { description: The stored run, content: { application/json: { schema: { $ref: "#/components/schemas/ReportRun" } } } }
+        "429": { description: Too many sends }
+
+  /api/reports/{id}/runs:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    get:
+      tags: [Reports]
+      summary: Report history, newest first (the last 36 are kept)
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/ReportRun" } } } } }
+
+  /api/report-runs/{id}:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    get:
+      tags: [Reports]
+      summary: One generated report, with its result snapshot
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/ReportRun" } } } }
+
+  /api/report-runs/{id}/csv:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    get:
+      tags: [Reports]
+      summary: One generated report as CSV (one row per scope and metric)
+      responses:
+        "200": { description: CSV file, content: { text/csv: { schema: { type: string } } } }
+
+  /api/import/preview:
+    post:
+      tags: [Import]
+      summary: Parse a Fuelly or LubeLogger export and report what would be imported (writes nothing)
+      description: |
+        Multipart upload with two parts: `file` (a CSV, or a zip of CSVs, at most 20 MB) and
+        `options` (JSON). Rows already in Drivestead are reported as duplicates. One import runs at a
+        time on the server; a busy server answers 429 with `Retry-After`.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, options]
+              properties:
+                file: { type: string, format: binary }
+                options: { $ref: "#/components/schemas/ImportOptions" }
+      responses:
+        "200": { description: Preview with detected formats, per-file column mapping, counts and up to 300 rows }
+        "413": { description: File too large }
+        "422": { $ref: "#/components/responses/Invalid" }
+        "429": { description: Another import is running }
+  /api/import/commit:
+    post:
+      tags: [Import]
+      summary: Import the same upload; only new rows are inserted, in one transaction (write scope)
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, options]
+              properties:
+                file: { type: string, format: binary }
+                options: { $ref: "#/components/schemas/ImportOptions" }
+      responses:
+        "201": { description: Imported; returns the batch and counts }
+        "409": { description: Data changed during the import; preview again }
+        "422": { description: Nothing new to import, or the file can't be read }
+  /api/imports:
+    get:
+      tags: [Import]
+      summary: The 50 most recent imports, with how many of their rows still exist
+      responses:
+        "200": { description: OK }
+  /api/imports/{id}:
+    delete:
+      tags: [Import]
+      summary: Undo an import, deleting the rows it created that still exist (write scope)
+      parameters: [{ $ref: "#/components/parameters/id" }]
+      responses:
+        "200": { description: Rows removed, by type }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { description: Already undone }
+
+components:
+  securitySchemes:
+    apiKey:
+      type: http
+      scheme: bearer
+      description: "API key created by an administrator: vet_<prefix>_<secret>"
+  parameters:
+    id: { name: id, in: path, required: true, schema: { type: integer, minimum: 1 } }
+  responses:
+    Unauthorized: { description: "Missing, invalid, expired or revoked key", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    NotFound: { description: Not found (or not yours), content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    Invalid: { description: Validation failed, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  schemas:
+    ImportOptions:
+      type: object
+      additionalProperties: false
+      properties:
+        source: { type: string, enum: [auto, fuelly, lubelogger] }
+        kind: { type: string, enum: [auto, service, repair, upgrade], description: "Fallback for LubeLogger record CSVs whose file name doesn't say which tab they came from" }
+        file_kinds: { type: object, additionalProperties: { type: string, enum: [service, repair, upgrade, skip] }, description: "Choice per CSV file name; wins over detection. Commit is refused while any file's type is unknown." }
+        date_order: { type: string, enum: [auto, mdy, dmy] }
+        decimal: { type: string, enum: [auto, dot, comma] }
+        volume_unit: { type: string, enum: [auto, gal_us, gal_uk, l] }
+        distance_unit: { type: string, enum: [auto, mi, km] }
+        vehicle_id: { type: integer, description: Vehicle to import into }
+        vehicle_map: { type: object, additionalProperties: { type: integer }, description: "Vehicle name in the file -> vehicle id; 0 skips that vehicle" }
+        mark_gap: { type: boolean, default: true, description: "Flag the first imported fill-up after one already in Drivestead as missed-previous" }
+        performed_by: { type: string, enum: [shop, diy], default: shop }
+    Error:
+      type: object
+      properties:
+        error: { type: string }
+        fields: { type: object, additionalProperties: { type: string } }
+    User:
+      type: object
+      properties:
+        id: { type: integer }
+        username: { type: string }
+        distance_unit: { type: string, enum: [mi, km] }
+        volume_unit: { type: string, enum: [gal_us, l] }
+        economy_unit: { type: string, enum: [mpg_us, l_100km, km_l] }
+        currency: { type: string, example: USD }
+        timezone: { type: string, example: America/Chicago }
+        fuel_tracking: { type: string, enum: [odometer, trip] }
+    Vehicle:
+      type: object
+      properties:
+        id: { type: integer }
+        year: { type: [integer, "null"] }
+        make: { type: string }
+        model: { type: string }
+        trim: { type: [string, "null"] }
+        vin: { type: [string, "null"] }
+        plate: { type: [string, "null"] }
+        odometer_unit: { type: string, enum: [mi, km] }
+        purchase_date: { type: [string, "null"], format: date }
+        purchase_price_cents: { type: [integer, "null"] }
+        purchase_odometer: { type: [integer, "null"] }
+        notes: { type: [string, "null"] }
+        archived: { type: boolean }
+        cover_attachment_id: { type: [integer, "null"] }
+        current_odometer: { type: integer, description: Highest reading across all records }
+        access: { type: string, enum: [owner, log, view], description: "The caller's level on this vehicle" }
+        owner_username: { type: string, description: Set when the caller isn't the owner. Purchase price and date are then null. }
+        shared_with:
+          type: array
+          description: Owner only, on GET /api/vehicles/{id}. Everyone else who can reach the vehicle.
+          items:
+            type: object
+            properties:
+              user_id: { type: integer }
+              username: { type: string }
+              level: { type: string, enum: [log, view] }
+              disabled: { type: boolean }
+    VehicleInput:
+      type: object
+      required: [make, model, odometer_unit]
+      properties:
+        year: { type: [integer, "null"] }
+        make: { type: string, maxLength: 60 }
+        model: { type: string, maxLength: 60 }
+        trim: { type: [string, "null"] }
+        vin: { type: [string, "null"], maxLength: 17 }
+        plate: { type: [string, "null"] }
+        odometer_unit: { type: string, enum: [mi, km] }
+        purchase_date: { type: [string, "null"], format: date }
+        purchase_price_cents: { type: [integer, "null"] }
+        purchase_odometer: { type: [integer, "null"] }
+        notes: { type: [string, "null"] }
+        archived: { type: boolean }
+    FuelLog:
+      type: object
+      properties:
+        id: { type: integer }
+        created_by: { type: [integer, "null"], description: "User who entered it; null if that account was deleted" }
+        logged_by: { type: string, description: Username of created_by }
+        can_edit: { type: boolean, description: Whether the caller may change or delete it }
+        vehicle_id: { type: integer }
+        filled_at: { type: integer, description: Unix seconds }
+        odometer: { type: [integer, "null"] }
+        trip_distance: { type: [number, "null"] }
+        volume: { type: number }
+        volume_unit: { type: string, enum: [gal_us, l] }
+        price_per_unit: { type: number }
+        total_cost: { type: number }
+        total_cost_cents: { type: integer }
+        is_full: { type: boolean }
+        missed_previous: { type: boolean }
+        station: { type: [string, "null"] }
+        fuel_grade: { type: [string, "null"] }
+        notes: { type: [string, "null"] }
+        economy: { type: [number, "null"], description: Set on a full fill that closes a measured segment }
+        segment_distance: { type: [number, "null"] }
+        receipts:
+          type: array
+          description: Receipt attachments linked to this fill-up (list endpoint only; empty elsewhere)
+          items: { type: object, properties: { id: { type: integer }, has_thumb: { type: boolean } } }
+    FuelInput:
+      type: object
+      required: [filled_at, volume_unit]
+      properties:
+        filled_at: { type: integer }
+        odometer: { type: [integer, "null"], description: Required in odometer mode }
+        trip_distance: { type: [number, "null"], description: Required in trip mode }
+        volume: { type: [number, "null"] }
+        volume_unit: { type: string, enum: [gal_us, l] }
+        price_per_unit: { type: [number, "null"] }
+        total_cost: { type: [number, "null"] }
+        is_full: { type: boolean }
+        missed_previous: { type: boolean, description: A fill-up before this one wasn't logged }
+        station: { type: [string, "null"], maxLength: 80 }
+        fuel_grade: { type: [string, "null"], maxLength: 80 }
+        notes: { type: [string, "null"] }
+        confirm_odometer: { type: boolean, description: Save even though the odometer checks raised warnings }
+    FuelSaved:
+      type: object
+      properties:
+        log: { $ref: "#/components/schemas/FuelLog" }
+        warnings: { type: array, items: { type: string }, description: Odometer warnings that were confirmed, if any }
+    OdometerConfirm:
+      type: object
+      properties:
+        error: { type: string }
+        code: { type: string, description: '"odometer_confirm" when only confirmation is needed' }
+        fields: { type: object, additionalProperties: { type: string } }
+        warnings:
+          type: array
+          items:
+            type: object
+            properties:
+              field: { type: string, enum: [odometer, trip_distance] }
+              code: { type: string, enum: [odometer_lower, odometer_higher_than_later, odometer_below_purchase, odometer_jump, trip_jump, trip_mismatch, economy_high, economy_low] }
+              message: { type: string }
+    EconomySummary:
+      type: object
+      properties:
+        segments: { type: integer }
+        distance: { type: number }
+        liters: { type: number }
+        last: { type: [number, "null"] }
+        average: { type: [number, "null"] }
+        best: { type: [number, "null"] }
+        worst: { type: [number, "null"] }
+        cost_per_distance: { type: [number, "null"] }
+    ServiceType:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        archived: { type: boolean }
+    Part:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string }
+        brand: { type: [string, "null"] }
+        part_number: { type: [string, "null"] }
+        quantity: { type: integer, minimum: 1 }
+        unit_cost_cents: { type: [integer, "null"] }
+    ServiceRecord:
+      type: object
+      properties:
+        id: { type: integer }
+        vehicle_id: { type: integer }
+        service_type_id: { type: integer }
+        type_name: { type: string }
+        service_date: { type: string, format: date }
+        odometer: { type: [integer, "null"] }
+        performed_by: { type: string, enum: [diy, shop] }
+        shop_name: { type: [string, "null"] }
+        cost_cents: { type: integer }
+        notes: { type: [string, "null"] }
+        parts: { type: array, items: { $ref: "#/components/schemas/Part" } }
+    ServiceInput:
+      type: object
+      required: [service_type_id, service_date, performed_by]
+      properties:
+        service_type_id: { type: integer }
+        service_date: { type: string, format: date }
+        odometer: { type: [integer, "null"] }
+        performed_by: { type: string, enum: [diy, shop] }
+        shop_name: { type: [string, "null"] }
+        cost_cents: { type: integer }
+        notes: { type: [string, "null"] }
+        parts: { type: array, items: { $ref: "#/components/schemas/Part" } }
+        complete_reminders: { type: boolean, description: Complete open scheduled services of this type on the vehicle }
+    Upgrade:
+      allOf:
+        - $ref: "#/components/schemas/UpgradeInput"
+        - type: object
+          properties:
+            id: { type: integer }
+            vehicle_id: { type: integer }
+    UpgradeInput:
+      type: object
+      required: [category, name, status]
+      properties:
+        category: { type: string }
+        name: { type: string }
+        brand: { type: [string, "null"] }
+        part_number: { type: [string, "null"] }
+        cost_cents: { type: [integer, "null"] }
+        status: { type: string, enum: [planned, installed, removed] }
+        install_date: { type: [string, "null"], format: date }
+        install_odometer: { type: [integer, "null"] }
+        removed_date: { type: [string, "null"], format: date }
+        removed_odometer: { type: [integer, "null"] }
+        notes: { type: [string, "null"] }
+    ExpenseCategory:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        shared: { type: boolean, description: People a vehicle is shared with can see and add expenses in this category }
+        archived: { type: boolean }
+    ExpenseCategoryInput:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, maxLength: 80 }
+        shared: { type: boolean }
+        archived: { type: boolean }
+    ExpenseInput:
+      type: object
+      required: [category_id, expense_date, amount_cents]
+      properties:
+        category_id: { type: integer }
+        expense_date: { type: string, format: date }
+        amount_cents: { type: integer, minimum: 0 }
+        odometer: { type: [integer, "null"] }
+        vendor: { type: [string, "null"] }
+        notes: { type: [string, "null"] }
+    Expense:
+      allOf:
+        - $ref: "#/components/schemas/ExpenseInput"
+        - type: object
+          properties:
+            id: { type: integer }
+            vehicle_id: { type: integer }
+            category_name: { type: string }
+            recurrence_id: { type: [integer, "null"] }
+            recurring: { type: boolean, description: Created by a repeating expense }
+            created_by: { type: [integer, "null"], description: "User who entered it; null for repeating entries or if that account was deleted" }
+            logged_by: { type: string, description: Username of created_by }
+            can_edit: { type: boolean, description: Whether the caller may change or delete it }
+    ExpenseRecurrence:
+      type: object
+      properties:
+        id: { type: integer }
+        vehicle_id: { type: integer }
+        category_id: { type: integer }
+        category_name: { type: string }
+        amount_cents: { type: integer }
+        interval_months: { type: integer, enum: [1, 3, 6, 12] }
+        start_date: { type: string, format: date }
+        end_date: { type: [string, "null"], format: date }
+        next_date: { type: [string, "null"], format: date, description: Null once finished }
+        vendor: { type: [string, "null"] }
+        notes: { type: [string, "null"] }
+    Reminder:
+      type: object
+      properties:
+        id: { type: integer }
+        vehicle_id: { type: integer }
+        vehicle_name: { type: string }
+        title: { type: string }
+        service_type_id: { type: [integer, "null"] }
+        due_mode: { type: string, enum: [distance, date, either] }
+        due_odometer: { type: [integer, "null"] }
+        due_date: { type: [string, "null"], format: date }
+        interval_distance: { type: [integer, "null"] }
+        interval_months: { type: [integer, "null"] }
+        completed: { type: boolean }
+        notes: { type: [string, "null"] }
+        status: { type: string, enum: [ok, upcoming, due, overdue] }
+        distance_remaining: { type: [integer, "null"], description: From the last recorded odometer reading }
+        days_remaining: { type: [integer, "null"] }
+        odometer_unit: { type: string }
+        status_estimated: { type: boolean, description: "True when status comes from the mileage projection, not a recorded reading. Clients must label such a status as estimated." }
+        estimate:
+          description: Mileage projection for an open distance-based schedule, or null when none applies.
+          oneOf:
+            - { type: "null" }
+            - $ref: "#/components/schemas/ReminderEstimate"
+        estimate_unavailable:
+          type: string
+          enum: [archived, too_few, short_history, stale, not_driven]
+          description: Why an open distance-based schedule has no projection. Omitted otherwise.
+    ReminderEstimate:
+      type: object
+      properties:
+        due_date: { type: string, format: date, description: Predicted date the due odometer is reached }
+        days_remaining: { type: integer, description: Negative when it has probably already passed }
+        distance_remaining: { type: integer, description: From today's estimated odometer }
+        odometer: { type: integer, description: Estimated odometer today }
+        rate_per_day: { type: number }
+        confidence: { type: string, enum: [high, medium, low], description: Only medium and high can change status }
+        reason: { type: string, enum: [few_readings, short_history, irregular, aging_readings] }
+        readings: { type: integer }
+        span_days: { type: integer }
+        last_reading_date: { type: string, format: date }
+    ReminderInput:
+      type: object
+      required: [title, due_mode]
+      properties:
+        title: { type: string, maxLength: 120 }
+        service_type_id: { type: [integer, "null"] }
+        due_mode: { type: string, enum: [distance, date, either], description: "either = whichever comes first; needs both due_odometer and due_date" }
+        due_odometer: { type: [integer, "null"] }
+        due_date: { type: [string, "null"], format: date }
+        interval_distance: { type: [integer, "null"] }
+        interval_months: { type: [integer, "null"] }
+        notes: { type: [string, "null"] }
+        completed: { type: boolean }
+    ReportInput:
+      type: object
+      required: [name, metrics, vehicle_scope, period_kind, frequency, send_hour]
+      properties:
+        name: { type: string, maxLength: 120 }
+        metrics: { type: array, maxItems: 40, items: { type: string }, description: Metric keys from the catalogue, in display order }
+        vehicle_scope: { type: string, enum: [all, selected] }
+        vehicle_ids: { type: array, items: { type: integer }, description: Required when vehicle_scope is selected }
+        period_kind: { type: string, enum: [previous_week, previous_month, previous_quarter, previous_year, month_to_date, year_to_date, last_n_days] }
+        period_days: { type: [integer, "null"], minimum: 1, maximum: 3660, description: Required for last_n_days }
+        compare_previous: { type: boolean }
+        per_vehicle: { type: boolean }
+        frequency: { type: string, enum: [none, weekly, monthly, quarterly, yearly], description: "none = on demand only; quarterly sends in Jan, Apr, Jul, Oct; yearly in January" }
+        day_of_week: { type: [integer, "null"], minimum: 0, maximum: 6, description: "Weekly: 0 = Sunday" }
+        day_of_month: { type: [integer, "null"], minimum: 0, maximum: 28, description: "Monthly, quarterly, yearly: 1-28, or 0 for the last day" }
+        send_hour: { type: integer, minimum: 0, maximum: 23, description: Hour in the user's time zone }
+        attach_csv: { type: boolean }
+        enabled: { type: boolean }
+    Report:
+      allOf:
+        - { $ref: "#/components/schemas/ReportInput" }
+        - type: object
+          properties:
+            id: { type: integer }
+            next_run_at: { type: [integer, "null"] }
+            last_run_at: { type: [integer, "null"] }
+            last_status: { type: [string, "null"], enum: [sent, failed, no_email, null] }
+    ReportMetric:
+      type: object
+      properties:
+        key: { type: string, example: fuel_economy }
+        label: { type: string }
+        group: { type: string }
+        kind: { type: string, enum: [distance, volume, economy, money, price_per_volume, cost_per_distance, count] }
+        help: { type: string }
+        snapshot: { type: boolean, description: Describes the state at run time; no comparison value }
+    ReportSection:
+      type: object
+      properties:
+        vehicle_id: { type: [integer, "null"], description: null for the total }
+        name: { type: string }
+        values: { type: object, additionalProperties: { type: [number, "null"] }, description: "Metric key to value in the user's units; money in currency units; null = no data" }
+        previous: { type: object, additionalProperties: { type: [number, "null"] } }
+    ReportResult:
+      type: object
+      properties:
+        name: { type: string }
+        period_label: { type: string, example: November 2026 }
+        period_start: { type: string, format: date }
+        period_end: { type: string, format: date, description: Inclusive }
+        previous_label: { type: string }
+        generated_at: { type: integer }
+        units: { type: object, properties: { distance: { type: string }, volume: { type: string }, economy: { type: string }, currency: { type: string } } }
+        metrics: { type: array, items: { $ref: "#/components/schemas/ReportMetric" } }
+        total: { $ref: "#/components/schemas/ReportSection" }
+        vehicles: { type: array, items: { $ref: "#/components/schemas/ReportSection" } }
+        attention: { type: array, items: { type: string } }
+        vehicle_count: { type: integer }
+        missing_metrics: { type: array, items: { type: string } }
+        shared_vehicle_ids: { type: array, items: { type: integer }, description: Vehicles in the report that are shared with you. A stored run is only readable while all of them are still shared. }
+    ReportRun:
+      type: object
+      properties:
+        id: { type: integer }
+        report_id: { type: integer }
+        period_start: { type: string, format: date }
+        period_end: { type: string, format: date }
+        source: { type: string, enum: [schedule, manual] }
+        status: { type: string, enum: [sent, failed, no_email] }
+        error: { type: [string, "null"] }
+        created_at: { type: integer }
+        result: { $ref: "#/components/schemas/ReportResult" }
+    Document:
+      type: object
+      properties:
+        id: { type: integer }
+        vehicle_id: { type: integer }
+        vehicle_name: { type: string }
+        doc_type: { type: string, enum: [registration, insurance, inspection, emissions, title, warranty, other] }
+        label: { type: [string, "null"] }
+        number: { type: [string, "null"] }
+        issuer: { type: [string, "null"] }
+        issued_on: { type: [string, "null"], format: date }
+        expires_on: { type: [string, "null"], format: date }
+        remind_days: { type: [integer, "null"], description: Overrides the user's reminder lead days for this document }
+        notes: { type: [string, "null"] }
+        status: { type: string, enum: [ok, upcoming, due, overdue], description: "due = expires today; overdue = expired. ok when there is no expiry date." }
+        days_remaining: { type: [integer, "null"], description: Negative once expired; null without an expiry date }
+        can_edit: { type: boolean }
+        files: { type: array, items: { $ref: "#/components/schemas/DocumentFile" } }
+        created_at: { type: integer }
+        updated_at: { type: integer }
+    DocumentInput:
+      type: object
+      required: [doc_type]
+      properties:
+        doc_type: { type: string, enum: [registration, insurance, inspection, emissions, title, warranty, other] }
+        label: { type: [string, "null"], maxLength: 120, description: Required when doc_type is other }
+        number: { type: [string, "null"], maxLength: 80 }
+        issuer: { type: [string, "null"], maxLength: 120 }
+        issued_on: { type: [string, "null"], format: date }
+        expires_on: { type: [string, "null"], format: date, description: On or after issued_on }
+        remind_days: { type: [integer, "null"], minimum: 1, maximum: 365 }
+        notes: { type: [string, "null"], maxLength: 2000 }
+    DocumentFile:
+      type: object
+      properties:
+        id: { type: integer }
+        document_id: { type: integer }
+        mime_type: { type: string, enum: [image/jpeg, image/png, application/pdf] }
+        original_name: { type: [string, "null"] }
+        size_bytes: { type: integer }
+        sha256: { type: string }
+        width: { type: [integer, "null"] }
+        height: { type: [integer, "null"] }
+        has_thumb: { type: boolean }
+        created_at: { type: integer }

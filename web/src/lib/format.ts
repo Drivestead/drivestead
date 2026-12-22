@@ -1,0 +1,95 @@
+import type { User } from "./types";
+
+export const distanceLabel = (u: string) => (u === "km" ? "km" : "mi");
+export const volumeLabel = (u: string) => (u === "l" ? "L" : "gal");
+export const economyLabel = (u: string) => ({ mpg_us: "MPG", l_100km: "L/100km", km_l: "km/L" })[u] ?? u;
+
+export function money(cents: number | null | undefined, currency = "USD"): string {
+  if (cents == null) return "—";
+  return new Intl.NumberFormat(undefined, { style: "currency", currency }).format(cents / 100);
+}
+
+export function moneyAmount(amount: number | null | undefined, currency = "USD", digits = 2): string {
+  if (amount == null || !Number.isFinite(amount)) return "—";
+  return new Intl.NumberFormat(undefined, {
+    style: "currency", currency, minimumFractionDigits: digits, maximumFractionDigits: digits,
+  }).format(amount);
+}
+
+export function num(n: number | null | undefined, digits = 0): string {
+  if (n == null || !Number.isFinite(n)) return "—";
+  return new Intl.NumberFormat(undefined, { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(n);
+}
+
+export function bytes(n: number | null | undefined): string {
+  if (n == null) return "—";
+  const u = ["B", "KB", "MB", "GB", "TB"];
+  let i = 0; let v = n;
+  while (v >= 1024 && i < u.length - 1) { v /= 1024; i++; }
+  return `${v.toFixed(i === 0 ? 0 : 1)} ${u[i]}`;
+}
+
+export function dateTime(unix: number): string {
+  return new Date(unix * 1000).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+}
+
+/** "10 minutes", "1 minute", "45 seconds": a length of time, rounded up to whole minutes from a minute on. */
+export function duration(seconds: number): string {
+  if (seconds < 60) { const n = Math.max(0, Math.ceil(seconds)); return `${n} ${n === 1 ? "second" : "seconds"}`; }
+  const m = Math.ceil(seconds / 60);
+  return `${m} ${m === 1 ? "minute" : "minutes"}`;
+}
+
+/** Clock time (e.g. "11:12 PM") for a moment given in ms since the epoch. */
+export function clockTime(ms: number): string {
+  return new Date(ms).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+}
+
+export function date(unix: number): string {
+  return new Date(unix * 1000).toLocaleDateString(undefined, { dateStyle: "medium" });
+}
+
+export function civilDate(s: string | null): string {
+  if (!s) return "—";
+  const [y, m, d] = s.split("-").map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString(undefined, { dateStyle: "medium" });
+}
+
+export function todayISO(): string {
+  const d = new Date();
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+/** Value for <input type="datetime-local"> in local time. */
+export function toLocalInput(unix: number): string {
+  const d = new Date(unix * 1000);
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+export function fromLocalInput(v: string): number {
+  return Math.floor(new Date(v).getTime() / 1000);
+}
+
+export function vehicleTitle(v: { year: number | null; make: string; model: string; trim?: string | null }) {
+  return [v.year, v.make, v.model, v.trim].filter(Boolean).join(" ");
+}
+
+export const costPerDistanceLabel = (u: Pick<User, "distance_unit">) => `per ${distanceLabel(u.distance_unit)}`;
+
+/** Parse a decimal string ("36.4", "36,40") to a number, or undefined if empty/invalid. */
+export function parseDecimal(s: string | undefined | null): number | undefined {
+  if (s == null) return undefined;
+  const t = String(s).trim().replace(",", ".");
+  if (t === "") return undefined;
+  const n = Number(t);
+  return Number.isFinite(n) ? n : undefined;
+}
+
+export const toCents = (s: string | undefined | null) => {
+  const n = parseDecimal(s);
+  return n === undefined ? undefined : Math.round(n * 100);
+};
+
+export const centsToInput = (c: number | null | undefined) => (c == null ? "" : (c / 100).toFixed(2));

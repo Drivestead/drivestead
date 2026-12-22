@@ -1,0 +1,64 @@
+name: Release image
+
+# Publishes a multi-arch (amd64 + arm64) image to GitHub Container Registry
+# when a version tag such as v1.2.3 is pushed.
+on:
+  push:
+    tags: ["v*.*.*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    needs: checks
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - name: Set up the builder
+        run: docker buildx create --use --name vet-builder
+      # Scan what will be published, per platform, before anything is pushed.
+      # The later push reuses these layers from the builder's cache.
+      - name: Build for scanning
+        run: |
+          for arch in amd64 arm64; do
+            docker buildx build --platform "linux/$arch" --build-arg VERSION="${GITHUB_REF_NAME#v}" -t "vet:scan-$arch" --load .
+          done
+      - name: Trivy scan (amd64)
+        # Pinned by commit SHA: trivy-action tags were hijacked in March 2026 (CVE-2026-33634).
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: vet:scan-amd64
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+      - name: Trivy scan (arm64)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: vet:scan-arm64
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+      - name: Log in to GHCR
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      - name: Build and push
+        # The Dockerfile cross-compiles on the build platform and the final
+        # stage has no RUN steps, so no QEMU emulation is needed.
+        run: |
+          IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}
+          VERSION=${GITHUB_REF_NAME#v}
+          # Only a version tag moves "latest"; a manual run on a branch doesn't.
+          TAGS=(-t "$IMAGE:$VERSION")
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then TAGS+=(-t "$IMAGE:latest"); fi
+          docker buildx build --platform linux/amd64,linux/arm64 \
+            --build-arg VERSION="$VERSION" \
+            --provenance=mode=max --sbom=true \
+            "${TAGS[@]}" --push .

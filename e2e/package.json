@@ -1,0 +1,13 @@
+{
+  "name": "vet-e2e",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "version": "1.0.0",
+  "description": "Browser click-through tests for Drivestead (test only, not part of the app image)",
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1"
+  }
+}

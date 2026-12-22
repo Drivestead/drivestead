@@ -1,0 +1,6 @@
+Date,Odometer,FuelConsumed,Cost,FuelEconomy,IsFillToFull,MissedFuelUp,Notes,Tags,ExtraFields
+1/5/2024,12010,11.2,39.20,0,True,False,,,
+1/19/2024,12355,10.9,38.15,31.65,True,False,"Highway trip",roadtrip,
+2/1/2024,12500,4.0,14.00,0,False,False,,,
+2/9/2024,12690,6.1,21.35,32.81,True,False,,,
+3/2/2024,13120,12.0,40.80,0,True,True,,,

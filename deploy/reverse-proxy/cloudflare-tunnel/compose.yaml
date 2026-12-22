@@ -1,0 +1,61 @@
+# File: deploy/reverse-proxy/cloudflare-tunnel/compose.yaml
+# Drivestead published through Cloudflare Tunnel. Guide: docs/REVERSE-PROXY.md#cloudflare-tunnel
+#
+# No inbound ports are opened on the host: cloudflared dials out to
+# Cloudflare, and Cloudflare sends visitors down that connection.
+#
+# 1. Zero Trust dashboard > Networks > Tunnels > Create a tunnel (cloudflared).
+#    Copy the token into ./tunnel-token (chmod 600).
+# 2. Add a public hostname: vet.example.com -> HTTP -> vet:8080
+# 3. docker compose up -d, then open Admin > Reverse Proxy in Drivestead.
+
+name: vet-tunnel
+
+services:
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN_FILE: /run/secrets/tunnel_token
+    secrets: [tunnel_token]
+    networks:
+      tunnel:
+        ipv4_address: 172.30.255.2
+      egress: {}   # cloudflared needs outbound internet; the app doesn't share this network
+
+  vet:
+    image: ghcr.io/drivestead/drivestead:latest
+    restart: unless-stopped
+    environment:
+      VET_BASE_URL: https://vet.example.com
+      # Only cloudflared may set forwarding headers. cloudflared appends the
+      # visitor's IP to X-Forwarded-For, so the default header works.
+      VET_TRUSTED_PROXIES: 172.30.255.2
+      # Optional: VET_CLIENT_IP_HEADER: CF-Connecting-IP
+      # (also safe here, because every request comes through the tunnel)
+    volumes:
+      - vet-data:/data
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    user: "65532:65532"
+    networks: [tunnel]
+    # No ports: published only through the tunnel. Add a 127.0.0.1 port if
+    # you want LAN/SSH-tunnel access for large restores (see the guide).
+    # For email or SSO, also attach the app to a network with outbound access.
+
+networks:
+  tunnel:
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.30.255.0/29
+  egress: {}
+
+secrets:
+  tunnel_token:
+    file: ./tunnel-token
+
+volumes:
+  vet-data:

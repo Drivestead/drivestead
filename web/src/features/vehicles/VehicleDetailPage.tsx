@@ -1,0 +1,791 @@
+import * as React from "react";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router";
+import { useQueryClient } from "@tanstack/react-query";
+import { AlertTriangle, ArrowDown, ArrowUp, ArrowUpDown, CalendarClock, CheckCircle2, Eye, Fuel, Pencil, Plus, Receipt, Repeat, Trash2, Users, Wrench, Zap } from "lucide-react";
+import { apiUrl, del, post } from "@/lib/api";
+import { dataKeys, useExpenses, useFuel, useReminders, useService, useUpgrades, useVehicle } from "@/lib/queries";
+import {
+  civilDate, date, dateTime, distanceLabel, economyLabel, money, moneyAmount, num, todayISO, vehicleTitle, volumeLabel,
+} from "@/lib/format";
+import type { Expense, ExpenseRecurrence, FuelLog, LoggedBy, Reminder, ServiceRecord, Upgrade, Vehicle } from "@/lib/types";
+import { loadFuelSort, nextSort, saveFuelSort, sortFuel, type FuelSort, type FuelSortKey } from "@/lib/fuelSort";
+import { useUser } from "@/features/auth/auth";
+import { EstimateNote, StatusBadge, dueText } from "@/features/reminders/status";
+import { FuelForm } from "@/features/fuel/FillUpPage";
+import { ServiceForm } from "@/features/service/ServiceForm";
+import { UpgradeForm } from "@/features/upgrades/UpgradeForm";
+import { ReminderForm } from "@/features/reminders/ReminderForm";
+import { ReminderCard } from "@/features/reminders/ReminderCard";
+import { byUrgency, groupByVehicle } from "@/features/reminders/schedule";
+import { ExpenseForm, RecurrenceForm, intervalLabel } from "@/features/expenses/ExpenseForm";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Dialog, useConfirm } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Badge, EmptyState, ErrorBox, Field, Loading, Notice, PageHeader, Tabs } from "@/components/ui/misc";
+import { Attachments } from "./Attachments";
+import { DocumentsTab } from "@/features/documents/DocumentsTab";
+import { VehicleForm } from "./VehicleForm";
+import { HistoryButton } from "./HistoryDialog";
+import { BackLink } from "@/components/ui/back-link";
+
+type Tab = "overview" | "fuel" | "service" | "upgrades" | "expenses" | "schedule" | "documents" | "photos";
+const TABS: { value: Tab; label: string }[] = [
+  { value: "overview", label: "Overview" },
+  { value: "fuel", label: "Fuel" },
+  { value: "service", label: "Service" },
+  { value: "upgrades", label: "Upgrades" },
+  { value: "expenses", label: "Expenses" },
+  { value: "schedule", label: "Schedule" },
+  { value: "documents", label: "Documents" },
+  { value: "photos", label: "Photos" },
+];
+
+const canLog = (v: Vehicle) => v.access === "owner" || v.access === "log";
+
+/** "Logged by …" for entries someone else entered. */
+function LoggedByNote({ r }: { r: LoggedBy }) {
+  const user = useUser();
+  if (!r.logged_by || r.created_by === user.id) return null;
+  return <span className="text-xs text-muted-foreground">Logged by {r.logged_by}</span>;
+}
+
+/** Badge shown on vehicles shared with the caller. */
+export function SharedBadge({ v }: { v: Pick<Vehicle, "access" | "owner_username"> }) {
+  if (v.access === "owner") return null;
+  return (
+    <Badge variant="secondary" className="gap-1" title={v.access === "log" ? "You can log fill-ups, service and shared expenses" : "View only"}>
+      {v.access === "log" ? <Users className="size-3" /> : <Eye className="size-3" />}
+      {v.owner_username ? `Shared by ${v.owner_username} · ` : "Shared · "}
+      {v.access === "log" ? "Can log" : "View only"}
+    </Badge>
+  );
+}
+
+function useRefresh() {
+  const qc = useQueryClient();
+  return React.useCallback(() => dataKeys.forEach((k) => qc.invalidateQueries({ queryKey: [k] })), [qc]);
+}
+
+/** Delete with confirmation; reports errors through a callback. */
+function useDelete(onError: (e: unknown) => void) {
+  const confirm = useConfirm();
+  const refresh = useRefresh();
+  return async (path: string, what: string) => {
+    if (!confirm(`Delete this ${what}? This cannot be undone.`)) return false;
+    try {
+      await del(path);
+      refresh();
+      return true;
+    } catch (e) {
+      onError(e);
+      return false;
+    }
+  };
+}
+
+export function VehicleDetailPage() {
+  const id = Number(useParams().id);
+  const vehicle = useVehicle(id);
+  const [params, setParams] = useSearchParams();
+  const tab = (TABS.some((t) => t.value === params.get("tab")) ? params.get("tab") : "overview") as Tab;
+  const [saved, setSaved] = React.useState(params.get("saved") === "1");
+  const [receiptFailed, setReceiptFailed] = React.useState(params.get("receipt") === "failed");
+  const [editing, setEditing] = React.useState(false);
+  const [err, setErr] = React.useState<unknown>(null);
+  const navigate = useNavigate();
+  const confirm = useConfirm();
+  const refresh = useRefresh();
+
+  React.useEffect(() => {
+    if (params.get("saved") === "1") {
+      const next = new URLSearchParams(params);
+      next.delete("saved");
+      next.delete("receipt");
+      setParams(next, { replace: true });
+      const t = window.setTimeout(() => setSaved(false), 4000);
+      return () => window.clearTimeout(t);
+    }
+  }, [params, setParams]);
+
+  if (!Number.isFinite(id)) return <ErrorBox error={new Error("Unknown vehicle")} />;
+  if (vehicle.isLoading) return <Loading />;
+  if (vehicle.error || !vehicle.data) return <ErrorBox error={vehicle.error ?? new Error("Not found")} />;
+  const v = vehicle.data;
+
+  const setTab = (t: Tab) => setParams(t === "overview" ? {} : { tab: t }, { replace: true });
+  const remove = async () => {
+    if (!confirm(`Delete ${vehicleTitle(v)} and ALL of its fuel, service, upgrade, expense, reminder, document and photo records? This cannot be undone.`)) return;
+    try {
+      await del(`api/vehicles/${v.id}`);
+      refresh();
+      navigate("/vehicles");
+    } catch (e) {
+      setErr(e);
+    }
+  };
+
+  return (
+    <>
+      <BackLink to="/vehicles">Vehicles</BackLink>
+      <PageHeader
+        title={vehicleTitle(v)}
+        description={
+          <>
+            {v.plate ? `${v.plate} · ` : ""}
+            {v.current_odometer ? `${num(v.current_odometer)} ${distanceLabel(v.odometer_unit)}` : "No odometer readings yet"}
+            {v.archived && <Badge variant="secondary" className="ml-2">Archived</Badge>}
+            {v.access !== "owner" && <span className="ml-2 inline-block"><SharedBadge v={v} /></span>}
+          </>
+        }
+        actions={
+          <>
+            {canLog(v) && <Button asChild><Link to={`/fuel/new?vehicle=${v.id}`}><Fuel /> Add fill-up</Link></Button>}
+            {v.access === "owner" && <Button variant="outline" onClick={() => setEditing(true)}><Pencil /> Edit</Button>}
+          </>
+        }
+      />
+      {saved && <Notice className="mb-4 border-success/40 bg-success/10"><CheckCircle2 className="mr-2 inline size-4 text-success" />Saved.</Notice>}
+      {receiptFailed && (
+        <Notice className="mb-4 border-warning/60 bg-warning/10">
+          <AlertTriangle className="mr-2 inline size-4 text-warning" />
+          The fill-up was saved, but the receipt didn't upload. Tap the fill-up's edit button to add it again.
+          <button type="button" className="ml-2 underline" onClick={() => setReceiptFailed(false)}>Dismiss</button>
+        </Notice>
+      )}
+      <ErrorBox error={err} />
+      <Tabs tabs={TABS} value={tab} onChange={setTab} />
+      {tab === "overview" && <Overview v={v} onTab={setTab} />}
+      {tab === "fuel" && <FuelTab v={v} />}
+      {tab === "service" && <ServiceTab v={v} />}
+      {tab === "upgrades" && <UpgradesTab v={v} />}
+      {tab === "expenses" && <ExpensesTab v={v} />}
+      {tab === "schedule" && <ScheduleTab v={v} />}
+      {tab === "documents" && <DocumentsTab v={v} />}
+      {tab === "photos" && <Attachments vehicleId={v.id} kind="photo" allowCover={v.access === "owner"} canUpload={v.access === "owner"} />}
+
+      <Dialog open={editing && v.access === "owner"} onClose={() => setEditing(false)} title="Edit vehicle" wide>
+        <VehicleForm vehicle={v} onSaved={() => { setEditing(false); refresh(); }} />
+        <div className="mt-6 border-t pt-4">
+          <Button variant="destructive" onClick={remove}><Trash2 /> Delete vehicle</Button>
+        </div>
+      </Dialog>
+    </>
+  );
+}
+
+function Overview({ v, onTab }: { v: Vehicle; onTab: (t: Tab) => void }) {
+  const user = useUser();
+  const fuel = useFuel(v.id);
+  const reminders = useReminders(v.id);
+  const service = useService(v.id);
+  const expenses = useExpenses(v.id);
+  const s = fuel.data?.summary;
+  const econ = economyLabel(fuel.data?.economy_unit ?? user.economy_unit);
+  const open = (reminders.data ?? []).filter((r) => !r.completed);
+  const totalService = (service.data ?? []).reduce((a, r) => a + r.cost_cents, 0);
+  const totalFuel = (fuel.data?.logs ?? []).reduce((a, l) => a + l.total_cost_cents, 0);
+  const totalOther = (expenses.data?.expenses ?? []).reduce((a, x) => a + x.amount_cents, 0);
+
+  return (
+    <div className="grid gap-4 md:grid-cols-2">
+      <Card>
+        <CardHeader><CardTitle>Fuel economy</CardTitle></CardHeader>
+        <CardContent className="grid grid-cols-2 gap-3 text-sm">
+          <Metric label={`Last (${econ})`} value={num(s?.last, 1)} />
+          <Metric label={`Average (${econ})`} value={num(s?.average, 1)} />
+          <Metric label="Best" value={num(s?.best, 1)} />
+          <Metric label="Worst" value={num(s?.worst, 1)} />
+          <Metric label={`Fuel cost per ${distanceLabel(user.distance_unit)}`} value={moneyAmount(s?.cost_per_distance, user.currency, 3)} />
+          <Metric label="Fill-ups logged" value={num(fuel.data?.logs.length ?? 0)} />
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader><CardTitle>Spending (all time)</CardTitle></CardHeader>
+        <CardContent className="grid grid-cols-2 gap-3 text-sm">
+          <Metric label="Fuel" value={money(totalFuel, user.currency)} />
+          <Metric label="Service" value={money(totalService, user.currency)} />
+          <Metric label="Other expenses" value={money(totalOther, user.currency)} />
+          {v.access === "owner" && <Metric label="Purchase price" value={money(v.purchase_price_cents, user.currency)} />}
+          {v.access === "owner" && <Metric label="Purchased" value={civilDate(v.purchase_date)} />}
+        </CardContent>
+      </Card>
+      {v.access === "owner" && (v.shared_with?.length ?? 0) > 0 && (
+        <Card className="md:col-span-2">
+          <CardHeader><CardTitle>Shared with</CardTitle></CardHeader>
+          <CardContent>
+            <ul className="grid gap-1 text-sm">
+              {v.shared_with!.map((s) => (
+                <li key={s.user_id} className="flex items-center justify-between gap-2">
+                  <span>{s.username}{s.disabled && <span className="text-muted-foreground"> (disabled)</span>}</span>
+                  <Badge variant="secondary">{s.level === "log" ? "Can log" : "View only"}</Badge>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-2 text-xs text-muted-foreground">An admin manages sharing under Admin, Users.</p>
+          </CardContent>
+        </Card>
+      )}
+      <Card className="md:col-span-2">
+        <CardHeader className="flex flex-row items-center justify-between">
+          <CardTitle>Scheduled services</CardTitle>
+          <Button variant="ghost" size="sm" onClick={() => onTab("schedule")}>View schedule</Button>
+        </CardHeader>
+        <CardContent>
+          {open.length === 0 ? (
+            <p className="text-sm text-muted-foreground">Nothing scheduled.</p>
+          ) : (
+            <ul className="divide-y">
+              {open.slice(0, 6).map((r) => (
+                <li key={r.id} className="flex items-center justify-between gap-2 py-2 text-sm">
+                  <span>{r.title}<span className="block text-xs text-muted-foreground">{dueText(r)}</span></span>
+                  <StatusBadge status={r.status} estimated={r.status_estimated} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </CardContent>
+      </Card>
+      {(v.vin || v.notes) && (
+        <Card className="md:col-span-2">
+          <CardHeader><CardTitle>Details</CardTitle></CardHeader>
+          <CardContent className="grid gap-2 text-sm">
+            {v.vin && <div><span className="text-muted-foreground">VIN: </span><span className="font-mono">{v.vin}</span></div>}
+            {v.notes && <p className="whitespace-pre-wrap">{v.notes}</p>}
+          </CardContent>
+        </Card>
+      )}
+    </div>
+  );
+}
+
+function Metric({ label, value }: { label: string; value: React.ReactNode }) {
+  return (
+    <div>
+      <div className="text-xs text-muted-foreground">{label}</div>
+      <div className="text-lg font-semibold tabular-nums">{value}</div>
+    </div>
+  );
+}
+
+/** A column heading that sorts the fuel table. */
+function SortTh({ col, sort, onSort, right, className = "", children }: {
+  col: FuelSortKey; sort: FuelSort; onSort: (k: FuelSortKey) => void; right?: boolean; className?: string; children: React.ReactNode;
+}) {
+  const active = sort.key === col;
+  const Icon = !active ? ArrowUpDown : sort.dir === "asc" ? ArrowUp : ArrowDown;
+  return (
+    <th className={`${className} ${right ? "text-right" : ""}`} aria-sort={active ? (sort.dir === "asc" ? "ascending" : "descending") : undefined}>
+      <button type="button" onClick={() => onSort(col)}
+        className={`inline-flex min-h-11 items-center gap-1 px-2 uppercase max-sm:gap-0.5 max-sm:px-1.5 ${right ? "flex-row-reverse text-right" : "text-left"} ${active ? "text-foreground" : "hover:text-foreground"}`}>
+        {children}
+        {/* On a phone only the sorted column shows an arrow, so the table fits. */}
+        <Icon className={`size-3 shrink-0 ${active ? "" : "opacity-40 max-sm:hidden"}`} aria-hidden />
+      </button>
+    </th>
+  );
+}
+
+function FuelTab({ v }: { v: Vehicle }) {
+  const user = useUser();
+  const fuel = useFuel(v.id);
+  const [edit, setEdit] = React.useState<FuelLog | null>(null);
+  const [err, setErr] = React.useState<unknown>(null);
+  const remove = useDelete(setErr);
+  const [sort, setSort] = React.useState(loadFuelSort);
+  if (fuel.isLoading) return <Loading />;
+  if (fuel.error) return <ErrorBox error={fuel.error} />;
+  const logs = sortFuel(fuel.data?.logs ?? [], sort);
+  const onSort = (k: FuelSortKey) => {
+    const next = nextSort(sort, k);
+    setSort(next);
+    saveFuelSort(next);
+  };
+  const econ = economyLabel(fuel.data!.economy_unit);
+  const dist = distanceLabel(user.distance_unit);
+
+  return (
+    <>
+      <ErrorBox error={err} />
+      {logs.length === 0 ? (
+        <EmptyState icon={<Fuel className="size-8" />} title="No fill-ups yet">
+          {canLog(v) && <Button asChild className="mt-2"><Link to={`/fuel/new?vehicle=${v.id}`}>Log a fill-up</Link></Button>}
+        </EmptyState>
+      ) : (
+        <div className="overflow-x-auto rounded-lg border">
+          <table className="w-full text-sm">
+            <thead className="bg-muted/50 text-left text-xs uppercase text-muted-foreground">
+              <tr>
+                <SortTh col="date" sort={sort} onSort={onSort}>Date</SortTh>
+                <SortTh col="odometer" sort={sort} onSort={onSort} right>{v.odometer_unit === "km" ? "Odometer (km)" : "Odometer (mi)"}</SortTh>
+                <SortTh col="economy" sort={sort} onSort={onSort} right>{econ}</SortTh>
+                <SortTh col="total" sort={sort} onSort={onSort} right>Total</SortTh>
+                <SortTh col="volume" sort={sort} onSort={onSort} right className="hidden sm:table-cell">Volume</SortTh>
+                <SortTh col="station" sort={sort} onSort={onSort} className="hidden md:table-cell">Station / grade</SortTh>
+                <th className="p-2"><span className="sr-only">Actions</span></th>
+              </tr>
+            </thead>
+            <tbody className="divide-y">
+              {logs.map((l) => (
+                <tr key={l.id}>
+                  <td className="p-2 whitespace-nowrap">
+                    <span className="sm:hidden">{date(l.filled_at)}</span><span className="hidden sm:inline">{dateTime(l.filled_at)}</span>
+                    {!!l.receipts?.length && (
+                      <a href={apiUrl(`api/attachments/${l.receipts[0].id}/file`)} target="_blank" rel="noreferrer"
+                        className="ml-1 inline-block align-middle text-muted-foreground" aria-label="View receipt">
+                        <Receipt className="size-3.5" aria-hidden />
+                      </a>
+                    )}
+                    <span className="block"><LoggedByNote r={l} /></span>
+                  </td>
+                  <td className="p-2 text-right tabular-nums">
+                    {l.odometer != null ? num(l.odometer) : l.trip_distance != null ? `trip ${num(l.trip_distance, 1)} ${dist}` : "—"}
+                  </td>
+                  <td className="p-2 text-right font-medium tabular-nums">
+                    {num(l.economy, 1)}
+                    {!l.is_full && <Badge variant="secondary" className="ml-1">partial</Badge>}
+                    {l.missed_previous && <Badge variant="warning" className="ml-1">missed</Badge>}
+                  </td>
+                  <td className="p-2 text-right tabular-nums">{money(l.total_cost_cents, user.currency)}</td>
+                  <td className="hidden p-2 text-right tabular-nums sm:table-cell">{num(l.volume, 2)} {volumeLabel(l.volume_unit)}</td>
+                  <td className="hidden p-2 text-muted-foreground md:table-cell">{[l.station, l.fuel_grade].filter(Boolean).join(" · ") || "—"}</td>
+                  <td className="p-2 text-right whitespace-nowrap">
+                    {l.can_edit && <>
+                      <Button variant="ghost" size="icon" aria-label="Edit fill-up" onClick={() => setEdit(l)}><Pencil /></Button>
+                      <Button variant="ghost" size="icon" aria-label="Delete fill-up" className="hidden sm:inline-flex" onClick={() => remove(`api/fuel/${l.id}`, "fill-up")}><Trash2 /></Button>
+                    </>}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <p className="mt-2 text-xs text-muted-foreground">
+        Economy is calculated between full fill-ups. Partial fills count toward the next full one; a missed fill breaks the chain.
+      </p>
+      <Dialog open={!!edit} onClose={() => setEdit(null)} title="Edit fill-up">
+        {edit && (
+          <>
+            <FuelForm vehicleId={v.id} existing={edit} onSaved={() => setEdit(null)} />
+            <div className="mt-4 border-t pt-4">
+              <Button variant="destructive" onClick={async () => { if (await remove(`api/fuel/${edit.id}`, "fill-up")) setEdit(null); }}><Trash2 /> Delete fill-up</Button>
+            </div>
+          </>
+        )}
+      </Dialog>
+    </>
+  );
+}
+
+function ServiceTab({ v }: { v: Vehicle }) {
+  const user = useUser();
+  const service = useService(v.id);
+  const [edit, setEdit] = React.useState<ServiceRecord | "new" | null>(null);
+  const [viewing, setViewing] = React.useState<ServiceRecord | null>(null);
+  const [err, setErr] = React.useState<unknown>(null);
+  const remove = useDelete(setErr);
+  if (service.isLoading) return <Loading />;
+  if (service.error) return <ErrorBox error={service.error} />;
+  const records = service.data ?? [];
+  const rec = edit !== "new" ? edit : null;
+
+  return (
+    <>
+      <div className="mb-3 flex flex-wrap justify-end gap-2">
+        <HistoryButton v={v} />
+        {canLog(v) && <Button onClick={() => setEdit("new")}><Plus /> Log service</Button>}
+      </div>
+      <ErrorBox error={err} />
+      {records.length === 0 ? (
+        <EmptyState icon={<Wrench className="size-8" />} title="No service records">Log oil changes, repairs and inspections here.</EmptyState>
+      ) : (
+        <div className="grid gap-3">
+          {records.map((r) => (
+            <Card key={r.id}>
+              <CardContent className="pt-4">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <div className="font-semibold">{r.type_name}</div>
+                    <div className="text-sm text-muted-foreground">
+                      {civilDate(r.service_date)}
+                      {r.odometer != null && ` · ${num(r.odometer)} ${distanceLabel(v.odometer_unit)}`}
+                      {" · "}{r.performed_by === "diy" ? "DIY" : r.shop_name || "Shop"}
+                    </div>
+                    <LoggedByNote r={r} />
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <span className="mr-2 font-semibold tabular-nums">{money(r.cost_cents, user.currency)}</span>
+                    {r.can_edit ? <>
+                      <Button variant="ghost" size="icon" aria-label="Edit service" onClick={() => setEdit(r)}><Pencil /></Button>
+                      <Button variant="ghost" size="icon" aria-label="Delete service" onClick={() => remove(`api/service/${r.id}`, "service record")}><Trash2 /></Button>
+                    </> : <Button variant="ghost" size="icon" aria-label="View receipts" onClick={() => setViewing(r)}><Eye /></Button>}
+                  </div>
+                </div>
+                {r.parts.length > 0 && (
+                  <ul className="mt-2 text-sm">
+                    {r.parts.map((p, i) => (
+                      <li key={i} className="text-muted-foreground">
+                        {p.quantity > 1 ? `${p.quantity}× ` : ""}{p.name}
+                        {p.brand ? ` (${p.brand})` : ""}{p.part_number ? ` #${p.part_number}` : ""}
+                        {p.unit_cost_cents != null ? ` · ${money(p.unit_cost_cents, user.currency)}` : ""}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {r.notes && <p className="mt-2 whitespace-pre-wrap text-sm">{r.notes}</p>}
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
+      <Dialog open={edit !== null} onClose={() => setEdit(null)} title={rec ? "Edit service" : "Log service"} wide>
+        {edit !== null && (
+          <>
+            <ServiceForm vehicleId={v.id} record={rec ?? undefined} isOwner={v.access === "owner"} onSaved={() => setEdit(null)} />
+            {rec && (
+              <div className="mt-6 border-t pt-4">
+                <h3 className="mb-2 text-sm font-semibold">Receipts and photos</h3>
+                <Attachments vehicleId={v.id} serviceRecordId={rec.id} kind="receipt" canUpload={rec.can_edit} />
+              </div>
+            )}
+          </>
+        )}
+      </Dialog>
+      <Dialog open={!!viewing} onClose={() => setViewing(null)} title="Receipts and photos">
+        {viewing && <Attachments vehicleId={v.id} serviceRecordId={viewing.id} kind="receipt" canUpload={false} />}
+      </Dialog>
+    </>
+  );
+}
+
+const upgradeBadge = { planned: "secondary", installed: "success", removed: "outline" } as const;
+
+function UpgradesTab({ v }: { v: Vehicle }) {
+  const user = useUser();
+  const upgrades = useUpgrades(v.id);
+  const [edit, setEdit] = React.useState<Upgrade | "new" | null>(null);
+  const [viewing, setViewing] = React.useState<Upgrade | null>(null);
+  const [err, setErr] = React.useState<unknown>(null);
+  const remove = useDelete(setErr);
+  if (upgrades.isLoading) return <Loading />;
+  if (upgrades.error) return <ErrorBox error={upgrades.error} />;
+  const list = upgrades.data?.upgrades ?? [];
+  const up = edit !== "new" ? edit : null;
+  const installedCost = list.filter((u) => u.status === "installed").reduce((a, u) => a + (u.cost_cents ?? 0), 0);
+
+  return (
+    <>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <span className="text-sm text-muted-foreground">Installed total: <strong className="text-foreground">{money(installedCost, user.currency)}</strong></span>
+        {v.access === "owner" && <Button onClick={() => setEdit("new")}><Plus /> Add upgrade</Button>}
+      </div>
+      <ErrorBox error={err} />
+      {list.length === 0 ? (
+        <EmptyState icon={<Zap className="size-8" />} title="No upgrades yet">Track planned, installed and removed modifications.</EmptyState>
+      ) : (
+        <div className="grid gap-3 sm:grid-cols-2">
+          {list.map((u) => (
+            <Card key={u.id}>
+              <CardContent className="pt-4">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <div className="font-semibold">{u.name}</div>
+                    <div className="text-sm text-muted-foreground">{[u.category, u.brand, u.part_number && `#${u.part_number}`].filter(Boolean).join(" · ")}</div>
+                  </div>
+                  <Badge variant={upgradeBadge[u.status]}>{u.status}</Badge>
+                </div>
+                <div className="mt-2 text-sm text-muted-foreground">
+                  {u.install_date && <>Installed {civilDate(u.install_date)}{u.install_odometer != null && ` at ${num(u.install_odometer)}`}. </>}
+                  {u.removed_date && <>Removed {civilDate(u.removed_date)}.</>}
+                </div>
+                <div className="mt-2 flex items-center justify-between">
+                  <span className="font-semibold tabular-nums">{money(u.cost_cents, user.currency)}</span>
+                  {u.can_edit ? <span>
+                    <Button variant="ghost" size="icon" aria-label="Edit upgrade" onClick={() => setEdit(u)}><Pencil /></Button>
+                    <Button variant="ghost" size="icon" aria-label="Delete upgrade" onClick={() => remove(`api/upgrades/${u.id}`, "upgrade")}><Trash2 /></Button>
+                  </span> : <Button variant="ghost" size="icon" aria-label="View photos" onClick={() => setViewing(u)}><Eye /></Button>}
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
+      <Dialog open={edit !== null} onClose={() => setEdit(null)} title={up ? "Edit upgrade" : "Add upgrade"} wide>
+        {edit !== null && (
+          <>
+            <UpgradeForm vehicleId={v.id} upgrade={up ?? undefined} categories={upgrades.data?.categories ?? []} onSaved={() => setEdit(null)} />
+            {up && (
+              <div className="mt-6 border-t pt-4">
+                <h3 className="mb-2 text-sm font-semibold">Photos and receipts</h3>
+                <Attachments vehicleId={v.id} upgradeId={up.id} kind="photo" />
+              </div>
+            )}
+          </>
+        )}
+      </Dialog>
+      <Dialog open={!!viewing} onClose={() => setViewing(null)} title="Photos and receipts">
+        {viewing && <Attachments vehicleId={v.id} upgradeId={viewing.id} kind="photo" canUpload={false} />}
+      </Dialog>
+    </>
+  );
+}
+
+function ExpensesTab({ v }: { v: Vehicle }) {
+  const user = useUser();
+  const q = useExpenses(v.id);
+  const [edit, setEdit] = React.useState<Expense | "new" | null>(null);
+  const [editRec, setEditRec] = React.useState<ExpenseRecurrence | null>(null);
+  const [err, setErr] = React.useState<unknown>(null);
+  const remove = useDelete(setErr);
+  const confirm = useConfirm();
+  const refresh = useRefresh();
+  if (q.isLoading) return <Loading />;
+  if (q.error || !q.data) return <ErrorBox error={q.error} />;
+  const list = q.data;
+  const owner = list.access === "owner";
+  const canAdd = list.access !== "view";
+  const exp = edit !== "new" ? edit : null;
+  const year = todayISO().slice(0, 4);
+  const thisYear = list.expenses.filter((x) => x.expense_date.startsWith(year)).reduce((a, x) => a + x.amount_cents, 0);
+  const allTime = list.expenses.reduce((a, x) => a + x.amount_cents, 0);
+  const stop = async (r: ExpenseRecurrence) => {
+    if (!confirm(`Stop repeating ${r.category_name}? Entries already added are kept.`)) return;
+    try {
+      await del(`api/expense-recurrences/${r.id}`);
+      refresh();
+    } catch (e) {
+      setErr(e);
+    }
+  };
+
+  return (
+    <>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <span className="text-sm text-muted-foreground">
+          {year}: <strong className="text-foreground">{money(thisYear, user.currency)}</strong>
+          {" · "}All time: <strong className="text-foreground">{money(allTime, user.currency)}</strong>
+        </span>
+        {canAdd && <Button onClick={() => setEdit("new")}><Plus /> Add expense</Button>}
+      </div>
+      {!owner && (
+        <Notice className="mb-3">
+          {list.access === "log" ? "You can add expenses in the categories the owner shares, and change the ones you added." : "You have view-only access."}
+        </Notice>
+      )}
+      <ErrorBox error={err} />
+      {owner && list.recurrences.length > 0 && (
+        <Card className="mb-3">
+          <CardHeader><CardTitle className="flex items-center gap-2 text-base"><Repeat className="size-4" /> Repeating</CardTitle></CardHeader>
+          <CardContent className="pt-0">
+            <ul className="divide-y">
+              {list.recurrences.map((r) => (
+                <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+                  <span>
+                    <span className="font-medium">{r.category_name}</span>
+                    {r.vendor && <span className="text-muted-foreground"> · {r.vendor}</span>}
+                    <span className="block text-xs text-muted-foreground">
+                      {intervalLabel(r.interval_months)} · {r.next_date ? `next ${civilDate(r.next_date)}` : `ended ${civilDate(r.end_date)}`}
+                    </span>
+                  </span>
+                  <span className="flex items-center gap-1">
+                    <span className="mr-2 font-semibold tabular-nums">{money(r.amount_cents, user.currency)}</span>
+                    <Button variant="ghost" size="icon" aria-label={`Edit repeating ${r.category_name}`} onClick={() => setEditRec(r)}><Pencil /></Button>
+                    <Button variant="ghost" size="sm" onClick={() => stop(r)}>Stop</Button>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
+      )}
+      {list.expenses.length === 0 ? (
+        <EmptyState icon={<Receipt className="size-8" />} title="No other expenses yet">
+          Insurance, registration, tolls, parking, washes and loan payments count toward cost per {distanceLabel(user.distance_unit)}.
+        </EmptyState>
+      ) : (
+        <div className="overflow-x-auto rounded-lg border">
+          <table className="w-full text-sm">
+            <thead className="bg-muted/50 text-left text-xs uppercase text-muted-foreground">
+              <tr>
+                <th className="p-2">Date</th>
+                <th className="p-2">Category</th>
+                <th className="hidden p-2 sm:table-cell">Paid to</th>
+                <th className="p-2 text-right">Amount</th>
+                <th className="p-2"><span className="sr-only">Actions</span></th>
+              </tr>
+            </thead>
+            <tbody className="divide-y">
+              {list.expenses.map((x) => (
+                <tr key={x.id}>
+                  <td className="p-2 whitespace-nowrap">{civilDate(x.expense_date)}</td>
+                  <td className="p-2">
+                    {x.category_name}
+                    {x.recurring && <Badge variant="secondary" className="ml-1">repeating</Badge>}
+                    <span className="block"><LoggedByNote r={x} /></span>
+                  </td>
+                  <td className="hidden p-2 text-muted-foreground sm:table-cell">{x.vendor ?? "—"}</td>
+                  <td className="p-2 text-right font-medium tabular-nums">{money(x.amount_cents, user.currency)}</td>
+                  <td className="p-2 text-right whitespace-nowrap">
+                    {x.can_edit && (
+                      <>
+                        <Button variant="ghost" size="icon" aria-label="Edit expense" onClick={() => setEdit(x)}><Pencil /></Button>
+                        <Button variant="ghost" size="icon" aria-label="Delete expense" className="hidden sm:inline-flex" onClick={() => remove(`api/expenses/${x.id}`, "expense")}><Trash2 /></Button>
+                      </>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <Dialog open={edit !== null} onClose={() => setEdit(null)} title={exp ? "Edit expense" : "Add expense"} wide>
+        {edit !== null && (
+          <>
+            <ExpenseForm vehicleId={v.id} list={list} expense={exp ?? undefined} onSaved={() => setEdit(null)} />
+            {exp && (
+              <div className="mt-6 border-t pt-4">
+                <h3 className="mb-2 text-sm font-semibold">Receipts</h3>
+                <Attachments vehicleId={v.id} expenseId={exp.id} kind="receipt" canUpload={exp.can_edit} />
+              </div>
+            )}
+            {exp && (
+              <div className="mt-4 border-t pt-4">
+                <Button variant="destructive" onClick={async () => { if (await remove(`api/expenses/${exp.id}`, "expense")) setEdit(null); }}><Trash2 /> Delete expense</Button>
+              </div>
+            )}
+          </>
+        )}
+      </Dialog>
+      <Dialog open={!!editRec} onClose={() => setEditRec(null)} title="Edit repeating expense">
+        {editRec && <RecurrenceForm list={list} recurrence={editRec} onSaved={() => setEditRec(null)} />}
+      </Dialog>
+    </>
+  );
+}
+
+/** Reminder list with complete/edit/delete; shared by the vehicle page and the Service page. */
+export function ReminderList({ reminders, showVehicle }: { reminders: Reminder[]; showVehicle?: boolean }) {
+  const [edit, setEdit] = React.useState<Reminder | null>(null);
+  const [complete, setComplete] = React.useState<Reminder | null>(null);
+  const [err, setErr] = React.useState<unknown>(null);
+  const remove = useDelete(setErr);
+  const groups = groupByVehicle([...reminders].sort(byUrgency));
+
+  const actions = (r: Reminder) => {
+    const canComplete = !r.completed && r.access !== "view";
+    const canManage = (r.access ?? "owner") === "owner";
+    if (!canComplete && !canManage) return null;
+    return (
+      <>
+        {canComplete && <Button variant="outline" size="sm" onClick={() => setComplete(r)}><CheckCircle2 /> Mark done</Button>}
+        {canManage && (
+          <div className="ml-auto flex gap-1">
+            <Button variant="ghost" size="icon" aria-label={`Edit ${r.title}`} onClick={() => setEdit(r)}><Pencil /></Button>
+            <Button variant="ghost" size="icon" aria-label={`Delete ${r.title}`} onClick={() => remove(`api/reminders/${r.id}`, "scheduled service")}><Trash2 /></Button>
+          </div>
+        )}
+      </>
+    );
+  };
+
+  return (
+    <>
+      <ErrorBox error={err} />
+      {groups.length === 0 ? (
+        <EmptyState icon={<CalendarClock className="size-8" />} title="No scheduled services">
+          Schedule recurring maintenance by mileage, time, or whichever comes first.
+        </EmptyState>
+      ) : (
+        <div className="grid gap-6">
+          {groups.map((g) => {
+            const projected = g.items.find((r) => !r.completed && r.estimate);
+            return (
+              <section key={g.vehicleId} className="grid gap-2" aria-label={g.name}>
+                {(showVehicle || projected) && (
+                  <div>
+                    {showVehicle && (
+                      <h2 className="text-lg font-semibold leading-snug">
+                        <Link to={`/vehicles/${g.vehicleId}?tab=schedule`} className="hover:underline">{g.name}</Link>
+                      </h2>
+                    )}
+                    {projected && <EstimateNote r={projected} />}
+                  </div>
+                )}
+                <div className="grid gap-2 lg:grid-cols-2">
+                  {g.items.map((r) => <ReminderCard key={r.id} r={r} actions={actions(r)} />)}
+                </div>
+              </section>
+            );
+          })}
+        </div>
+      )}
+      <Dialog open={!!edit} onClose={() => setEdit(null)} title="Edit scheduled service">
+        {edit && <ReminderForm reminder={edit} onSaved={() => setEdit(null)} />}
+      </Dialog>
+      <Dialog open={!!complete} onClose={() => setComplete(null)} title="Mark as done">
+        {complete && <CompleteForm reminder={complete} onDone={() => setComplete(null)} />}
+      </Dialog>
+    </>
+  );
+}
+
+function CompleteForm({ reminder, onDone }: { reminder: Reminder; onDone: () => void }) {
+  const refresh = useRefresh();
+  const [date, setDate] = React.useState(todayISO());
+  const [odo, setOdo] = React.useState("");
+  const [err, setErr] = React.useState<unknown>(null);
+  const [busy, setBusy] = React.useState(false);
+  const [missingDate, setMissingDate] = React.useState(false);
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErr(null);
+    setMissingDate(!date);
+    if (!date) return;
+    setBusy(true);
+    try {
+      await post(`api/reminders/${reminder.id}/complete`, { date, odometer: odo.trim() ? Math.round(Number(odo)) : null });
+      refresh();
+      onDone();
+    } catch (x) {
+      setErr(x);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const repeats = reminder.interval_distance || reminder.interval_months;
+  return (
+    <form onSubmit={submit} className="grid gap-4">
+      <ErrorBox error={err} />
+      <p className="text-sm text-muted-foreground">
+        {repeats ? "The next due point is scheduled from this date and odometer." : "This one-off reminder will be closed."}
+        {" "}Tip: logging a service of the linked type completes it automatically.
+      </p>
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Done on" htmlFor="c_date" error={missingDate && !date ? "Enter the date it was done" : undefined}><Input id="c_date" type="date" value={date} onChange={(e) => setDate(e.target.value)} /></Field>
+        <Field label={`Odometer (${reminder.odometer_unit})`} htmlFor="c_odo" hint="Optional; defaults to latest reading">
+          <Input id="c_odo" inputMode="numeric" value={odo} onChange={(e) => setOdo(e.target.value)} />
+        </Field>
+      </div>
+      <Button type="submit" disabled={busy}>Mark done</Button>
+    </form>
+  );
+}
+
+function ScheduleTab({ v }: { v: Vehicle }) {
+  const reminders = useReminders(v.id);
+  const [adding, setAdding] = React.useState(false);
+  if (reminders.isLoading) return <Loading />;
+  if (reminders.error) return <ErrorBox error={reminders.error} />;
+  return (
+    <>
+      {v.access === "owner" && <div className="mb-3 flex justify-end"><Button onClick={() => setAdding(true)}><Plus /> Schedule service</Button></div>}
+      <ReminderList reminders={reminders.data ?? []} />
+      <Dialog open={adding} onClose={() => setAdding(false)} title="Schedule service">
+        {adding && <ReminderForm vehicleId={v.id} onSaved={() => setAdding(false)} />}
+      </Dialog>
+    </>
+  );
+}
+

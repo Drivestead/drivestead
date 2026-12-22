@@ -1,0 +1,330 @@
+// @ts-check
+// File: e2e/tests/app.spec.js
+//
+// Clicks through the main paths of a brand-new Drivestead with made-up data.
+// The tests run in order and share one signed-in browser page.
+const { test, expect } = require("@playwright/test");
+const crypto = require("node:crypto");
+
+const SETUP_TOKEN = process.env.E2E_SETUP_TOKEN || "";
+const phone = process.env.E2E_VIEWPORT === "phone";
+
+// Made up for this run only; the whole instance is thrown away afterwards.
+const password = () => "e2e " + crypto.randomBytes(18).toString("base64url");
+const admin = { name: "e2e-admin", password: password() };
+const bob = { name: "e2e-bob", password: password() };
+
+const SHARED = "2020 Testmake Sharedcar";
+const PRIVATE = "2018 Testmake Privatecar";
+
+test.describe.configure({ mode: "serial" });
+
+/** @type {import("@playwright/test").BrowserContext} */
+let context;
+/** @type {import("@playwright/test").Page} */
+let page;
+/** Script errors and CSP violations seen since the last test. @type {string[]} */
+let problems = [];
+let sharedId = "";
+
+/** @param {import("@playwright/test").Page} p */
+function watch(p) {
+  p.on("pageerror", (err) => problems.push(`page error: ${err.message}`));
+  p.on("console", (msg) => {
+    const text = msg.text();
+    if (msg.type() === "error" && /Content Security Policy|Uncaught/i.test(text)) problems.push(text);
+  });
+  p.on("response", (res) => {
+    if (res.status() >= 500) problems.push(`HTTP ${res.status()} ${new URL(res.url()).pathname}`);
+  });
+  // The app asks with window.confirm before destructive or notable actions.
+  p.on("dialog", (d) => void d.accept());
+}
+
+/**
+ * @param {import("@playwright/test").Page} p
+ * @param {{ name: string, password: string }} who
+ */
+async function signIn(p, who) {
+  await p.goto("/login");
+  await p.getByLabel("Username").fill(who.name);
+  await p.getByLabel("Password", { exact: true }).fill(who.password);
+  await p.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(p.getByRole("button", { name: "Sign out" })).toBeVisible();
+}
+
+const dialog = () => page.getByRole("dialog");
+// Ignores capitals, so the tests also run against builds from before the Admin
+// tab names were capitalized.
+const tab = (/** @type {string} */ name) => page.getByRole("tab", { name: new RegExp(`^${name}$`, "i") });
+
+async function openVehicle(/** @type {string} */ tabName) {
+  await page.goto(`/vehicles/${sharedId}`);
+  await tab(tabName).click();
+}
+
+test.beforeAll(async ({ browser }, info) => {
+  context = await browser.newContext(info.project.use);
+  page = await context.newPage();
+  watch(page);
+});
+
+test.afterAll(async () => {
+  await context?.close();
+});
+
+test.afterEach(async ({}, info) => {
+  if (info.status !== info.expectedStatus && page) {
+    await page.screenshot({ path: info.outputPath("failure.png") }).catch(() => {});
+  }
+  const seen = problems;
+  problems = [];
+  expect(seen, "script errors, CSP violations or server errors").toEqual([]);
+  if (phone && info.status === "passed") {
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(overflow, `page scrolls sideways at ${new URL(page.url()).pathname}`).toBeLessThanOrEqual(1);
+  }
+});
+
+test("first-run setup creates the admin", async () => {
+  expect(SETUP_TOKEN, "E2E_SETUP_TOKEN must hold the one-time setup token").not.toBe("");
+  await page.goto("/");
+  await expect(page.getByText("Create the admin account")).toBeVisible();
+  await page.getByLabel("Setup token").fill(SETUP_TOKEN);
+  await page.getByLabel("Username").fill(admin.name);
+  await page.getByLabel("Password", { exact: true }).fill(admin.password);
+  await page.getByLabel("Confirm password").fill(admin.password);
+  await page.getByRole("button", { name: "Create admin account" }).click();
+  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+});
+
+test("sign out, wrong password, sign in", async () => {
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page.getByLabel("Username")).toBeVisible();
+  await page.getByLabel("Username").fill(admin.name);
+  await page.getByLabel("Password", { exact: true }).fill("definitely not the password");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page.getByRole("alert")).toBeVisible();
+  await signIn(page, admin);
+});
+
+test("add two vehicles", async () => {
+  for (const [year, model] of [["2020", "Sharedcar"], ["2018", "Privatecar"]]) {
+    await page.goto("/vehicles");
+    await page.getByRole("button", { name: "Add vehicle" }).first().click();
+    await dialog().getByLabel("Year").fill(year);
+    await dialog().getByLabel("Make").fill("Testmake");
+    await dialog().getByLabel("Model").fill(model);
+    await dialog().getByRole("button", { name: "Add vehicle" }).click();
+    await expect(dialog()).toBeHidden();
+  }
+  await page.goto("/vehicles");
+  await expect(page.getByText(SHARED).first()).toBeVisible();
+  await page.getByText(SHARED).first().click();
+  await expect(page).toHaveURL(/\/vehicles\/\d+/);
+  sharedId = new URL(page.url()).pathname.split("/").pop() ?? "";
+});
+
+test("log two fill-ups and see the economy", async () => {
+  for (const [odometer, volume] of [["1000", "10"], ["1300", "10"]]) {
+    await page.goto(`/fuel/new?vehicle=${sharedId}`);
+    await page.getByLabel(/^Odometer/).fill(odometer);
+    await page.getByLabel(/^Volume \(/).fill(volume);
+    await page.getByLabel(/^Price per/).fill("3.50");
+    await page.getByRole("button", { name: "Save fill-up" }).click();
+    await expect(page).toHaveURL(new RegExp(`/vehicles/${sharedId}`));
+  }
+  await openVehicle("Overview");
+  // 300 miles on 10 gallons.
+  await expect(page.getByText("30.0").first()).toBeVisible();
+});
+
+test("log a service", async () => {
+  await openVehicle("Service");
+  await page.getByRole("button", { name: "Log service" }).click();
+  await dialog().getByLabel("Service", { exact: true }).selectOption({ index: 1 });
+  await dialog().getByLabel("Odometer").fill("1350");
+  await dialog().getByLabel("Total cost").fill("45.00");
+  await dialog().getByRole("button", { name: "Log service" }).click();
+  await expect(dialog()).toBeHidden();
+  await expect(page.getByText("$45.00").first()).toBeVisible();
+});
+
+test("upload a vehicle photo", async () => {
+  // A real image of a sensible size: a picture of the current screen.
+  const png = await page.screenshot();
+  await openVehicle("Photos");
+  await page.locator('input[type="file"]:not([capture])').first()
+    .setInputFiles({ name: "car.png", mimeType: "image/png", buffer: png });
+  const img = page.locator('img[src*="api/attachments/"]').first();
+  await expect(img).toBeVisible();
+  await expect.poll(() => img.evaluate((el) => /** @type {HTMLImageElement} */ (el).naturalWidth)).toBeGreaterThan(0);
+});
+
+test("add a document with a file", async () => {
+  const png = await page.screenshot();
+  await openVehicle("Documents");
+  await page.getByRole("button", { name: "Add document" }).first().click();
+  await dialog().locator('input[type="file"]:not([capture])')
+    .setInputFiles({ name: "insurance.png", mimeType: "image/png", buffer: png });
+  await dialog().getByLabel("Number").fill("E2E-0001");
+  await dialog().getByRole("button", { name: /^Add document/ }).click();
+  await expect(dialog()).toBeHidden();
+  await expect(page.getByText("E2E-0001")).toBeVisible();
+});
+
+test("share one vehicle with a second user", async () => {
+  await page.goto("/admin");
+  await page.getByRole("button", { name: "Add user" }).click();
+  await dialog().getByLabel("Username").fill(bob.name);
+  await dialog().getByLabel("Initial password").fill(bob.password);
+  await dialog().getByRole("button", { name: "Create user" }).click();
+  await expect(dialog()).toBeHidden();
+  // Cards are listed by account; Bob's is the only one that isn't "You".
+  await page.getByRole("button", { name: "Vehicle access" }).last().click();
+  await dialog().getByRole("radio", { name: /^Specific vehicles/ }).check();
+  await dialog().getByLabel(/Access to .*Sharedcar/).selectOption("view");
+  await dialog().getByRole("button", { name: "Save access" }).click();
+  await expect(dialog()).toBeHidden();
+});
+
+test("the second user sees only the shared vehicle and no admin pages", async ({ browser }, info) => {
+  const other = await browser.newContext(info.project.use);
+  try {
+    const p = await other.newPage();
+    watch(p);
+    await signIn(p, bob);
+    await p.goto("/vehicles");
+    await expect(p.getByText(SHARED).first()).toBeVisible();
+    await expect(p.getByText(PRIVATE)).toHaveCount(0);
+    // exact: a shared vehicle's card names its owner, "e2e-admin".
+    await expect(p.getByRole("link", { name: "Admin", exact: true })).toHaveCount(0);
+
+    await p.goto("/admin");
+    await expect(p).not.toHaveURL(/\/admin/);
+    await expect(p.getByRole("tab", { name: "Users" })).toHaveCount(0);
+    for (const path of ["/api/admin/users", "/api/admin/system", "/api/admin/proxy-check", "/api/admin/backups", "/api/admin/audit"]) {
+      expect((await other.request.get(path)).status(), path).toBe(403);
+    }
+    expect((await other.request.post("/api/admin/system/integrity-check", { data: {} })).status()).toBe(403);
+  } finally {
+    await other.close();
+  }
+});
+
+test("create a report", async () => {
+  await page.goto("/reports/new");
+  await page.getByLabel("Name").fill("E2E monthly");
+  await page.getByRole("button", { name: "Create report" }).click();
+  await page.goto("/reports");
+  await expect(page.getByText("E2E monthly").first()).toBeVisible();
+});
+
+test("back up now", async () => {
+  await page.goto("/admin");
+  await tab("Backup").click();
+  await page.getByRole("button", { name: "Back up now" }).click();
+  // Signed in minutes ago with a password, so no step-up prompt is expected.
+  await expect(page.getByRole("button", { name: /^Download vet-/ })).toBeVisible({ timeout: 60_000 });
+});
+
+test("system page totals and integrity check", async () => {
+  await page.goto("/admin");
+  await tab("System").click();
+  const row = (/** @type {string} */ label) => page.locator(`dt:text-is("${label}") + dd`);
+  await expect(row("Vehicles")).toHaveText("2");
+  await expect(row("Fill-ups")).toHaveText("2");
+  await expect(row("Users")).toHaveText("2");
+  await expect(row("Saved backups")).toHaveText("1");
+  await page.getByRole("button", { name: "Check integrity" }).click();
+  await expect(page.getByText("No problems found")).toBeVisible();
+});
+
+test("reverse proxy check page", async () => {
+  await page.goto("/admin");
+  await tab("Reverse Proxy").click();
+  await expect(page.getByText("Your IP", { exact: true })).toBeVisible();
+});
+
+test("insights: year in review and fuel prices", async () => {
+  await page.goto(`/fuel/new?vehicle=${sharedId}`);
+  await page.getByLabel(/^Odometer/).fill("1600");
+  await page.getByLabel(/^Volume \(/).fill("10");
+  await page.getByLabel(/^Price per/).fill("3.40");
+  await page.getByLabel(/^Station/).fill("E2E Fuel Stop");
+  await page.getByRole("button", { name: "Save fill-up" }).click();
+  await expect(page).toHaveURL(new RegExp(`/vehicles/${sharedId}`));
+
+  await page.goto("/insights");
+  await expect(page.getByText("Biggest service costs")).toBeVisible();
+  await tab("Fuel prices").click();
+  await page.getByRole("button", { name: /E2E Fuel Stop/ }).click();
+  await expect(page.getByText(/^Paid /)).toBeVisible();
+});
+
+test("maintenance history PDF", async () => {
+  await openVehicle("Service");
+  await page.getByRole("button", { name: "History PDF" }).click();
+  await dialog().getByLabel("Include costs").check();
+  // Phones may use the share sheet, which a headless browser doesn't have.
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    dialog().getByRole("button", { name: "Create PDF" }).click(),
+  ]);
+  const chunks = [];
+  for await (const c of await download.createReadStream()) chunks.push(c);
+  expect(Buffer.concat(chunks).subarray(0, 5).toString()).toBe("%PDF-");
+  await expect(dialog()).toBeHidden();
+});
+
+test("notification settings", async () => {
+  // Turning them on needs a real push service, which this run can't reach.
+  await page.goto("/settings");
+  await tab("Preferences").click();
+  await expect(page.getByRole("button", { name: "Turn on notifications" })).toBeEnabled();
+});
+
+test("add a passkey and sign in with it", async () => {
+  // A pretend fingerprint reader built into Chromium.
+  const cdp = await context.newCDPSession(page);
+  await cdp.send("WebAuthn.enable");
+  await cdp.send("WebAuthn.addVirtualAuthenticator", {
+    options: {
+      protocol: "ctap2", transport: "internal", hasResidentKey: true,
+      hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true,
+    },
+  });
+  await page.goto("/settings");
+  await tab("Security").click();
+  await page.getByLabel("Name (optional)").fill("E2E key");
+  await page.locator("#pk_pw").fill(admin.password);
+  await page.getByRole("button", { name: "Add passkey" }).click();
+  await expect(page.getByText("Passkey added.")).toBeVisible();
+  await expect(page.getByText("E2E key", { exact: true })).toBeVisible();
+
+  await page.getByRole("button", { name: "Sign out", exact: true }).click();
+  await page.getByRole("button", { name: "Sign in with a passkey" }).click();
+  await expect(page.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
+
+  await page.goto("/settings");
+  await tab("Security").click();
+  // Signing out other devices offers to remove passkeys; unticked, they stay.
+  await page.getByLabel(/Also remove my passkeys \(1\)/).uncheck();
+  await page.getByRole("button", { name: "Sign out other devices" }).click();
+  await expect(page.getByText(/Signed out \d+ other session/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Remove E2E key" })).toBeVisible();
+  await page.getByRole("button", { name: "Remove E2E key" }).click();
+  await expect(page.getByRole("button", { name: "Remove E2E key" })).toHaveCount(0);
+  await cdp.detach();
+});
+
+test("the main pages load", async () => {
+  for (const path of ["/", "/vehicles", "/service", "/reports", "/insights", "/settings"]) {
+    await page.goto(path);
+    await expect(page.getByRole("heading").first()).toBeVisible();
+    if (phone) {
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      expect(overflow, `page scrolls sideways at ${path}`).toBeLessThanOrEqual(1);
+    }
+  }
+});

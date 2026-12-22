@@ -1,0 +1,17 @@
+.git
+.github
+**/node_modules
+web/dist
+data
+*.db
+*.db-*
+.env
+.env.*
+secrets
+*.pem
+*.key
+**/*.test
+coverage.out
+docs
+deploy
+e2e
