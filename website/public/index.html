@@ -12,11 +12,17 @@
   <meta property="og:title" content="Drivestead">
   <meta property="og:description" content="Self-hosted tracker for fuel, service, upgrades, expenses and vehicle documents.">
   <meta property="og:url" content="https://drivestead.app/">
+  <meta property="og:image" content="https://drivestead.app/img/social.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Drivestead logo above a dashboard with sample vehicle data">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="canonical" href="https://drivestead.app/">
   <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
   <link rel="stylesheet" href="styles.css">
   <script src="consent.js" defer></script>
+  <script src="copy.js" defer></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -30,6 +36,8 @@
     <nav aria-label="Main">
       <a href="#features">Features</a>
       <a href="#self-hosted">Self-hosted</a>
+      <a href="#quick-start">Quick start</a>
+      <a href="#faq">FAQ</a>
       <a href="https://github.com/Drivestead/drivestead">GitHub</a>
     </nav>
   </header>
@@ -143,9 +151,47 @@
       </div>
     </section>
 
+    <section class="wrap narrow" id="quick-start" aria-labelledby="qs">
+      <h2 id="qs">Quick start</h2>
+      <p>You need Docker with the Compose plugin. There is no prebuilt image yet, so this builds Drivestead from source.</p>
+      <div class="terminal">
+        <div class="terminal-bar"><span>Terminal</span></div>
+        <pre tabindex="0" aria-label="Quick start commands"><code>git clone https://github.com/Drivestead/drivestead.git
+cd drivestead
+cp .env.example .env          <span class="comment"># set DRIVESTEAD_BASE_URL at minimum</span>
+docker compose up -d --build
+docker compose logs drivestead | grep -i "setup"   <span class="comment"># one-time setup token</span></code></pre>
+      </div>
+      <p>Set <code>DRIVESTEAD_BASE_URL</code> to the HTTPS address you will open, or to <code>http://localhost:8080</code> to try it on the same machine. Open it, paste the setup token and create the administrator account. The <a href="https://github.com/Drivestead/drivestead/blob/main/docs/SETUP.md">setup guide</a> covers reverse proxies, email, backups and upgrades.</p>
+    </section>
+
+    <section class="wrap narrow" id="faq" aria-labelledby="faq-title">
+      <h2 id="faq-title">Questions</h2>
+      <details>
+        <summary>Is it free?</summary>
+        <p>Yes. Drivestead is free, open source software under the AGPL-3.0, with no paid tier. You provide the server it runs on.</p>
+      </details>
+      <details>
+        <summary>Does my data leave my server?</summary>
+        <p>Your records and files are stored on your server, and there is no telemetry. Data is sent elsewhere only by features you set up: email through your mail server, push notifications through your browser maker’s push service, cloud backups to your storage provider and single sign-on with your identity provider.</p>
+      </details>
+      <details>
+        <summary>Can I import from Fuelly or LubeLogger?</summary>
+        <p>Yes. Fuelly fuel-up CSV files, and LubeLogger fuel, service, repair and upgrade CSV exports or a zip of them. You see a preview first and can undo an import.</p>
+      </details>
+      <details>
+        <summary>What do I need to run it?</summary>
+        <p>An amd64 or arm64 machine with Docker Engine 24 or newer and the Compose plugin. It uses about 64&nbsp;MB of memory when idle; building it takes more, and needs internet access. For everyday use, put it behind a reverse proxy that provides HTTPS.</p>
+      </details>
+      <details>
+        <summary>Is there support?</summary>
+        <p>There is no guaranteed support. You can report bugs in <a href="https://github.com/Drivestead/drivestead/issues">GitHub Issues</a>. For security problems, follow the <a href="https://github.com/Drivestead/drivestead/blob/main/SECURITY.md">security policy</a> instead of opening a public issue.</p>
+      </details>
+    </section>
+
     <section class="wrap closing" aria-labelledby="get">
       <h2 id="get">Get the code</h2>
-      <p>Drivestead is free software under the <a href="https://github.com/Drivestead/drivestead/blob/main/LICENSE">GNU AGPL-3.0</a>. The setup guide walks through building and running it with Docker.</p>
+      <p>Drivestead is free software under the <a href="https://github.com/Drivestead/drivestead/blob/main/LICENSE">GNU AGPL-3.0</a>. The source, documentation and issue tracker are on GitHub.</p>
       <p class="actions">
         <a class="button primary" href="https://github.com/Drivestead/drivestead">View on GitHub</a>
         <a class="button" href="https://github.com/Drivestead/drivestead/blob/main/docs/SETUP.md">Read the setup guide</a>
@@ -154,6 +200,7 @@
   </main>
 
   <footer class="wrap">
+    <p class="disclaimer">Drivestead is free software, provided "as is" and without warranty. You use it at your own risk. To the extent the law allows, its creators aren't liable for any loss or damage, including lost data, missed maintenance or incorrect calculations. Keep your own backups, and follow your vehicle manufacturer's service schedule. <a href="https://github.com/Drivestead/drivestead/blob/main/LICENSE">License, sections 15 and 16</a></p>
     <p>Screenshots show made-up sample data. Analytics runs on this site only if you accept it.</p>
     <p><a href="/privacy.html">Privacy</a> &middot; <a href="/privacy.html#cookies">Cookies</a> &middot; <button type="button" class="link" data-privacy-choices hidden>Privacy choices</button> &middot; <a href="https://github.com/Drivestead/drivestead">Source</a> &middot; <a href="https://github.com/Drivestead/drivestead/blob/main/SECURITY.md">Security</a> &middot; <a href="https://github.com/Drivestead/drivestead/blob/main/LICENSE">License</a></p>
   </footer>

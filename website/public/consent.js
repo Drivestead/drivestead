@@ -59,8 +59,20 @@
     return node;
   }
 
+  function icon() {
+    const ns = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(ns, "svg");
+    for (const [name, value] of [["viewBox", "0 0 24 24"], ["class", "consent-icon"], ["aria-hidden", "true"]]) {
+      svg.setAttribute(name, value);
+    }
+    const path = document.createElementNS(ns, "path");
+    path.setAttribute("d", "M4 20V11M10 20V4M16 20v-6M22 20H2");
+    svg.append(path);
+    return svg;
+  }
+
   function reserveSpace() {
-    const height = banner ? banner.offsetHeight + "px" : "";
+    const height = banner ? window.innerHeight - banner.getBoundingClientRect().top + "px" : "";
     document.body.style.paddingBottom = height;
     document.documentElement.style.scrollPaddingBottom = height;
   }
@@ -100,7 +112,7 @@
       actions.append(button("Accept", () => choose(true)), button("Decline", () => choose(false)));
     }
 
-    banner = element("section", { className: "consent" }, element("div", { className: "wrap" }, element("div", {}, title, text), actions));
+    banner = element("section", { className: "consent" }, element("div", { className: "consent-card" }, icon(), element("div", { className: "consent-text" }, title, text), actions));
     banner.setAttribute("aria-labelledby", "consent-title");
     const skip = document.querySelector(".skip");
     if (skip) skip.after(banner);

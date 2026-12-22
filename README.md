@@ -150,3 +150,5 @@ For frontend work, run `npm run dev` in `web/`. It proxies `/api` to the Go serv
 ## License
 
 Copyright (C) 2026 Drivestead (github.com/lv-michael). Licensed under the [GNU Affero General Public License v3.0 only](LICENSE), with no warranty. If you change Drivestead and let others use it over a network, set `DRIVESTEAD_SOURCE_URL` to where they can get your source. The Drivestead name and logo are not covered by the license. See [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt).
+
+Drivestead is free software, provided "as is" and without warranty. You use it at your own risk. To the extent the law allows, its creators aren't liable for any loss or damage, including lost data, missed maintenance or incorrect calculations. Keep your own backups, and follow your vehicle manufacturer's service schedule. See [sections 15 and 16 of the license](LICENSE).
