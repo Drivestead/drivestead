@@ -1,0 +1,10 @@
+{
+  "name": "drivestead-website-test",
+  "private": true,
+  "scripts": {
+    "test": "node --test consent.test.js"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0"
+  }
+}

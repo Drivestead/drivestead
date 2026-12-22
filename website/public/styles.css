@@ -68,6 +68,7 @@ nav a:hover { color: var(--text); text-decoration: underline; }
 .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.75rem; margin-block: 2rem 0; }
 .button { display: inline-block; padding: 0.7rem 1.25rem; border: 1px solid var(--border); border-radius: 0.6rem; background: var(--card); font-weight: 600; font-size: 1rem; text-decoration: none; }
 .button:hover { border-color: var(--text); }
+button.button { font-family: inherit; line-height: inherit; color: inherit; cursor: pointer; }
 .button.primary { background: var(--text); border-color: var(--text); color: var(--button-text); }
 .button.primary:hover { opacity: 0.88; }
 
@@ -115,3 +116,27 @@ footer p { margin-bottom: 0.4rem; }
 }
 
 [id] { scroll-margin-top: 1rem; }
+
+button.link { font: inherit; color: inherit; background: none; border: 0; padding: 0; text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; }
+button.link[hidden] { display: none; }
+
+main:focus { outline: none; }
+
+/* Consent banner: fixed to the bottom, never blocks the rest of the page. */
+.consent { position: fixed; inset: auto 0 0 0; z-index: 2; max-height: 70vh; overflow-y: auto; background: var(--card); border-top: 1px solid var(--border); box-shadow: var(--shadow); padding-block: 0.9rem; font-size: 0.95rem; }
+.consent .wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem 2rem; }
+.consent .wrap > div:first-child { flex: 1 1 26rem; }
+.consent h2 { font-size: 1rem; margin: 0 0 0.2rem; letter-spacing: 0; }
+.consent p { margin: 0; color: var(--muted); }
+.consent strong { color: var(--text); }
+.consent-actions { display: flex; gap: 0.75rem; }
+.consent-actions .button { min-width: 7.5rem; border-color: var(--muted); }
+.consent-actions .button:hover { border-color: var(--text); }
+
+.prose { max-width: 44rem; padding-block: 2rem 3rem; }
+.prose h1 { font-size: clamp(2rem, 5vw, 2.75rem); }
+.prose h2 { font-size: 1.4rem; margin-top: 2.5rem; }
+.prose h3 { margin-top: 1.5rem; }
+.prose li { margin-bottom: 0.35rem; }
+.prose a { overflow-wrap: anywhere; }
+.updated { color: var(--muted); }
