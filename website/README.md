@@ -1,7 +1,8 @@
 # drivestead.app website
 
-One static page: hand-written HTML and CSS, no JavaScript, no cookies and no
-third-party requests. Caddy serves it from its own small container.
+A static page and a privacy notice: hand-written HTML and CSS, no cookies, and
+one small script that asks about analytics. Nothing is requested from anyone
+else unless the visitor accepts. Caddy serves it from its own small container.
 
 ```sh
 docker compose up -d --build      # serves on 127.0.0.1:8081
@@ -23,11 +24,38 @@ drivestead.app {
 A proxy running in its own container should instead join a shared Docker
 network and point at `website:8080`.
 
+## Analytics, consent and privacy
+
+`public/consent.js` adds Cloudflare Web Analytics only after the visitor
+accepts. Global Privacy Control and Do Not Track count as a refusal.
+
+If the site is behind Cloudflare:
+
+- In Web Analytics, set the site to **Enable with JS Snippet installation**, and
+  keep the token in `consent.js` matching the snippet. Automatic injection would
+  ignore the visitor's choice.
+- Turn off **Network Error Logging** and **Email Obfuscation** for the zone.
+  The privacy notice assumes they are off.
+- Turn off the reverse proxy's access log for this site. The notice says the
+  server keeps no log of visits.
+
+The notice in `public/privacy.html` describes this particular deployment. If you
+run your own copy of this site, rewrite it.
+
+## Testing
+
+With the site running on port 8081:
+
+```sh
+cd test && npm ci && npx playwright install chromium && npm test
+```
+
+The tests block all outside traffic and check what the pages try to request.
+
 ## Editing
 
-The page is `public/index.html` and `public/styles.css`. The Content Security
-Policy in `Caddyfile` blocks inline styles, scripts and anything from another
-site.
+The pages are in `public/`. The Content Security Policy in `Caddyfile` blocks
+inline styles and scripts, and any other site except Cloudflare's analytics.
 
 The images in `public/shots/` are screenshots of a local instance filled with
 made-up data, in light and dark. Never use screenshots of a real instance.
