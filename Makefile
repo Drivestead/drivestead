@@ -22,7 +22,7 @@ lint:
 	cd web && npm run typecheck && npm run lint
 
 sec:
-	go run github.com/securego/gosec/v2/cmd/gosec@v2.30.0 -quiet -exclude-generated -exclude=G104 $(TAGS) ./cmd/... ./internal/...
+	go run github.com/securego/gosec/v2/cmd/gosec@v2.31.0 -quiet -exclude-generated -exclude=G104 $(TAGS) ./cmd/... ./internal/...
 	go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 $(TAGS) $(GO_PKGS)
 	cd web && npm audit --audit-level=moderate
 
