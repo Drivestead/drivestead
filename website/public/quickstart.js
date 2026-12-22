@@ -18,7 +18,7 @@
   head.append(element("h2", { id: "popup-title", textContent: "Quick start" }), close);
   body.append(head);
   for (const child of section.children) {
-    if (child.tagName !== "H2") body.append(child.cloneNode(true));
+    if (child.tagName !== "H2" && !child.classList.contains("label")) body.append(child.cloneNode(true));
   }
   dialog.append(body);
   document.body.append(dialog);
