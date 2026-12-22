@@ -1,0 +1,26 @@
+# The drivestead.app website. It is separate from the app and shares no data
+# with it. From this folder:  docker compose up -d --build
+name: drivestead-website
+
+services:
+  website:
+    build: .
+    image: drivestead-website:local
+    restart: unless-stopped
+    ports:
+      # Localhost only. A reverse proxy in front serves it over HTTPS.
+      - "${WEBSITE_PUBLISH:-127.0.0.1:8081}:8080"
+    read_only: true
+    tmpfs:
+      - /data:mode=1777
+      - /config:mode=1777
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 64
+    mem_limit: 64m
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/"]
+      interval: 60s
+      timeout: 5s
+      retries: 3
