@@ -122,6 +122,20 @@ test("without JavaScript there is no banner and no analytics", async (t) => {
   assert.deepEqual(outside, []);
 });
 
+test("the copy button copies the README's quick start and stores nothing", async (t) => {
+  const { page, outside, problems } = await open(t, { permissions: ["clipboard-read", "clipboard-write"] });
+  await visit(page, "/");
+  await choose(page, "Decline");
+  const before = await page.evaluate(() => JSON.stringify(localStorage));
+  await page.getByRole("button", { name: "Copy" }).click();
+  const readme = fs.readFileSync(path.join(__dirname, "..", "..", "README.md"), "utf8");
+  const commands = readme.match(/## Quick start\n\n```sh\n([\s\S]*?)```/)[1];
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), commands);
+  assert.equal(await page.evaluate(() => JSON.stringify(localStorage)), before);
+  assert.deepEqual(outside, []);
+  assert.deepEqual(problems, []);
+});
+
 test("headers stop a CDN from injecting a script", async () => {
   for (const url of [...PAGES, "/missing"]) {
     const response = await fetch(BASE + url);

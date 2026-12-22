@@ -1,7 +1,7 @@
 # drivestead.app website
 
 A static page and a privacy notice: hand-written HTML and CSS, no cookies, and
-one small script that asks about analytics. Nothing is requested from anyone
+two small scripts: one asks about analytics, one copies the quick start commands. Nothing is requested from anyone
 else unless the visitor accepts. Caddy serves it from its own small container.
 
 ```sh

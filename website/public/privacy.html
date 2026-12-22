@@ -33,58 +33,126 @@
   <main id="main" class="wrap prose">
     <h1>Privacy and cookie notice</h1>
     <p class="updated">Last updated: December 22, 2026</p>
-    <p>In short: we set no cookies, sell nothing, and count visits only if you say yes.</p>
-    <h2 id="who">Who runs this site</h2>
+    <ul class="glance" aria-label="At a glance">
+      <li><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM5.6 5.6l12.8 12.8"/></svg><div><strong>We set no cookies</strong><span>We store only your answer to the analytics question.</span></div></li>
+      <li><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11M10 20V4M16 20v-6M22 20H2"/></svg><div><strong>Analytics only if you accept</strong><span>Declining, ignoring the question or a browser privacy signal means none.</span></div></li>
+      <li><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v6c0 4.5 3.2 7.5 8 9 4.8-1.5 8-4.5 8-9V6Z"/></svg><div><strong>Nothing sold or shared</strong><span>No ads and no tracking across other websites.</span></div></li>
+      <li><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3ZM3 6l9 7 9-7"/></svg><div><strong>Questions or requests</strong><span><!--email_off--><a href="mailto:privacy@drivestead.app">privacy@drivestead.app</a><!--/email_off--></span></div></li>
+    </ul>
+    <p class="choice"><button type="button" class="button primary" data-privacy-choices hidden>Change my analytics choice</button></p>
+    <nav aria-label="On this page">
+      <ul class="toc">
+        <li><a href="#who">Who we are</a></li>
+        <li><a href="#data">What we collect</a></li>
+        <li><a href="#cookies">Cookies</a></li>
+        <li><a href="#retention">How long</a></li>
+        <li><a href="#rights">Your rights</a></li>
+      </ul>
+    </nav>
+    <section class="card" aria-labelledby="who">
+      <header><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4 21a8 8 0 0 1 16 0"/></svg><h2 id="who">Who runs this site</h2></header>
     <p>This website, drivestead.app, is run by <strong>Drivestead</strong>, an independent open source project. We are the controller of the personal data described here. For any privacy question or request, write to <!--email_off--><a href="mailto:privacy@drivestead.app">privacy@drivestead.app</a><!--/email_off-->.</p>
     <p>This notice covers this website only. Drivestead itself is software you run on your own server. We receive nothing from copies of the app that other people run, and whoever runs a copy is responsible for the data in it.</p>
-    <h2 id="data">What is collected and why</h2>
+    </section>
+    <section class="card" aria-labelledby="data">
+      <header><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3Zm0 0v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg><h2 id="data">What is collected and why</h2></header>
     <p>You can read this site without an account. It has no forms, no advertising and no tracking across other websites.</p>
-    <h3>Delivering and protecting the site (always)</h3>
+    <details>
+      <summary>Delivering and protecting the site <span class="tag">Always</span></summary>
     <p>The site is served through <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare</a>, which processes it on our behalf. To deliver a page and block abuse, Cloudflare handles technical details of your request, such as your IP address, the address requested, the time, the referring page and your browser type. It also shows us totals about traffic, such as the number of requests and the countries they come from.</p>
     <p>Our legal basis is our legitimate interest in running a working and secure website (Article 6(1)(f) GDPR).</p>
-    <h3>Our own server</h3>
+    </details>
+    <details>
+      <summary>Our own server <span class="tag">Always</span></summary>
     <p>Our server keeps no log of page visits. If something goes wrong, a technical error message may include details of the request, including an IP address. Its firewall may record the IP address of a connection it blocks. These records are used only to keep the server working and secure, on the same legal basis.</p>
-    <h3>Visit statistics (only if you accept)</h3>
+    </details>
+    <details>
+      <summary>Visit statistics <span class="tag">Only if you accept</span></summary>
     <p>If you accept, your browser loads Cloudflare Web Analytics. It records the page viewed (without anything after a “?” in its address), the page that referred you, your country, the type of device, browser and operating system, how the page was opened and how fast it loaded. Cloudflare says it does not collect or use visitors’ personal data for this service. Sending the measurement still means your browser connects to Cloudflare, which sees your IP address.</p>
     <p>We use these figures to see whether the site is useful and fast. Our legal basis is your consent (Article 6(1)(a) GDPR). If you decline, ignore the question, or your browser sends a Global Privacy Control or Do Not Track signal, the analytics script is not loaded.</p>
-    <h3>If you email us</h3>
+    </details>
+    <details>
+      <summary>If you email us</summary>
     <p>We receive your address and message and use them to reply, based on our legitimate interest in answering you.</p>
-    <h3>Links to other sites</h3>
+    </details>
+    <details>
+      <summary>Links to other sites</summary>
     <p>Links to GitHub take you to a separate service with its own privacy statement.</p>
-    <h2 id="cookies">Cookies and browser storage</h2>
+    </details>
+    </section>
+    <section class="card" aria-labelledby="cookies">
+      <header><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H4ZM2 20h20"/></svg><h2 id="cookies">Cookies and browser storage</h2></header>
     <p>We set no cookies. The one thing this site stores on your device is your answer to the analytics question:</p>
-    <ul>
-      <li><strong>Name:</strong> <code>drivestead-consent</code>, in your browser’s local storage.</li>
-      <li><strong>Contents:</strong> whether you accepted or declined, and when.</li>
-      <li><strong>Kept:</strong> about six months (180 days), after which you are asked again. It is never sent to us.</li>
-    </ul>
+    <table>
+      <thead><tr><th scope="col">What</th><th scope="col">Where</th><th scope="col">Holds</th><th scope="col">Kept</th></tr></thead>
+      <tbody><tr><th scope="row"><code>drivestead-consent</code></th><td data-label="Where">Your browser’s local storage</td><td data-label="Holds">Whether you accepted or declined, and when</td><td data-label="Kept">About six months (180 days), then you are asked again. Never sent to us.</td></tr></tbody>
+    </table>
+    <details>
+      <summary>Why it is stored, and Cloudflare’s security cookies</summary>
     <p>It is stored only after you choose, and is needed to remember that choice. Cloudflare Web Analytics does not use cookies. Cloudflare may set a short-lived security cookie, such as <code>__cf_bm</code> or <code>cf_clearance</code>, if it needs to check that a visit is not automated or malicious; these are strictly necessary and are described in <a href="https://developers.cloudflare.com/fundamentals/reference/policies-compliances/cloudflare-cookies/">Cloudflare’s cookie list</a>.</p>
+    </details>
+    <details>
+      <summary>Changing your answer</summary>
     <p>You can change your answer at any time with “Privacy choices” at the bottom of the page. Withdrawing stops analytics from loading again. It does not affect what was measured before. You can also clear this site’s data in your browser.</p>
-    <h2 id="sharing">Who receives data</h2>
+    </details>
+    </section>
+    <section class="card" aria-labelledby="sharing">
+      <header><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM3 20a6 6 0 0 1 12 0M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14.5a6 6 0 0 1 3 5.5"/></svg><h2 id="sharing">Who receives data</h2></header>
     <p>Cloudflare, Inc., as our service provider, the company that hosts our server, and the providers that carry our email. We may also disclose information if the law requires it. We do not sell personal information, and we do not share it for cross-context behavioral advertising.</p>
-    <h2 id="transfers">Transfers outside your country</h2>
+    </section>
+    <section class="card" aria-labelledby="transfers">
+      <header><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM3 12h18M12 3c2.5 2.5 3.5 5.5 3.5 9s-1 6.5-3.5 9c-2.5-2.5-3.5-5.5-3.5-9s1-6.5 3.5-9Z"/></svg><h2 id="transfers">Transfers outside your country</h2></header>
+    <p>Data may be processed in countries outside your own.</p>
+    <details>
+      <summary>Where data goes, and the safeguards</summary>
     <p>Cloudflare operates worldwide, so data may be processed in the United States and other countries outside your own. Cloudflare says it relies on the EU-U.S. Data Privacy Framework, the UK Extension and the Swiss-U.S. Data Privacy Framework, and on standard contractual clauses, for these transfers. Its <a href="https://www.cloudflare.com/cloudflare-customer-dpa/">data processing addendum</a> sets out the terms.</p>
-    <h2 id="retention">How long it is kept</h2>
-    <ul>
-      <li>Web Analytics figures: Cloudflare currently lets us view the previous six months.</li>
-      <li>Traffic and security data held by Cloudflare: as long as <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare’s policy</a> describes.</li>
-      <li>Error messages on our server: in a size-limited log, until newer entries replace them.</li>
-      <li>Firewall and system records on our server: rotated weekly and kept for about five weeks, or until a size limit is reached.</li>
-      <li>Email: as long as needed to deal with your message.</li>
-    </ul>
-    <h2 id="rights">Your rights</h2>
+    </details>
+    </section>
+    <section class="card" aria-labelledby="retention">
+      <header><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 7v5l3 2"/></svg><h2 id="retention">How long it is kept</h2></header>
+    <table>
+      <thead><tr><th scope="col">Data</th><th scope="col">Kept</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Web Analytics figures</th><td data-label="Kept">Cloudflare currently lets us view the previous six months.</td></tr>
+        <tr><th scope="row">Traffic and security data held by Cloudflare</th><td data-label="Kept">As long as <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare’s policy</a> describes.</td></tr>
+        <tr><th scope="row">Error messages on our server</th><td data-label="Kept">In a size-limited log, until newer entries replace them.</td></tr>
+        <tr><th scope="row">Firewall and system records on our server</th><td data-label="Kept">Rotated weekly and kept for about five weeks, or until a size limit is reached.</td></tr>
+        <tr><th scope="row">Email</th><td data-label="Kept">As long as needed to deal with your message.</td></tr>
+      </tbody>
+    </table>
+    </section>
+    <section class="card" aria-labelledby="rights">
+      <header><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v6c0 4.5 3.2 7.5 8 9 4.8-1.5 8-4.5 8-9V6ZM9 12l2 2 4-4"/></svg><h2 id="rights">Your rights</h2></header>
+    <p>To use any of your rights, email <!--email_off--><a href="mailto:privacy@drivestead.app">privacy@drivestead.app</a><!--/email_off-->. You can change your analytics answer at any time.</p>
+    <details>
+      <summary>European Economic Area, United Kingdom and Switzerland</summary>
     <p>If you are in the European Economic Area, the United Kingdom or Switzerland, you can ask to see, correct, delete or receive a copy of your personal data, ask us to restrict its use, object to processing based on legitimate interests, and withdraw consent at any time. You can also complain to your data protection authority (in the EEA, see the <a href="https://www.edpb.europa.eu/about-edpb/about-edpb/members_en">list of authorities</a>; in the UK, the <a href="https://ico.org.uk/make-a-complaint/">Information Commissioner’s Office</a>).</p>
+    </details>
+    <details>
+      <summary>California and other US states</summary>
     <p>If you live in California or another US state with a privacy law, you may have the right to know what personal information is collected, to get a copy, to correct or delete it, to opt out of its sale or sharing and of targeted advertising or profiling (we do none of these), and to appeal a refusal. We will not treat you differently for using a right.</p>
-    <p>To use any of these rights, email the address above. We may need to confirm your request, and we often cannot tell which technical records, if any, are yours.</p>
-    <h3>Browser privacy signals</h3>
+    </details>
+    <details>
+      <summary>How we handle a request</summary>
+    <p>To use any of these rights, email us at the address above. We may need to confirm your request, and we often cannot tell which technical records, if any, are yours.</p>
+    </details>
+    <details>
+      <summary>Browser privacy signals</summary>
     <p>We treat both Global Privacy Control and Do Not Track as a refusal of analytics. No other company collects information about your activity across different websites through this site for advertising.</p>
-    <h2 id="children">Children</h2>
+    </details>
+    </section>
+    <section class="card" aria-labelledby="children">
+      <header><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM8.5 14.5a5 5 0 0 0 7 0M9 9.5h.01M15 9.5h.01"/></svg><h2 id="children">Children</h2></header>
     <p>This site is not directed at children under 16, and we do not knowingly collect their personal information.</p>
-    <h2 id="changes">Changes</h2>
+    </section>
+    <section class="card" aria-labelledby="changes">
+      <header><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16ZM13.5 6.5l4 4"/></svg><h2 id="changes">Changes</h2></header>
     <p>If this notice changes, we will update this page and its date. A change to what analytics collects will ask for your consent again.</p>
+    </section>
   </main>
 
   <footer class="wrap">
+    <p class="disclaimer">Drivestead is free software, provided "as is" and without warranty. You use it at your own risk. To the extent the law allows, its creators aren't liable for any loss or damage, including lost data, missed maintenance or incorrect calculations. Keep your own backups, and follow your vehicle manufacturer's service schedule. <a href="https://github.com/Drivestead/drivestead/blob/main/LICENSE">License, sections 15 and 16</a></p>
     <p>Screenshots show made-up sample data. Analytics runs on this site only if you accept it.</p>
     <p><a href="/privacy.html">Privacy</a> &middot; <a href="/privacy.html#cookies">Cookies</a> &middot; <button type="button" class="link" data-privacy-choices hidden>Privacy choices</button> &middot; <a href="https://github.com/Drivestead/drivestead">Source</a> &middot; <a href="https://github.com/Drivestead/drivestead/blob/main/SECURITY.md">Security</a> &middot; <a href="https://github.com/Drivestead/drivestead/blob/main/LICENSE">License</a></p>
   </footer>
