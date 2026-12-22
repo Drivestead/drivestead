@@ -1,5 +1,6 @@
 import { LegalNotice } from "@/components/layout/LegalNotice";
 import { Logo } from "@/components/layout/Logo";
+import { APP_TAGLINE } from "@/lib/brand";
 import * as React from "react";
 import { useForm } from "react-hook-form";
 import { useQueryClient } from "@tanstack/react-query";
@@ -26,7 +27,8 @@ export function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-dvh items-center justify-center bg-muted/40 p-4">
       <div className="w-full max-w-sm">
-        <Logo className="mx-auto mb-6 h-9" />
+        <Logo className="mx-auto mb-2 h-9" />
+        <p className="mb-6 text-center text-sm text-muted-foreground">{APP_TAGLINE}</p>
         {children}
         <LegalNotice className="mt-6 text-center" />
       </div>
