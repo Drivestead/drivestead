@@ -6,6 +6,9 @@
   --border: #e1e5ec;
   --button-text: #ffffff;
   --shadow: 0 18px 50px -20px rgb(20 24 31 / 0.28);
+  --sand: #f6f1e7;
+  --asphalt: #10141b;
+  --lane-yellow: #ffcd3c;
   color-scheme: light dark;
 }
 
@@ -17,6 +20,7 @@
     --muted: #9aa4b5;
     --border: #262d39;
     --button-text: #14181f;
+    --sand: #15161a;
     --shadow: 0 18px 50px -20px rgb(0 0 0 / 0.7);
   }
 }
@@ -50,6 +54,24 @@ p { margin: 0 0 1rem; }
 
 .wrap { width: min(100% - 2.5rem, 70rem); margin-inline: auto; }
 
+/* Full-width section: the background reaches both edges, the content stays
+   in the same column as .wrap. */
+.full { padding-inline: max(1.25rem, (100% - 70rem) / 2); }
+.full.slim { padding-inline: max(1.25rem, (100% - 48rem) / 2); }
+
+/* Asphalt areas are dark in both themes, teal and lane yellow mark the bands. */
+.dark, .site-footer { --card: #1a212d; --text: #f4f6fa; --muted: #b3bdcc; --border: #313a49; --button-text: #14181f; background: var(--asphalt); color: var(--text); }
+.teal { --card: #0b4a46; --text: #f4f6fa; --muted: #d5ebe8; --border: #2b7a73; background: #0d5752; color: var(--text); }
+.yellow { --card: #fff8e2; --text: #14181f; --muted: #3d3420; --border: #d9a81c; background: var(--lane-yellow); color: var(--text); }
+.sand { background: var(--sand); }
+
+/* The road between sections. */
+.lane { height: 2.75rem; border-block: 3px solid #e8ebf0; background: repeating-linear-gradient(90deg, var(--lane-yellow) 0 3rem, transparent 3rem 5rem) center / 100% 6px no-repeat #2a303b; }
+
+.label { display: flex; align-items: center; gap: 0.6rem; margin: 0 0 0.7rem; color: var(--muted); font-size: 0.8rem; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; }
+.label::before { content: ""; width: 2.5rem; height: 4px; background: repeating-linear-gradient(90deg, currentColor 0 0.7rem, transparent 0.7rem 0.95rem); }
+.teal .label { color: #ffd766; }
+
 .skip { position: absolute; left: -999rem; }
 .skip:focus { left: 1rem; top: 1rem; z-index: 1; background: var(--card); padding: 0.5rem 1rem; }
 
@@ -60,8 +82,8 @@ nav { display: flex; flex-wrap: wrap; gap: 0.25rem; }
 nav a { padding: 0.5rem 0.65rem; color: var(--muted); text-decoration: none; font-size: 0.95rem; }
 nav a:hover { color: var(--text); text-decoration: underline; }
 
-.hero { text-align: center; padding-block: clamp(2.5rem, 7vw, 5rem) 2rem; }
-.tagline { margin-bottom: 0.9rem; font-size: clamp(1.15rem, 2.5vw, 1.4rem); font-style: italic; font-weight: 600; }
+.hero { text-align: center; padding-block: clamp(2rem, 6vw, 4rem) clamp(3rem, 7vw, 4.5rem); }
+.tagline { margin-bottom: 0.9rem; color: var(--lane-yellow); font-size: clamp(1.15rem, 2.5vw, 1.4rem); font-style: italic; font-weight: 600; }
 .hero .eyebrow { margin: 1.5rem 0 0; }
 .guide-link { margin: 0.9rem 0 0; font-size: 0.95rem; }
 .eyebrow { color: var(--muted); font-size: 0.8rem; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; }
@@ -74,6 +96,7 @@ nav a:hover { color: var(--text); text-decoration: underline; }
 button.button { font-family: inherit; line-height: inherit; color: inherit; cursor: pointer; }
 .button.primary { background: var(--text); border-color: var(--text); color: var(--button-text); }
 .button.primary:hover { opacity: 0.88; }
+.hero .button.primary { background: var(--lane-yellow); border-color: var(--lane-yellow); }
 
 .screen { display: block; }
 .screen img { border: 1px solid var(--border); box-shadow: var(--shadow); }
@@ -81,7 +104,7 @@ button.button { font-family: inherit; line-height: inherit; color: inherit; curs
 .screen-phone img { width: 100%; border-radius: 1.5rem; }
 .hero .screen { margin-top: clamp(2.5rem, 6vw, 4rem); }
 
-.row { display: grid; gap: 2rem; padding-block: clamp(3rem, 7vw, 5rem); border-bottom: 1px solid var(--border); }
+.row { display: grid; gap: 2rem; padding-block: clamp(3rem, 7vw, 5rem); }
 .row-text > p { color: var(--muted); }
 .row ul { padding-left: 1.2rem; margin: 0; }
 .row li { margin-bottom: 0.4rem; }
@@ -96,20 +119,20 @@ button.button { font-family: inherit; line-height: inherit; color: inherit; curs
   .row.flip .row-media { order: -1; }
 }
 
-#features > section:last-child { padding-block: clamp(3rem, 7vw, 5rem); }
+.block { padding-block: clamp(3rem, 7vw, 5rem); }
 
 .grid { list-style: none; margin: 2rem 0 0; padding: 0; display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); }
 .grid li { background: var(--card); border: 1px solid var(--border); border-radius: 0.8rem; padding: 1.25rem 1.35rem; }
 .grid p { margin: 0; color: var(--muted); font-size: 0.98rem; }
 
-.band { padding-block: clamp(3rem, 7vw, 5rem); border-block: 1px solid var(--border); }
 .band-lead { color: var(--muted); }
 
 .closing { text-align: center; padding-block: clamp(3.5rem, 8vw, 6rem); }
 .closing p { max-width: 36rem; margin-inline: auto; }
+.closing .label { justify-content: center; }
 
 .site-footer { border-top: 1px solid var(--border); padding-block: 2.75rem 2.25rem; color: var(--muted); font-size: 0.95rem; text-align: center; }
-.footer-logo img { width: 9.75rem; margin-inline: auto; }
+.footer-logo { width: 9.75rem; margin-inline: auto; }
 .footer-tagline { margin: 0.6rem 0 1.5rem; font-style: italic; }
 .footer-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.25rem 0.75rem; margin: 0 0 1.75rem; padding: 0; list-style: none; }
 .footer-links a, .footer-links button.link { display: flex; align-items: center; justify-content: center; min-height: 2.75rem; padding: 0 0.75rem; color: var(--text); text-decoration: none; }
@@ -139,7 +162,7 @@ main:focus { outline: none; }
 /* Consent banner: a floating card in the page's inverse colors, so it stands
    apart in both themes. It never blocks the rest of the page. */
 .consent { position: fixed; inset: auto 0 0 0; z-index: 2; padding: 0.75rem; pointer-events: none; }
-.consent-card { pointer-events: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.25rem; width: min(100%, 64rem); max-height: 70vh; overflow-y: auto; margin-inline: auto; padding: 1.1rem 1.25rem; background: var(--text); color: var(--bg); border-radius: 1rem; box-shadow: 0 0 0 1px rgb(127 137 155 / 0.45), 0 18px 45px -8px rgb(0 0 0 / 0.55); font-size: 0.95rem; }
+.consent-card { pointer-events: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.25rem; width: min(100%, 64rem); max-height: 70vh; overflow-y: auto; margin-inline: auto; padding: 1.1rem 1.25rem; background: var(--text); color: var(--bg); border-top: 5px solid var(--lane-yellow); border-radius: 1rem; box-shadow: 0 0 0 1px rgb(127 137 155 / 0.45), 0 18px 45px -8px rgb(0 0 0 / 0.55); font-size: 0.95rem; }
 .consent-icon { width: 2.5rem; height: 2.5rem; flex: none; padding: 0.5rem; border: 1px solid; border-radius: 0.7rem; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
 .consent-text { flex: 1 1 22rem; }
 .consent h2 { font-size: 1.15rem; margin: 0 0 0.2rem; letter-spacing: -0.01em; }
@@ -207,8 +230,7 @@ thead th { color: var(--muted); font-size: 0.78rem; text-transform: uppercase; l
   td::before { content: attr(data-label) ": "; color: var(--muted); }
 }
 
-.narrow { max-width: 48rem; padding-block: clamp(3rem, 7vw, 4.5rem) 0; }
-.narrow details:last-of-type { border-bottom: 1px solid var(--border); }
+#faq details:last-of-type { border-bottom: 1px solid var(--border); }
 /* The quick start: a terminal window, dark in both themes. */
 .terminal { margin-bottom: 1rem; overflow: hidden; background: #10141b; color: #eceff4; border: 1px solid #2b3342; border-radius: 0.8rem; box-shadow: var(--shadow); }
 .terminal-bar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 2.9rem; padding: 0.4rem 0.6rem 0.4rem 1.25rem; border-bottom: 1px solid #2b3342; background: #171d27; color: #9aa4b5; font-size: 0.85rem; }
@@ -218,7 +240,7 @@ thead th { color: var(--muted); font-size: 0.78rem; text-transform: uppercase; l
 .copy { min-width: 5.5rem; padding: 0.3rem 0.8rem; border: 1px solid #465064; border-radius: 0.45rem; background: transparent; color: #eceff4; font-family: inherit; font-size: 0.85rem; font-weight: 600; cursor: pointer; }
 .copy:hover { border-color: #eceff4; }
 code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.95em; }
-.narrow p code { overflow-wrap: anywhere; }
+#quick-start p code { overflow-wrap: anywhere; }
 .disclaimer { max-width: 38rem; margin: 0 auto 1rem; font-size: 0.85rem; text-wrap: pretty; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 

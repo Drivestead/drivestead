@@ -6,8 +6,7 @@
   <title>Drivestead: self-hosted vehicle fuel, service and expense tracker</title>
   <meta name="description" content="Track fuel economy, maintenance, upgrades, expenses and documents for your vehicles on your own server. Open source under AGPL-3.0.">
   <meta name="color-scheme" content="light dark">
-  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#0b0f16" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#10141b">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Drivestead">
   <meta property="og:description" content="Self-hosted tracker for fuel, service, upgrades, expenses and vehicle documents.">
@@ -27,12 +26,9 @@
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
-  <header class="wrap top">
+  <header class="full dark top">
     <a href="/" class="brand">
-      <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="img/logo-dark.svg">
-        <img src="img/logo.svg" alt="Drivestead home" width="156" height="26">
-      </picture>
+      <img src="img/logo-dark.svg" alt="Drivestead home" width="156" height="26">
     </a>
     <nav aria-label="Main">
       <a href="#features">Features</a>
@@ -44,7 +40,7 @@
   </header>
 
   <main id="main">
-    <section class="wrap hero" aria-labelledby="hero-title">
+    <section class="full dark hero" aria-labelledby="hero-title">
       <p class="tagline">Home is where the car is.</p>
       <h1 id="hero-title">Know what your vehicles cost to&nbsp;run.</h1>
       <p class="lead">Drivestead keeps fuel, service, upgrades, expenses and documents for every vehicle in one place, on a server you control.</p>
@@ -62,9 +58,12 @@
         </picture>
     </section>
 
-    <div class="wrap" id="features">
-    <section class="row" aria-labelledby="fuel">
+    <div class="lane" aria-hidden="true"></div>
+
+    <div id="features">
+    <section class="full row sand" aria-labelledby="fuel">
       <div class="row-text">
+        <p class="label">Fuel</p>
         <h2 id="fuel">Log a fill-up in seconds</h2>
         <p>A phone-first screen for the pump, with your vehicle and last odometer reading already there.</p>
         <ul>
@@ -84,8 +83,9 @@
       </div>
     </section>
 
-    <section class="row flip" aria-labelledby="maintenance">
+    <section class="full row flip teal" aria-labelledby="maintenance">
       <div class="row-text">
+        <p class="label">Maintenance</p>
         <h2 id="maintenance">Stay ahead of maintenance</h2>
         <p>Schedule services by mileage, date or whichever comes first, and see what is coming up.</p>
         <ul>
@@ -105,8 +105,9 @@
       </div>
     </section>
 
-    <section class="row" aria-labelledby="paperwork">
+    <section class="full row sand" aria-labelledby="paperwork">
       <div class="row-text">
+        <p class="label">Records</p>
         <h2 id="paperwork">Everything about the car, together</h2>
         <p>See spending and economy at a glance, and find the insurance card when someone asks for it.</p>
         <ul>
@@ -126,7 +127,8 @@
       </div>
     </section>
 
-      <section aria-labelledby="more">
+      <section class="full block" aria-labelledby="more">
+        <p class="label">And more</p>
         <h2 id="more">Also included</h2>
         <ul class="grid">
         <li><h3>Every vehicle</h3><p>Any number of them, each with photos, VIN, plate and notes. Archive the ones you sell and keep their history.</p></li>
@@ -139,8 +141,9 @@
       </section>
     </div>
 
-    <section class="band" id="self-hosted" aria-labelledby="own">
-      <div class="wrap">
+    <section class="full block yellow" id="self-hosted" aria-labelledby="own">
+      <div>
+        <p class="label">Self-hosted</p>
         <h2 id="own">Your server, your data</h2>
         <p class="band-lead">Drivestead is something you run yourself. There is no hosted service to sign up for.</p>
         <ul class="grid">
@@ -154,7 +157,10 @@
       </div>
     </section>
 
-    <section class="wrap narrow" id="quick-start" aria-labelledby="qs">
+    <div class="lane" aria-hidden="true"></div>
+
+    <section class="full slim block" id="quick-start" aria-labelledby="qs">
+      <p class="label">Get started</p>
       <h2 id="qs">Quick start</h2>
       <p>You need Docker with the Compose plugin. There is no prebuilt image yet, so this builds Drivestead from source.</p>
       <div class="terminal">
@@ -168,7 +174,8 @@ docker compose logs drivestead | grep -i "setup"   <span class="comment"># one-t
       <p>Set <code>DRIVESTEAD_BASE_URL</code> to the HTTPS address you will open, or to <code>http://localhost:8080</code> to try it on the same machine. Open it, paste the setup token and create the administrator account. The <a href="https://github.com/Drivestead/drivestead/blob/main/docs/SETUP.md">setup guide</a> covers reverse proxies, email, backups and upgrades.</p>
     </section>
 
-    <section class="wrap narrow" id="faq" aria-labelledby="faq-title">
+    <section class="full slim block" id="faq" aria-labelledby="faq-title">
+      <p class="label">Good to know</p>
       <h2 id="faq-title">Questions</h2>
       <details>
         <summary>Is it free?</summary>
@@ -192,7 +199,10 @@ docker compose logs drivestead | grep -i "setup"   <span class="comment"># one-t
       </details>
     </section>
 
-    <section class="wrap closing" aria-labelledby="get">
+    <div class="lane" aria-hidden="true"></div>
+
+    <section class="full dark closing" aria-labelledby="get">
+      <p class="label">Open source</p>
       <h2 id="get">Get the code</h2>
       <p>Drivestead is free software under the <a href="https://github.com/Drivestead/drivestead/blob/main/LICENSE">GNU AGPL-3.0</a>. The source, documentation and issue tracker are on GitHub.</p>
       <p class="actions">
@@ -204,10 +214,7 @@ docker compose logs drivestead | grep -i "setup"   <span class="comment"># one-t
 
   <footer class="site-footer">
     <div class="wrap">
-      <picture class="footer-logo">
-        <source media="(prefers-color-scheme: dark)" srcset="img/logo-dark.svg">
-        <img src="img/logo.svg" alt="Drivestead" width="156" height="26">
-      </picture>
+      <img class="footer-logo" src="img/logo-dark.svg" alt="Drivestead" width="156" height="26">
       <p class="footer-tagline">Home is where the car is.</p>
       <ul class="footer-links">
         <li><a href="/privacy.html">Privacy</a></li>
