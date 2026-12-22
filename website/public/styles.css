@@ -108,14 +108,25 @@ button.button { font-family: inherit; line-height: inherit; color: inherit; curs
 .closing { text-align: center; padding-block: clamp(3.5rem, 8vw, 6rem); }
 .closing p { max-width: 36rem; margin-inline: auto; }
 
-footer { border-top: 1px solid var(--border); padding-block: 1.5rem 2rem; color: var(--muted); font-size: 0.9rem; }
-footer p { margin-bottom: 0.4rem; }
+.site-footer { border-top: 1px solid var(--border); padding-block: 2.75rem 2.25rem; color: var(--muted); font-size: 0.95rem; text-align: center; }
+.footer-logo img { width: 9.75rem; margin-inline: auto; }
+.footer-tagline { margin: 0.6rem 0 1.5rem; font-style: italic; }
+.footer-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.25rem 0.75rem; margin: 0 0 1.75rem; padding: 0; list-style: none; }
+.footer-links a, .footer-links button.link { display: flex; align-items: center; justify-content: center; min-height: 2.75rem; padding: 0 0.75rem; color: var(--text); text-decoration: none; }
+.footer-links a:hover, .footer-links button.link:hover { text-decoration: underline; }
+.footer-links li:has([hidden]) { display: none; }
+.footer-note { margin: 0; font-size: 0.8rem; text-wrap: balance; }
 
 /* Narrow screens get the phone screenshot in place of the desktop one. */
 @media (max-width: 40rem) {
   .screen-desk { width: min(100%, 18rem); margin-inline: auto; }
   .screen-desk img { border-radius: 1.5rem; }
   .row-media .screen-desk { width: min(100%, 18rem); }
+}
+
+/* Phones: the footer links sit in two even columns. */
+@media (max-width: 34rem) {
+  .footer-links { display: grid; grid-template-columns: 1fr 1fr; max-width: 20rem; margin-inline: auto; }
 }
 
 [id] { scroll-margin-top: 1rem; }
@@ -208,7 +219,7 @@ thead th { color: var(--muted); font-size: 0.78rem; text-transform: uppercase; l
 .copy:hover { border-color: #eceff4; }
 code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.95em; }
 .narrow p code { overflow-wrap: anywhere; }
-.disclaimer { max-width: 48rem; margin-bottom: 1rem; font-size: 0.85rem; }
+.disclaimer { max-width: 38rem; margin: 0 auto 1rem; font-size: 0.85rem; text-wrap: pretty; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* Quick start pop-up. A modal dialog sits above everything, including the
