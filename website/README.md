@@ -1,7 +1,8 @@
 # drivestead.app website
 
 A static page and a privacy notice: hand-written HTML and CSS, no cookies, and
-two small scripts: one asks about analytics, one copies the quick start commands. Nothing is requested from anyone
+three small scripts: one asks about analytics, one opens the quick start pop-up
+and one copies its commands. Nothing is requested from anyone
 else unless the visitor accepts. Caddy serves it from its own small container.
 
 ```sh
@@ -51,6 +52,11 @@ cd test && npm ci && npx playwright install chromium && npm test
 ```
 
 The tests block all outside traffic and check what the pages try to request.
+
+## Caching
+
+The image build adds a content hash to each asset address (`version.sh`), so a
+deploy needs no cache purge. Edit the files in `public/` as usual.
 
 ## Editing
 

@@ -136,10 +136,69 @@ test("the copy button copies the README's quick start and stores nothing", async
   assert.deepEqual(problems, []);
 });
 
+test("the quick start pop-up shows the README's commands and closes three ways", async (t) => {
+  const { page, outside, problems } = await open(t, { permissions: ["clipboard-read", "clipboard-write"], viewport: { width: 390, height: 664 } });
+  await visit(page, "/");
+  const opener = page.getByRole("link", { name: "Quick start" }).last();
+  const popup = page.getByRole("dialog", { name: "Quick start" });
+  const readme = fs.readFileSync(path.join(__dirname, "..", "..", "README.md"), "utf8");
+  const commands = readme.match(/## Quick start\n\n```sh\n([\s\S]*?)```/)[1];
+  const hero = page.locator("[data-quickstart]");
+  const openPopup = async () => { await hero.click(); await popup.waitFor(); };
+  const closed = async () => {
+    await popup.waitFor({ state: "hidden" });
+    assert.ok(await hero.evaluate((node) => node === document.activeElement), "focus did not return");
+  };
+
+  // Opens above the consent banner, before any choice has been made.
+  await openPopup();
+  await popup.getByRole("button", { name: "Copy" }).click();
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), commands);
+  await page.keyboard.press("Escape");
+  await closed();
+  await openPopup();
+  await popup.getByRole("button", { name: "Close" }).click();
+  await closed();
+  await openPopup();
+  await page.mouse.click(3, 3);
+  await closed();
+  await banner(page).getByRole("button", { name: "Decline" }).click();
+  assert.ok(await opener.count());
+  assert.deepEqual(outside, []);
+  assert.deepEqual(problems, []);
+});
+
+test("without JavaScript the Quick start button jumps to the section", async (t) => {
+  const { page } = await open(t, { javaScriptEnabled: false });
+  await visit(page, "/");
+  await page.locator("[data-quickstart]").click();
+  assert.equal(new URL(page.url()).hash, "#quick-start");
+});
+
 test("headers stop a CDN from injecting a script", async () => {
   for (const url of [...PAGES, "/missing"]) {
     const response = await fetch(BASE + url);
     assert.match(response.headers.get("cache-control") ?? "", /no-transform/, url);
+  }
+});
+
+test("every asset address carries the hash of what it serves", async () => {
+  const { createHash } = require("node:crypto");
+  for (const url of [...PAGES, "/missing"]) {
+    const page = await fetch(BASE + url);
+    if (url !== "/missing") assert.match(page.headers.get("cache-control"), /no-cache/, url);
+    const html = await page.text();
+    const refs = [...html.matchAll(/(?:src|href|srcset|content)="(?:https:\/\/drivestead\.app)?([^"#:]+\.(?:css|js|svg|png|webp)[^"]*)"/g)];
+    assert.ok(refs.length > 0, url);
+    for (const [, ref] of refs) {
+      const [file, query] = ref.split("?v=");
+      assert.ok(query, `${url}: ${ref} has no version`);
+      const asset = await fetch(new URL(ref, BASE + "/"));
+      assert.equal(asset.status, 200, ref);
+      assert.match(asset.headers.get("cache-control"), /immutable/, file);
+      const hash = createHash("sha256").update(Buffer.from(await asset.arrayBuffer())).digest("hex");
+      assert.ok(hash.startsWith(query), `${ref} does not match its content`);
+    }
   }
 });
 

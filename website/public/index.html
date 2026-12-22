@@ -15,13 +15,14 @@
   <meta property="og:image" content="https://drivestead.app/img/social.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="Drivestead logo above a dashboard with sample vehicle data">
+  <meta property="og:image:alt" content="Drivestead: Home is where the car is. A dashboard with sample vehicle data.">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="canonical" href="https://drivestead.app/">
   <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
   <link rel="stylesheet" href="styles.css">
   <script src="consent.js" defer></script>
+  <script src="quickstart.js" defer></script>
   <script src="copy.js" defer></script>
 </head>
 <body>
@@ -44,13 +45,15 @@
 
   <main id="main">
     <section class="wrap hero" aria-labelledby="hero-title">
-      <p class="eyebrow">Open source &middot; Self-hosted</p>
+      <p class="tagline">Home is where the car is.</p>
       <h1 id="hero-title">Know what your vehicles cost to&nbsp;run.</h1>
       <p class="lead">Drivestead keeps fuel, service, upgrades, expenses and documents for every vehicle in one place, on a server you control.</p>
       <p class="actions">
         <a class="button primary" href="https://github.com/Drivestead/drivestead">View on GitHub</a>
-        <a class="button" href="https://github.com/Drivestead/drivestead/blob/main/docs/SETUP.md">Read the setup guide</a>
+        <a class="button" href="#quick-start" data-quickstart>Quick start</a>
       </p>
+      <p class="guide-link"><a href="https://github.com/Drivestead/drivestead/blob/main/docs/SETUP.md">Read the setup guide</a></p>
+      <p class="eyebrow">Open source &middot; Self-hosted</p>
       <picture class="screen screen-desk">
           <source media="(max-width: 40rem) and (prefers-color-scheme: dark)" srcset="shots/phone-dashboard-dark.webp" width="640" height="1090">
           <source media="(max-width: 40rem)" srcset="shots/phone-dashboard-light.webp" width="640" height="1090">

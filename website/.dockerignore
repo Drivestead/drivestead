@@ -1,3 +1,4 @@
 **
 !Caddyfile
+!version.sh
 !public/**

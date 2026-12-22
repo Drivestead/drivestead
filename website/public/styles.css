@@ -61,6 +61,9 @@ nav a { padding: 0.5rem 0.65rem; color: var(--muted); text-decoration: none; fon
 nav a:hover { color: var(--text); text-decoration: underline; }
 
 .hero { text-align: center; padding-block: clamp(2.5rem, 7vw, 5rem) 2rem; }
+.tagline { margin-bottom: 0.9rem; font-size: clamp(1.15rem, 2.5vw, 1.4rem); font-style: italic; font-weight: 600; }
+.hero .eyebrow { margin: 1.5rem 0 0; }
+.guide-link { margin: 0.9rem 0 0; font-size: 0.95rem; }
 .eyebrow { color: var(--muted); font-size: 0.8rem; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; }
 .hero h1 { max-width: 16ch; margin-inline: auto; }
 .lead { max-width: 36rem; margin-inline: auto; color: var(--muted); font-size: 1.2rem; }
@@ -207,3 +210,20 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 .narrow p code { overflow-wrap: anywhere; }
 .disclaimer { max-width: 48rem; margin-bottom: 1rem; font-size: 0.85rem; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Quick start pop-up. A modal dialog sits above everything, including the
+   consent banner, which is there again once the pop-up is closed. */
+.popup { width: min(100% - 1.5rem, 48rem); max-height: calc(100% - 1.5rem); padding: 0; overflow-y: auto; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 1rem; box-shadow: 0 24px 60px -12px rgb(0 0 0 / 0.55); }
+.popup::backdrop { background: rgb(5 8 13 / 0.65); }
+.popup-body { padding: 1.25rem; }
+.popup-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 0.75rem; }
+.popup-head h2 { margin: 0; font-size: 1.4rem; }
+.popup-head .button { padding: 0.35rem 0.9rem; font-size: 0.9rem; }
+.popup p code { overflow-wrap: anywhere; }
+.popup p:last-child { margin-bottom: 0; }
+
+/* Keep the five header links on one line on phones. */
+@media (max-width: 40rem) {
+  nav { width: 100%; justify-content: space-between; gap: 0; }
+  nav a { padding-inline: 0.15rem; font-size: 0.9rem; }
+}

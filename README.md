@@ -2,6 +2,8 @@
 
 # Drivestead
 
+*Home is where the car is.*
+
 Self-hosted vehicle expense tracker: fuel, service, upgrades and documents.
 
 A self-hosted web app for tracking what your vehicles cost to run: fuel, service, upgrades and upcoming maintenance. It ships as one small Docker container with an embedded database, is built for phones first, and puts security first.
