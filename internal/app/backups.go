@@ -2,7 +2,7 @@ package app
 
 // Scheduled local backups: settings, the scheduler, rotation, failure
 // alerts and the admin endpoints for listing, downloading, restoring,
-// verifying and deleting backups in the backup folder (VET_BACKUP_DIR).
+// verifying and deleting backups in the backup folder (DRIVESTEAD_BACKUP_DIR).
 //
 // Settings and status live in system_settings (no schema change). The list
 // of backups is read from the folder itself; each verified archive has a

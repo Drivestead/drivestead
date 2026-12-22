@@ -72,7 +72,7 @@ A self-hosted web app for tracking what your vehicles cost to run: fuel, service
 - One-click full backup and restore from the admin page. A restore is verified first and then applied on an automatic restart.
 - Scheduled local backups (daily or weekly) to their own volume, each one read back and verified, with configurable retention (last N, weekly, monthly), optional passphrase encryption (age), and email alerts on failure.
 - Optional encrypted cloud copies to S3-compatible storage (Backblaze B2, Wasabi, AWS S3), with their own retention and restore from the bucket.
-- Works behind a reverse proxy, including on a sub-path such as `https://example.com/vet/`, with [tested examples](docs/REVERSE-PROXY.md) for Caddy, nginx, Nginx Proxy Manager, SWAG, Traefik and Cloudflare.
+- Works behind a reverse proxy, including on a sub-path such as `https://example.com/drivestead/`, with [tested examples](docs/REVERSE-PROXY.md) for Caddy, nginx, Nginx Proxy Manager, SWAG, Traefik and Cloudflare.
 - Installable as a PWA, with light and dark modes.
 - Images for amd64 and arm64.
 
@@ -93,14 +93,14 @@ A self-hosted web app for tracking what your vehicles cost to run: fuel, service
 ```sh
 git clone https://github.com/Drivestead/drivestead.git
 cd drivestead
-cp .env.example .env          # set VET_BASE_URL at minimum
+cp .env.example .env          # set DRIVESTEAD_BASE_URL at minimum
 docker compose up -d --build
-docker compose logs vet | grep -i "setup"   # one-time setup token
+docker compose logs drivestead | grep -i "setup"   # one-time setup token
 ```
 
-Open the URL you set as `VET_BASE_URL`, paste the setup token and create the administrator account.
+Open the URL you set as `DRIVESTEAD_BASE_URL`, paste the setup token and create the administrator account.
 
-To try it on your own machine without HTTPS, set `VET_BASE_URL=http://localhost:8080` and `VET_PUBLISH=127.0.0.1:8080`.
+To try it on your own machine without HTTPS, set `DRIVESTEAD_BASE_URL=http://localhost:8080` and `DRIVESTEAD_PUBLISH=127.0.0.1:8080`.
 
 See [docs/SETUP.md](docs/SETUP.md) for the full guide. It covers every setting, reverse proxy examples, SSO, email, backups, upgrades and the admin command line.
 
@@ -149,4 +149,4 @@ For frontend work, run `npm run dev` in `web/`. It proxies `/api` to the Go serv
 
 ## License
 
-Copyright (C) 2026 Drivestead (github.com/lv-michael). Licensed under the [GNU Affero General Public License v3.0 only](LICENSE), with no warranty. If you change Drivestead and let others use it over a network, set `VET_SOURCE_URL` to where they can get your source. The Drivestead name and logo are not covered by the license. See [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt).
+Copyright (C) 2026 Drivestead (github.com/lv-michael). Licensed under the [GNU Affero General Public License v3.0 only](LICENSE), with no warranty. If you change Drivestead and let others use it over a network, set `DRIVESTEAD_SOURCE_URL` to where they can get your source. The Drivestead name and logo are not covered by the license. See [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt).

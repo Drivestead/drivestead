@@ -36,29 +36,29 @@ Dockhand manages Compose "stacks". Two routes work. Route A is simplest until a 
    git clone https://github.com/Drivestead/drivestead.git
    cd drivestead
    git checkout <branch-or-tag-to-test>
-   docker build --build-arg VERSION=$(git rev-parse --short HEAD) -t vet:local .
+   docker build --build-arg VERSION=$(git rev-parse --short HEAD) -t drivestead:local .
    ```
 
    The build downloads Node and Go modules, so the host needs internet access. It takes a few minutes the first time.
 
-2. **Create the stack in Dockhand.** Click **Create** in the header and name the stack `vet`. Paste this compose file into the editor:
+2. **Create the stack in Dockhand.** Click **Create** in the header and name the stack `drivestead`. Paste this compose file into the editor:
 
    ```yaml
    services:
-     vet:
-       image: vet:local
-       container_name: vet
+     drivestead:
+       image: drivestead:local
+       container_name: drivestead
        restart: unless-stopped
        environment:
-         VET_BASE_URL: ${VET_BASE_URL}
-         VET_TRUSTED_PROXIES: ${VET_TRUSTED_PROXIES:-}
-         VET_CLIENT_IP_HEADER: ${VET_CLIENT_IP_HEADER:-}
-         VET_SOURCE_URL: ${VET_SOURCE_URL:-}
+         DRIVESTEAD_BASE_URL: ${DRIVESTEAD_BASE_URL}
+         DRIVESTEAD_TRUSTED_PROXIES: ${DRIVESTEAD_TRUSTED_PROXIES:-}
+         DRIVESTEAD_CLIENT_IP_HEADER: ${DRIVESTEAD_CLIENT_IP_HEADER:-}
+         DRIVESTEAD_SOURCE_URL: ${DRIVESTEAD_SOURCE_URL:-}
          TZ: ${TZ:-UTC}
        ports:
-         - "${VET_PUBLISH:-127.0.0.1:8080}:8080"
+         - "${DRIVESTEAD_PUBLISH:-127.0.0.1:8080}:8080"
        volumes:
-         - vet-data:/data
+         - drivestead-data:/data
        read_only: true
        cap_drop: [ALL]
        security_opt: ["no-new-privileges:true"]
@@ -66,7 +66,7 @@ Dockhand manages Compose "stacks". Two routes work. Route A is simplest until a 
        pids_limit: 256
        mem_limit: 512m
    volumes:
-     vet-data:
+     drivestead-data:
    ```
 
 3. **Add environment variables** in the stack's environment section.
@@ -75,27 +75,27 @@ Dockhand manages Compose "stacks". Two routes work. Route A is simplest until a 
 
    | Variable | Value |
    |---|---|
-   | `VET_BASE_URL` | `http://localhost:8080` |
-   | `VET_COOKIE_SECURE` | `false` |
-   | `VET_PUBLISH` | `0.0.0.0:8080` |
+   | `DRIVESTEAD_BASE_URL` | `http://localhost:8080` |
+   | `DRIVESTEAD_COOKIE_SECURE` | `false` |
+   | `DRIVESTEAD_PUBLISH` | `0.0.0.0:8080` |
 
-   `VET_COOKIE_SECURE` must also be listed under `environment:` in the compose file for it to reach the container.
+   `DRIVESTEAD_COOKIE_SECURE` must also be listed under `environment:` in the compose file for it to reach the container.
 
-   Plain HTTP on a LAN IP only works with `VET_COOKIE_SECURE=false`. That turns off the `Secure` cookie flag, so use it only for a short test on a trusted network.
+   Plain HTTP on a LAN IP only works with `DRIVESTEAD_COOKIE_SECURE=false`. That turns off the `Secure` cookie flag, so use it only for a short test on a trusted network.
 
    For a real deployment behind your proxy:
 
    | Variable | Value |
    |---|---|
-   | `VET_BASE_URL` | `https://vet.yourdomain` |
-   | `VET_TRUSTED_PROXIES` | Your Nginx Proxy Manager network, for example `172.18.0.0/16` |
-   | `VET_PUBLISH` | `127.0.0.1:8080`, or remove the `ports:` block if the proxy reaches the container over a shared Docker network |
+   | `DRIVESTEAD_BASE_URL` | `https://drivestead.yourdomain` |
+   | `DRIVESTEAD_TRUSTED_PROXIES` | Your Nginx Proxy Manager network, for example `172.18.0.0/16` |
+   | `DRIVESTEAD_PUBLISH` | `127.0.0.1:8080`, or remove the `ports:` block if the proxy reaches the container over a shared Docker network |
 
 4. **Click Create.** Dockhand deploys the stack. Open the container's logs in Dockhand and find the line containing `FIRST-RUN SETUP`. It holds the one-time `setup_token`.
 
 5. Continue with [First run](#first-run).
 
-To test a newer commit later, run `git pull && docker build ... -t vet:local .` on the host. Then redeploy the stack in Dockhand, or restart the container.
+To test a newer commit later, run `git pull && docker build ... -t drivestead:local .` on the host. Then redeploy the stack in Dockhand, or restart the container.
 
 ### Route B: deploy straight from Git
 
@@ -105,7 +105,7 @@ Dockhand can deploy a stack from a Git repository: **From Git** in the header.
 2. Set the branch.
 3. Set the compose path to `compose.yaml`.
 4. Add the environment variables from Route A.
-5. Set `VET_IMAGE=vet:local` so that Compose builds from the checked-out source rather than pulling.
+5. Set `DRIVESTEAD_IMAGE=drivestead:local` so that Compose builds from the checked-out source rather than pulling.
 
 Whether the build happens depends on how Dockhand runs Compose. If the deploy fails with a pull error for the image, use Route A.
 
@@ -115,23 +115,23 @@ Under **Advanced Options** you can enable auto-update on a schedule, or add a Gi
 
 Pushing a tag such as `v0.1.0` runs the release workflow. After the CI checks and an image scan pass, it publishes `ghcr.io/drivestead/drivestead:<version>` and `:latest` for amd64 and arm64.
 
-Then use the repository's `compose.yaml` as is, with `VET_IMAGE` unset.
+Then use the repository's `compose.yaml` as is, with `DRIVESTEAD_IMAGE` unset.
 
 ## Deploy with plain Docker Compose
 
 ```sh
-cp .env.example .env    # edit VET_BASE_URL and VET_TRUSTED_PROXIES
+cp .env.example .env    # edit DRIVESTEAD_BASE_URL and DRIVESTEAD_TRUSTED_PROXIES
 docker compose up -d --build
-docker compose logs -f vet
+docker compose logs -f drivestead
 ```
 
 ## First run
 
-1. Open `VET_BASE_URL`. With no accounts, the app sends you to **Set up**.
+1. Open `DRIVESTEAD_BASE_URL`. With no accounts, the app sends you to **Set up**.
 2. Paste the setup token from the container log. Choose the admin username and a password of at least 15 characters, and add an email address if you like.
 
    The token proves you control the server. It stops whoever reaches the page first from claiming the admin account. It is printed once per start until an account exists.
-3. To skip the token, set `VET_ADMIN_USERNAME` and `VET_ADMIN_PASSWORD_FILE` (a Docker secret) for the first start. Remove them afterwards; the app logs a reminder.
+3. To skip the token, set `DRIVESTEAD_ADMIN_USERNAME` and `DRIVESTEAD_ADMIN_PASSWORD_FILE` (a Docker secret) for the first start. Remove them afterwards; the app logs a reminder.
 4. In **Settings → Security**, turn on two-factor sign-in and save your recovery codes.
 5. In **Admin**:
    - Configure email under **Email (SMTP)** if you want email codes or reminders.
@@ -149,7 +149,7 @@ For Caddy, nginx, SWAG, Traefik and Cloudflare, see [REVERSE-PROXY.md](REVERSE-P
 
    ```yaml
    services:
-     vet:
+     drivestead:
        networks: [proxy]
    networks:
      proxy:
@@ -160,20 +160,20 @@ For Caddy, nginx, SWAG, Traefik and Cloudflare, see [REVERSE-PROXY.md](REVERSE-P
 
    | Setting | Value |
    |---|---|
-   | Domain | `vet.yourdomain` |
+   | Domain | `drivestead.yourdomain` |
    | Scheme | `http` |
-   | Forward host / port | `vet` / `8080` (shared network), or the host IP / `8080` |
+   | Forward host / port | `drivestead` / `8080` (shared network), or the host IP / `8080` |
    | Block common exploits | On |
    | Websockets | Not needed |
    | SSL tab | Request or choose a certificate. Turn on **Force SSL** and **HTTP/2**. Drivestead sends HSTS itself |
 
-3. **Trusted proxies.** Set `VET_TRUSTED_PROXIES` to the proxy's address range, for example `172.18.0.0/16`. Find it with `docker network inspect <network>`.
+3. **Trusted proxies.** Set `DRIVESTEAD_TRUSTED_PROXIES` to the proxy's address range, for example `172.18.0.0/16`. Find it with `docker network inspect <network>`.
 
    The app honors `X-Forwarded-For` only from these addresses. Rate limiting and the audit log then see real client IPs, and clients can't spoof them.
 
 4. **Advanced tab.** Paste [`deploy/reverse-proxy/nginx-proxy-manager/advanced.conf`](../deploy/reverse-proxy/nginx-proxy-manager/advanced.conf). It allows large restores and, importantly, stops devices on your LAN from choosing the IP address Drivestead records.
 
-5. **Sub-path.** To serve the app under a path, set `VET_BASE_URL=https://example.com/vet/` and proxy `/vet/` to the app without stripping the prefix. The health endpoints stay at `/healthz` and `/readyz`.
+5. **Sub-path.** To serve the app under a path, set `DRIVESTEAD_BASE_URL=https://example.com/drivestead/` and proxy `/drivestead/` to the app without stripping the prefix. The health endpoints stay at `/healthz` and `/readyz`.
 
 ## System page
 
@@ -185,31 +185,31 @@ All settings are environment variables. Every one also accepts a `_FILE` variant
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `VET_BASE_URL` | (required) | Public URL including any sub-path. Must be `https` unless the host is `localhost` or `VET_COOKIE_SECURE=false`. |
-| `VET_TRUSTED_PROXIES` | empty | Comma-separated CIDRs of proxies allowed to report the visitor IP. |
-| `VET_CLIENT_IP_HEADER` | `X-Forwarded-For` | Header those proxies use: `X-Forwarded-For`, `CF-Connecting-IP` or `X-Real-IP`. See [REVERSE-PROXY.md](REVERSE-PROXY.md#vet_client_ip_header). |
-| `VET_SOURCE_URL` | the public repository | Where the **Source code** link points. Set it to your own source if you run a modified copy. |
-| `VET_LISTEN_ADDR` | `:8080` | Listen address inside the container. |
-| `VET_DATA_DIR` | `/data` | Database, uploads, encryption key and temp files. |
-| `VET_BACKUP_DIR` | `/backups` | Folder for scheduled and saved backups. Mount its own volume here. If the default `/backups` isn't a mounted volume, the app falls back to `/data/backups` and shows a warning. |
-| `VET_BACKUP_S3_PRIVATE_HOSTS` | (none) | Storage host names, comma-separated, that cloud backup copies may reach at a private address (an egress relay or a NAS). Every other storage name must resolve to a public address. |
-| `VET_PUSH_RELAY` | (none) | `host:port` that all web push connections go through, for a server whose app container has no internet access. See [Push notifications](#push-notifications). |
-| `VET_LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error`. |
-| `VET_LOG_FORMAT` | `json` | `json` or `text`. |
-| `VET_COOKIE_SECURE` | `true` | Set `false` only for plain-HTTP testing. |
-| `VET_SESSION_IDLE_TIMEOUT` | `168h` | Sign out after this long without activity. |
-| `VET_SESSION_MAX_LIFETIME` | `720h` | Absolute session lifetime. |
-| `VET_REMEMBER_DEVICE` | `true` | Offer "Keep me signed in on this device" at sign-in. `false` hides it and refuses remembered devices. |
-| `VET_DEVICE_IDLE_TIMEOUT` | `2160h` | A remembered device is forgotten after this long unused (90 days). |
-| `VET_DEVICE_MAX_LIFETIME` | `8760h` | A remembered device is forgotten this long after it was added, however often it is used (365 days). |
-| `VET_MAX_UPLOAD_MB` | `25` | Maximum photo or receipt size. |
-| `VET_USER_STORAGE_MB` | `2048` | Total photos, receipts and document files per vehicle owner, sharers' uploads included. `0` turns the limit off. |
-| `VET_MIN_FREE_MB` | `512` | Uploads are refused when they would leave less free space than this on the data volume. `0` turns it off. |
-| `VET_SECRET_KEY` | auto | Key for encrypting stored secrets. If unset, a random key is created in `/data/secret.key`. |
-| `VET_ADMIN_USERNAME`, `VET_ADMIN_PASSWORD` | empty | Bootstrap admin on first start. Use the `_FILE` form for the password. |
-| `VET_DISABLE_PASSWORD_LOGIN` | `false` | SSO only. Keep a way back in, such as the CLI. |
-| `VET_OIDC_*` | empty | See [Single sign-on](#single-sign-on). |
-| `VET_SAML_*` | empty | See [Single sign-on](#single-sign-on). |
+| `DRIVESTEAD_BASE_URL` | (required) | Public URL including any sub-path. Must be `https` unless the host is `localhost` or `DRIVESTEAD_COOKIE_SECURE=false`. |
+| `DRIVESTEAD_TRUSTED_PROXIES` | empty | Comma-separated CIDRs of proxies allowed to report the visitor IP. |
+| `DRIVESTEAD_CLIENT_IP_HEADER` | `X-Forwarded-For` | Header those proxies use: `X-Forwarded-For`, `CF-Connecting-IP` or `X-Real-IP`. See [REVERSE-PROXY.md](REVERSE-PROXY.md#drivestead_client_ip_header). |
+| `DRIVESTEAD_SOURCE_URL` | the public repository | Where the **Source code** link points. Set it to your own source if you run a modified copy. |
+| `DRIVESTEAD_LISTEN_ADDR` | `:8080` | Listen address inside the container. |
+| `DRIVESTEAD_DATA_DIR` | `/data` | Database, uploads, encryption key and temp files. |
+| `DRIVESTEAD_BACKUP_DIR` | `/backups` | Folder for scheduled and saved backups. Mount its own volume here. If the default `/backups` isn't a mounted volume, the app falls back to `/data/backups` and shows a warning. |
+| `DRIVESTEAD_BACKUP_S3_PRIVATE_HOSTS` | (none) | Storage host names, comma-separated, that cloud backup copies may reach at a private address (an egress relay or a NAS). Every other storage name must resolve to a public address. |
+| `DRIVESTEAD_PUSH_RELAY` | (none) | `host:port` that all web push connections go through, for a server whose app container has no internet access. See [Push notifications](#push-notifications). |
+| `DRIVESTEAD_LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error`. |
+| `DRIVESTEAD_LOG_FORMAT` | `json` | `json` or `text`. |
+| `DRIVESTEAD_COOKIE_SECURE` | `true` | Set `false` only for plain-HTTP testing. |
+| `DRIVESTEAD_SESSION_IDLE_TIMEOUT` | `168h` | Sign out after this long without activity. |
+| `DRIVESTEAD_SESSION_MAX_LIFETIME` | `720h` | Absolute session lifetime. |
+| `DRIVESTEAD_REMEMBER_DEVICE` | `true` | Offer "Keep me signed in on this device" at sign-in. `false` hides it and refuses remembered devices. |
+| `DRIVESTEAD_DEVICE_IDLE_TIMEOUT` | `2160h` | A remembered device is forgotten after this long unused (90 days). |
+| `DRIVESTEAD_DEVICE_MAX_LIFETIME` | `8760h` | A remembered device is forgotten this long after it was added, however often it is used (365 days). |
+| `DRIVESTEAD_MAX_UPLOAD_MB` | `25` | Maximum photo or receipt size. |
+| `DRIVESTEAD_USER_STORAGE_MB` | `2048` | Total photos, receipts and document files per vehicle owner, sharers' uploads included. `0` turns the limit off. |
+| `DRIVESTEAD_MIN_FREE_MB` | `512` | Uploads are refused when they would leave less free space than this on the data volume. `0` turns it off. |
+| `DRIVESTEAD_SECRET_KEY` | auto | Key for encrypting stored secrets. If unset, a random key is created in `/data/secret.key`. |
+| `DRIVESTEAD_ADMIN_USERNAME`, `DRIVESTEAD_ADMIN_PASSWORD` | empty | Bootstrap admin on first start. Use the `_FILE` form for the password. |
+| `DRIVESTEAD_DISABLE_PASSWORD_LOGIN` | `false` | SSO only. Keep a way back in, such as the CLI. |
+| `DRIVESTEAD_OIDC_*` | empty | See [Single sign-on](#single-sign-on). |
+| `DRIVESTEAD_SAML_*` | empty | See [Single sign-on](#single-sign-on). |
 | `TZ` | `UTC` | Container time zone for logs. Each user's reminders use the time zone in their own settings. |
 
 ## Email (SMTP)
@@ -249,7 +249,7 @@ Each person turns notifications on per device under **Settings → Preferences �
 
 **If the server has restricted egress**
 
-Run a relay that only forwards to the push services, and point Drivestead at it with `VET_PUSH_RELAY`. TLS still runs end to end between the app and the push service; the relay reads only the server name to pick the destination. One relay covers every browser, and no network aliases are needed.
+Run a relay that only forwards to the push services, and point Drivestead at it with `DRIVESTEAD_PUSH_RELAY`. TLS still runs end to end between the app and the push service; the relay reads only the server name to pick the destination. One relay covers every browser, and no network aliases are needed.
 
 ```yaml
   push-relay:
@@ -292,18 +292,18 @@ stream {
 }
 ```
 
-Then set `VET_PUSH_RELAY=push-relay:443` on the `vet` service and recreate both. Check it with **Send test** next to a device.
+Then set `DRIVESTEAD_PUSH_RELAY=push-relay:443` on the `drivestead` service and recreate both. Check it with **Send test** next to a device.
 
 ## Passkeys
 
 Each user can add passkeys under **Settings → Security** and then sign in, or confirm admin actions, with Face ID, a fingerprint or a device PIN. They're optional: the password and two-factor keep working.
 
-Passkeys are tied to the host name in `VET_BASE_URL`, so:
+Passkeys are tied to the host name in `DRIVESTEAD_BASE_URL`, so:
 
 - The address must be a host name over HTTPS (or `http://localhost` for testing). An IP address can't use passkeys.
 - **Changing the host name breaks every passkey.** Users sign in with their password and add new ones.
-- They're only offered to accounts with a password, and not at all when `VET_DISABLE_PASSWORD_LOGIN` is set.
-- An admin password reset or two-factor reset (in the app or with `vet reset-password` / `vet reset-mfa`) removes that user's passkeys.
+- They're only offered to accounts with a password, and not at all when `DRIVESTEAD_DISABLE_PASSWORD_LOGIN` is set.
+- An admin password reset or two-factor reset (in the app or with `drivestead reset-password` / `drivestead reset-mfa`) removes that user's passkeys.
 - Changing your own password, or using **Sign out other devices**, also removes your passkeys unless you untick **Also remove my passkeys**. Add them again afterwards.
 
 No outbound access is needed.
@@ -322,33 +322,33 @@ SSO is optional, and both protocols can be enabled together. Users sign in with 
 
 | Variable | Example |
 |---|---|
-| `VET_OIDC_ISSUER` | `https://auth.example.com/application/o/vet/` |
-| `VET_OIDC_CLIENT_ID` | `vet` |
-| `VET_OIDC_CLIENT_SECRET_FILE` | `/run/secrets/vet_oidc_secret` |
-| `VET_OIDC_DISPLAY_NAME` | `Authentik` (the button label) |
-| `VET_OIDC_USERNAME_CLAIM` | `preferred_username` (default) |
-| `VET_OIDC_SCOPES` | `openid,profile,email` (default; comma-separated) |
+| `DRIVESTEAD_OIDC_ISSUER` | `https://auth.example.com/application/o/drivestead/` |
+| `DRIVESTEAD_OIDC_CLIENT_ID` | `drivestead` |
+| `DRIVESTEAD_OIDC_CLIENT_SECRET_FILE` | `/run/secrets/drivestead_oidc_secret` |
+| `DRIVESTEAD_OIDC_DISPLAY_NAME` | `Authentik` (the button label) |
+| `DRIVESTEAD_OIDC_USERNAME_CLAIM` | `preferred_username` (default) |
+| `DRIVESTEAD_OIDC_SCOPES` | `openid,profile,email` (default; comma-separated) |
 
-Register the redirect URI `<VET_BASE_URL>/api/auth/oidc/callback` with the provider. The app uses the authorization code flow with PKCE, state and nonce.
+Register the redirect URI `<DRIVESTEAD_BASE_URL>/api/auth/oidc/callback` with the provider. The app uses the authorization code flow with PKCE, state and nonce.
 
 ### SAML 2.0
 
 | Variable | Example |
 |---|---|
-| `VET_SAML_IDP_METADATA_URL` (or `_PATH`) | `https://idp.example.com/metadata.xml` |
-| `VET_SAML_SP_CERT_PATH`, `VET_SAML_SP_KEY_PATH` | The service provider's signing key pair, mounted as secrets |
-| `VET_SAML_ENTITY_ID` | Defaults to `<VET_BASE_URL>/api/auth/saml/metadata` |
-| `VET_SAML_USERNAME_ATTRIBUTE`, `VET_SAML_EMAIL_ATTRIBUTE` | For example `uid`, `mail`. If unset, the NameID is used as the username |
+| `DRIVESTEAD_SAML_IDP_METADATA_URL` (or `_PATH`) | `https://idp.example.com/metadata.xml` |
+| `DRIVESTEAD_SAML_SP_CERT_PATH`, `DRIVESTEAD_SAML_SP_KEY_PATH` | The service provider's signing key pair, mounted as secrets |
+| `DRIVESTEAD_SAML_ENTITY_ID` | Defaults to `<DRIVESTEAD_BASE_URL>/api/auth/saml/metadata` |
+| `DRIVESTEAD_SAML_USERNAME_ATTRIBUTE`, `DRIVESTEAD_SAML_EMAIL_ATTRIBUTE` | For example `uid`, `mail`. If unset, the NameID is used as the username |
 
 Generate the key pair with this command:
 
 ```sh
-openssl req -x509 -newkey rsa:3072 -nodes -days 1095 -subj "/CN=vet" -keyout saml.key -out saml.crt
+openssl req -x509 -newkey rsa:3072 -nodes -days 1095 -subj "/CN=drivestead" -keyout saml.key -out saml.crt
 ```
 
-Give the identity provider the metadata at `<VET_BASE_URL>/api/auth/saml/metadata`. The ACS URL is `<VET_BASE_URL>/api/auth/saml/acs`.
+Give the identity provider the metadata at `<DRIVESTEAD_BASE_URL>/api/auth/saml/metadata`. The ACS URL is `<DRIVESTEAD_BASE_URL>/api/auth/saml/acs`.
 
-Only service-provider-initiated sign-in is supported, and assertions must be signed. SAML needs `VET_COOKIE_SECURE=true`, because the cross-site POST from the identity provider requires a `SameSite=None; Secure` cookie.
+Only service-provider-initiated sign-in is supported, and assertions must be signed. SAML needs `DRIVESTEAD_COOKIE_SECURE=true`, because the cross-site POST from the identity provider requires a `SameSite=None; Secure` cookie.
 
 ## Backups and restore
 
@@ -366,18 +366,18 @@ All users, vehicles, records, remembered stations and grades, settings and API k
 
 ### Scheduled backups and retention
 
-**Admin → Backup** can back up automatically and keep a rotating set of backups in the backup folder (`VET_BACKUP_DIR`, default `/backups`).
+**Admin → Backup** can back up automatically and keep a rotating set of backups in the backup folder (`DRIVESTEAD_BACKUP_DIR`, default `/backups`).
 
-- **Where they go.** Give `/backups` its own volume, so a lost or corrupted data volume doesn't take the backups with it. For a copy off the machine, see **Cloud copies** below. `compose.yaml` mounts the named volume `vet-backups`. To use a host folder instead, which is easy to sync offsite with `restic` or `rclone`:
+- **Where they go.** Give `/backups` its own volume, so a lost or corrupted data volume doesn't take the backups with it. For a copy off the machine, see **Cloud copies** below. `compose.yaml` mounts the named volume `drivestead-backups`. To use a host folder instead, which is easy to sync offsite with `restic` or `rclone`:
 
   ```sh
-  sudo install -d -o 65532 -g 65532 -m 0700 /srv/vet-backups
+  sudo install -d -o 65532 -g 65532 -m 0700 /srv/drivestead-backups
   ```
 
   ```yaml
       volumes:
-        - vet-data:/data
-        - /srv/vet-backups:/backups
+        - drivestead-data:/data
+        - /srv/drivestead-backups:/backups
   ```
 
   If nothing is mounted at `/backups`, backups go to `/data/backups` and Admin → Backup shows a warning.
@@ -390,7 +390,7 @@ All users, vehicles, records, remembered stations and grades, settings and API k
 
 ### Cloud copies (S3-compatible storage)
 
-**Admin → Backup → Cloud copies** uploads every scheduled and **Back up now** backup to a bucket on Backblaze B2, Wasabi, AWS S3 or another S3-compatible service, once it has passed its local check. It is off by default. Backups made with `vet backup` aren't uploaded on their own, so an upgrade script never depends on the network; copy one with the cloud button on its row.
+**Admin → Backup → Cloud copies** uploads every scheduled and **Back up now** backup to a bucket on Backblaze B2, Wasabi, AWS S3 or another S3-compatible service, once it has passed its local check. It is off by default. Backups made with `drivestead backup` aren't uploaded on their own, so an upgrade script never depends on the network; copy one with the cloud button on its row.
 
 **Set it up**
 
@@ -425,7 +425,7 @@ To open a copy without Drivestead, download it from the bucket and run `age -d -
 
 **If the server has restricted egress**
 
-Run a TCP relay that only forwards to your storage host, give it that host name as an alias on the app's network, and list the name in `VET_BACKUP_S3_PRIVATE_HOSTS`. TLS still runs end to end between the app and the provider. For example, on a Compose stack where `backend` is internal and `edge` has internet access:
+Run a TCP relay that only forwards to your storage host, give it that host name as an alias on the app's network, and list the name in `DRIVESTEAD_BACKUP_S3_PRIVATE_HOSTS`. TLS still runs end to end between the app and the provider. For example, on a Compose stack where `backend` is internal and `edge` has internet access:
 
 ```yaml
   s3-relay:
@@ -468,14 +468,14 @@ stream {
 - **From the host:**
 
   ```sh
-  docker exec vet /vet backup                     # verified backup in the backup folder
-  docker exec vet /vet backup -kind pre-upgrade   # same, labeled pre-upgrade (own retention)
-  docker exec vet /vet backup -out - > vet-backup-$(date +%F).tar.gz   # raw archive to stdout
+  docker exec drivestead /drivestead backup                     # verified backup in the backup folder
+  docker exec drivestead /drivestead backup -kind pre-upgrade   # same, labeled pre-upgrade (own retention)
+  docker exec drivestead /drivestead backup -out - > drivestead-backup-$(date +%F).tar.gz   # raw archive to stdout
   ```
 
-  `vet backup` prints the path of the new file and exits non-zero if the backup or its verification fails, so scripts can stop an upgrade on failure. It never runs migrations, so a pre-upgrade backup captures the database exactly as the running version left it.
+  `drivestead backup` prints the path of the new file and exits non-zero if the backup or its verification fails, so scripts can stop an upgrade on failure. It never runs migrations, so a pre-upgrade backup captures the database exactly as the running version left it.
 
-- **Volume-level:** a snapshot of the `vet-data` volume taken while the container is stopped is also a complete backup.
+- **Volume-level:** a snapshot of the `drivestead-data` volume taken while the container is stopped is also a complete backup.
 
 ### Restore
 
@@ -487,9 +487,9 @@ stream {
 - **From the host:**
 
   ```sh
-  docker cp backup.tar.gz vet:/data/tmp/restore.tar.gz
-  docker exec vet /vet restore /data/tmp/restore.tar.gz
-  docker restart vet   # applies the staged restore; /data/tmp is emptied at start
+  docker cp backup.tar.gz drivestead:/data/tmp/restore.tar.gz
+  docker exec drivestead /drivestead restore /data/tmp/restore.tar.gz
+  docker restart drivestead   # applies the staged restore; /data/tmp is emptied at start
   ```
 
 **A restore doesn't hand access back.** Everything goes back to how it was in the backup, including accounts, passwords, two-factor settings and vehicle sharing, with these exceptions:
@@ -505,13 +505,35 @@ The data it replaces is kept in `/data/pre-restore-<timestamp>/`. Delete those f
 
 ## Upgrading
 
-1. Make a backup: `docker exec vet /vet backup -kind pre-upgrade`.
-2. Pull or build the new image, then redeploy the stack. (Upgrading from a version without scheduled backups: use `docker exec vet /vet backup -out - > pre-upgrade.tar.gz` for step 1.)
+1. Make a backup: `docker exec drivestead /drivestead backup -kind pre-upgrade`.
+2. Pull or build the new image, then redeploy the stack. (Upgrading from a version without scheduled backups: use `docker exec drivestead /drivestead backup -out - > pre-upgrade.tar.gz` for step 1.)
 3. Database migrations run automatically at start. A backup made by a newer version can't be restored into an older one.
+
+### Upgrading from the old names
+
+Early builds used "vet" internally: `VET_` settings, a `vet` container and service, and `vet` volumes. Your data carries over, but check these before switching:
+
+- **Settings.** `VET_` names still work, with a warning at startup. Rename them to `DRIVESTEAD_` when convenient. If both are set, the `DRIVESTEAD_` one wins.
+- **Volumes.** The current `compose.yaml` uses new project and volume names, so on its own it would start with an empty database. Point it at your old volumes first (check their names with `docker volume ls`):
+
+  ```yaml
+  volumes:
+    drivestead-data:
+      name: vet_vet-data
+      external: true
+    drivestead-backups:
+      name: vet_vet-backups
+      external: true
+  ```
+
+  Keeping your existing compose file also works.
+- **Old container.** Stop and remove it first (`docker compose -p vet down`, without `-v`), so the two don't share a port or a database.
+- **Proxy.** If your reverse proxy reaches the app by container name, change `vet` to `drivestead`.
+- **Unchanged.** The database file (`vet.db`), the encryption key, sign-ins, API keys and existing backups stay as they are. `/vet` still works as a command inside the image.
 
 ## Admin command line
 
-Run these with `docker exec -it vet /vet <command>`:
+Run these with `docker exec -it drivestead /drivestead <command>`:
 
 | Command | Use |
 |---|---|
@@ -534,11 +556,11 @@ A walk-through to confirm a deployment works. For an automated browser run throu
 2. **Hardening.** Check the container's runtime settings:
 
    ```sh
-   docker inspect vet --format 'user={{.Config.User}} ro={{.HostConfig.ReadonlyRootfs}} caps={{.HostConfig.CapDrop}} sec={{.HostConfig.SecurityOpt}}'
+   docker inspect drivestead --format 'user={{.Config.User}} ro={{.HostConfig.ReadonlyRootfs}} caps={{.HostConfig.CapDrop}} sec={{.HostConfig.SecurityOpt}}'
    ```
 
    Expected output: `user=65532:65532 ro=true caps=[ALL] sec=[no-new-privileges:true]`.
-3. **Headers.** `curl -sI https://vet.yourdomain/` shows `Content-Security-Policy`, `Strict-Transport-Security`, `X-Frame-Options: DENY` and `X-Content-Type-Options: nosniff`.
+3. **Headers.** `curl -sI https://drivestead.yourdomain/` shows `Content-Security-Policy`, `Strict-Transport-Security`, `X-Frame-Options: DENY` and `X-Content-Type-Options: nosniff`.
 4. **Setup.** Complete setup with the token. Reload the page: the setup page is gone and the token no longer works.
 5. **Two-factor.**
    - Enable TOTP and save the recovery codes.
@@ -554,7 +576,7 @@ A walk-through to confirm a deployment works. For an automated browser run throu
     1. In **Admin → API Access**, enable the API and create a read-only key. Then call:
 
        ```sh
-       curl -s -H "Authorization: Bearer <key>" https://vet.yourdomain/api/vehicles
+       curl -s -H "Authorization: Bearer <key>" https://drivestead.yourdomain/api/vehicles
        ```
 
     2. The same call with `-X POST` is refused with 403.
@@ -565,16 +587,16 @@ A walk-through to confirm a deployment works. For an automated browser run throu
     3. Restore the backup. The container restarts by itself and the change is gone.
 12. **Passkeys.** Under **Settings → Security**, add one. Sign out and use **Sign in with a passkey**.
 13. **Push.** Under **Settings → Preferences**, turn notifications on and send a test.
-14. **Proxy IPs.** **Admin → Audit Log** shows your real client IP, not the proxy's. If it shows the proxy's, check `VET_TRUSTED_PROXIES`.
+14. **Proxy IPs.** **Admin → Audit Log** shows your real client IP, not the proxy's. If it shows the proxy's, check `DRIVESTEAD_TRUSTED_PROXIES`.
 
 ## Troubleshooting
 
 | Symptom | Fix |
 |---|---|
-| Container exits right away | `docker logs vet`. A configuration error names the variable. |
-| Login works but you're immediately signed out | You're on plain HTTP with secure cookies. Use HTTPS, or `VET_COOKIE_SECURE=false` for testing. |
-| "CSRF check failed" | `VET_BASE_URL` doesn't match the URL in the browser (scheme, host or port). |
-| All users share the proxy's IP in the audit log | Set `VET_TRUSTED_PROXIES` to the proxy's network. |
+| Container exits right away | `docker logs drivestead`. A configuration error names the variable. |
+| Login works but you're immediately signed out | You're on plain HTTP with secure cookies. Use HTTPS, or `DRIVESTEAD_COOKIE_SECURE=false` for testing. |
+| "CSRF check failed" | `DRIVESTEAD_BASE_URL` doesn't match the URL in the browser (scheme, host or port). |
+| All users share the proxy's IP in the audit log | Set `DRIVESTEAD_TRUSTED_PROXIES` to the proxy's network. |
 | Restore didn't apply | The container needs a restart policy (`unless-stopped`). Check the logs for `restore`. |
 | Permission denied on `/data` | The volume must be writable by UID 65532. A new named volume is set up automatically. For a bind mount, run `chown -R 65532:65532 <dir>`. |
-| Lost the only admin password | `docker exec -it vet /vet reset-password -username <admin>` |
+| Lost the only admin password | `docker exec -it drivestead /drivestead reset-password -username <admin>` |

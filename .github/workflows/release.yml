@@ -24,26 +24,26 @@ jobs:
       - uses: actions/checkout@v7
         with: { persist-credentials: false }
       - name: Set up the builder
-        run: docker buildx create --use --name vet-builder
+        run: docker buildx create --use --name drivestead-builder
       # Scan what will be published, per platform, before anything is pushed.
       # The later push reuses these layers from the builder's cache.
       - name: Build for scanning
         run: |
           for arch in amd64 arm64; do
-            docker buildx build --platform "linux/$arch" --build-arg VERSION="${GITHUB_REF_NAME#v}" -t "vet:scan-$arch" --load .
+            docker buildx build --platform "linux/$arch" --build-arg VERSION="${GITHUB_REF_NAME#v}" -t "drivestead:scan-$arch" --load .
           done
       - name: Trivy scan (amd64)
         # Pinned by commit SHA: trivy-action tags were hijacked in March 2026 (CVE-2026-33634).
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          image-ref: vet:scan-amd64
+          image-ref: drivestead:scan-amd64
           severity: HIGH,CRITICAL
           ignore-unfixed: true
           exit-code: "1"
       - name: Trivy scan (arm64)
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          image-ref: vet:scan-arm64
+          image-ref: drivestead:scan-arm64
           severity: HIGH,CRITICAL
           ignore-unfixed: true
           exit-code: "1"

@@ -2,8 +2,8 @@
 # Drivestead behind Caddy. Guide: docs/REVERSE-PROXY.md#caddy
 #
 # App settings that go with this file:
-#   VET_BASE_URL=https://vet.example.com
-#   VET_TRUSTED_PROXIES=<Caddy's address or Docker network, e.g. 172.18.0.0/16>
+#   DRIVESTEAD_BASE_URL=https://drivestead.example.com
+#   DRIVESTEAD_TRUSTED_PROXIES=<Caddy's address or Docker network, e.g. 172.18.0.0/16>
 #
 # Caddy's defaults already fit Drivestead: automatic HTTPS and HTTP->HTTPS
 # redirect, Host passed through, X-Forwarded-For/-Proto/-Host set, request
@@ -24,8 +24,8 @@
 	# }
 }
 
-vet.example.com {
+drivestead.example.com {
 	# Container name and port on a shared Docker network, or 127.0.0.1:8080
 	# if the app publishes its port on the host.
-	reverse_proxy vet:8080
+	reverse_proxy drivestead:8080
 }

@@ -1,7 +1,7 @@
 // Package secretbox encrypts small secrets (SMTP password, TOTP seeds) at rest
 // with AES-256-GCM.
 //
-// The key comes from VET_SECRET_KEY(_FILE) or, if unset, from
+// The key comes from DRIVESTEAD_SECRET_KEY(_FILE) or, if unset, from
 // <data>/secret.key, generated on first start with mode 0600. Ciphertexts are
 // "v1:" + base64(nonce || ciphertext). The associated data binds each
 // ciphertext to its purpose so a value can't be swapped into another field.
@@ -38,7 +38,7 @@ func Load(explicit, dataDir string) (*Box, error) {
 	var key []byte
 	if explicit != "" {
 		if len(explicit) < 32 {
-			return nil, errors.New("VET_SECRET_KEY must be at least 32 characters")
+			return nil, errors.New("DRIVESTEAD_SECRET_KEY must be at least 32 characters")
 		}
 		k := sha256.Sum256([]byte(explicit))
 		key = k[:]
@@ -125,7 +125,7 @@ func (b *Box) Open(purpose, sealed string) (string, error) {
 	}
 	pt, err := b.aead.Open(nil, ct[:ns], ct[ns:], []byte(purpose))
 	if err != nil {
-		return "", errors.New("decryption failed (wrong VET_SECRET_KEY or secret.key?)")
+		return "", errors.New("decryption failed (wrong DRIVESTEAD_SECRET_KEY or secret.key?)")
 	}
 	return string(pt), nil
 }

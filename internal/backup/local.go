@@ -72,17 +72,17 @@ var (
 	ErrChecksum = errors.New("backup file doesn't match its recorded checksum; it may be damaged")
 )
 
-// Names are generated server-side; anything else in the folder is ignored
+// Names are generated server-side ("vet-backup-" ones predate the rename); anything else in the folder is ignored
 // and can never be read, restored or deleted through the app.
 var (
-	nameRe   = regexp.MustCompile(`^vet-backup-(\d{8}-\d{6})-(scheduled|manual|pre-upgrade)-[0-9a-f]{6}\.tar\.gz(\.age)?$`)
-	legacyRe = regexp.MustCompile(`^vet-backup-(\d{8}-\d{6})\.tar\.gz$`) // made by `vet backup` before scheduling existed
+	nameRe   = regexp.MustCompile(`^(?:drivestead|vet)-backup-(\d{8}-\d{6})-(scheduled|manual|pre-upgrade)-[0-9a-f]{6}\.tar\.gz(\.age)?$`)
+	legacyRe = regexp.MustCompile(`^(?:drivestead|vet)-backup-(\d{8}-\d{6})\.tar\.gz$`) // made by `vet backup` before scheduling existed
 )
 
 const (
 	tsLayout   = "20060102-150405"
 	sidecarExt = ".json"
-	tmpPrefix  = ".vet-backup-"
+	tmpPrefix  = ".drivestead-backup-"
 	lockName   = ".lock"
 )
 
@@ -342,7 +342,7 @@ func (l *Local) Create(ctx context.Context, db *sql.DB, appVersion string, kind 
 	now := time.Now().UTC()
 	var rnd [3]byte
 	_, _ = rand.Read(rnd[:])
-	name := fmt.Sprintf("vet-backup-%s-%s-%s.tar.gz", now.Format(tsLayout), kind, hex.EncodeToString(rnd[:]))
+	name := fmt.Sprintf("drivestead-backup-%s-%s-%s.tar.gz", now.Format(tsLayout), kind, hex.EncodeToString(rnd[:]))
 	if passphrase != "" {
 		name += ".age"
 	}
@@ -453,7 +453,7 @@ func (l *Local) cleanStaleTmp(olderThan time.Duration) {
 	}
 	for _, de := range des {
 		n := de.Name()
-		if !strings.HasPrefix(n, tmpPrefix) || !de.Type().IsRegular() {
+		if !(strings.HasPrefix(n, tmpPrefix) || strings.HasPrefix(n, ".vet-backup-")) || !de.Type().IsRegular() {
 			continue
 		}
 		if info, err := de.Info(); err == nil && time.Since(info.ModTime()) > olderThan {

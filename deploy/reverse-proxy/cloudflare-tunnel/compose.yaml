@@ -6,10 +6,10 @@
 #
 # 1. Zero Trust dashboard > Networks > Tunnels > Create a tunnel (cloudflared).
 #    Copy the token into ./tunnel-token (chmod 600).
-# 2. Add a public hostname: vet.example.com -> HTTP -> vet:8080
+# 2. Add a public hostname: drivestead.example.com -> HTTP -> drivestead:8080
 # 3. docker compose up -d, then open Admin > Reverse Proxy in Drivestead.
 
-name: vet-tunnel
+name: drivestead-tunnel
 
 services:
   cloudflared:
@@ -24,18 +24,18 @@ services:
         ipv4_address: 172.30.255.2
       egress: {}   # cloudflared needs outbound internet; the app doesn't share this network
 
-  vet:
+  drivestead:
     image: ghcr.io/drivestead/drivestead:latest
     restart: unless-stopped
     environment:
-      VET_BASE_URL: https://vet.example.com
+      DRIVESTEAD_BASE_URL: https://drivestead.example.com
       # Only cloudflared may set forwarding headers. cloudflared appends the
       # visitor's IP to X-Forwarded-For, so the default header works.
-      VET_TRUSTED_PROXIES: 172.30.255.2
-      # Optional: VET_CLIENT_IP_HEADER: CF-Connecting-IP
+      DRIVESTEAD_TRUSTED_PROXIES: 172.30.255.2
+      # Optional: DRIVESTEAD_CLIENT_IP_HEADER: CF-Connecting-IP
       # (also safe here, because every request comes through the tunnel)
     volumes:
-      - vet-data:/data
+      - drivestead-data:/data
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
@@ -58,4 +58,4 @@ secrets:
     file: ./tunnel-token
 
 volumes:
-  vet-data:
+  drivestead-data:

@@ -5,7 +5,7 @@
 #   docker network create proxy
 #   docker compose up -d
 
-name: vet-traefik
+name: drivestead-traefik
 
 services:
   traefik:
@@ -40,15 +40,15 @@ services:
       - letsencrypt:/letsencrypt
     networks: [proxy]
 
-  vet:
+  drivestead:
     image: ghcr.io/drivestead/drivestead:latest
     restart: unless-stopped
     environment:
-      VET_BASE_URL: https://vet.example.com
+      DRIVESTEAD_BASE_URL: https://drivestead.example.com
       # The proxy network's subnet (docker network inspect proxy).
-      VET_TRUSTED_PROXIES: ${VET_TRUSTED_PROXIES:?set to the proxy network subnet}
+      DRIVESTEAD_TRUSTED_PROXIES: ${DRIVESTEAD_TRUSTED_PROXIES:?set to the proxy network subnet}
     volumes:
-      - vet-data:/data
+      - drivestead-data:/data
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
@@ -57,10 +57,10 @@ services:
     # No ports: Traefik reaches the app over the proxy network.
     labels:
       - traefik.enable=true
-      - traefik.http.routers.vet.rule=Host(`vet.example.com`)
-      - traefik.http.routers.vet.entrypoints=websecure
-      - traefik.http.routers.vet.tls.certresolver=le
-      - traefik.http.services.vet.loadbalancer.server.port=8080
+      - traefik.http.routers.drivestead.rule=Host(`drivestead.example.com`)
+      - traefik.http.routers.drivestead.entrypoints=websecure
+      - traefik.http.routers.drivestead.tls.certresolver=le
+      - traefik.http.services.drivestead.loadbalancer.server.port=8080
       # Don't attach a headers middleware with CSP/HSTS: the app sends its own.
 
 networks:
@@ -69,4 +69,4 @@ networks:
 
 volumes:
   letsencrypt:
-  vet-data:
+  drivestead-data:

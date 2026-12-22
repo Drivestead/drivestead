@@ -5,8 +5,8 @@ at desktop (1280x800) and phone (Pixel 7) sizes. It is meant to run on the
 server that hosts Drivestead, not in GitHub Actions.
 
 ```sh
-./e2e/run.sh              # test the image the live "vet" container runs
-./e2e/run.sh vet:local    # test another image already on this machine
+./e2e/run.sh              # test the image the live "drivestead" container runs
+./e2e/run.sh drivestead:local    # test another image already on this machine
 ./e2e/run.sh --purge      # delete the test-runner image
 ```
 
@@ -34,7 +34,7 @@ is separate), Safari, and a real phone.
 - That Drivestead has no network except loopback, and the browser shares it, so
   neither has a route to the internet or the live site. No port is published.
 - Passwords are random for each run.
-- Containers are labelled `vet-e2e` and removed when the script ends,
+- Containers are labelled `drivestead-e2e` and removed when the script ends,
   including on Ctrl-C or a dropped SSH session.
 
 Building the test runner does need the internet (browser image and one npm
@@ -57,8 +57,8 @@ Disk: the runner image takes about 4 GB. The first run downloads it; later
 runs reuse it. `--purge` removes the image (Docker's build cache may keep
 some layers until `docker builder prune`).
 
-Settings, all optional: `VET_E2E_IMAGE`, `VET_E2E_RUNNER_MEM`,
-`VET_E2E_APP_MEM`, `VET_E2E_MIN_AVAILABLE_MB`, `VET_E2E_TIMEOUT` (seconds per
+Settings, all optional: `DRIVESTEAD_E2E_IMAGE`, `DRIVESTEAD_E2E_RUNNER_MEM`,
+`DRIVESTEAD_E2E_APP_MEM`, `DRIVESTEAD_E2E_MIN_AVAILABLE_MB`, `DRIVESTEAD_E2E_TIMEOUT` (seconds per
 screen size, default 720).
 
 ## When it fails

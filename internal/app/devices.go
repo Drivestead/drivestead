@@ -50,7 +50,7 @@ const (
 )
 
 func (s *Server) setDeviceCookie(w http.ResponseWriter, token string, maxAge time.Duration) {
-	http.SetCookie(w, &http.Cookie{ // #nosec G124 -- HttpOnly and SameSite set; Secure follows VET_COOKIE_SECURE (default true)
+	http.SetCookie(w, &http.Cookie{ // #nosec G124 -- HttpOnly and SameSite set; Secure follows DRIVESTEAD_COOKIE_SECURE (default true)
 		Name:     s.cfg.DeviceCookieName(),
 		Value:    token,
 		Path:     s.cfg.DeviceCookiePath(),
@@ -62,7 +62,7 @@ func (s *Server) setDeviceCookie(w http.ResponseWriter, token string, maxAge tim
 }
 
 func (s *Server) clearDeviceCookie(w http.ResponseWriter) {
-	http.SetCookie(w, &http.Cookie{ // #nosec G124 -- HttpOnly and SameSite set; Secure follows VET_COOKIE_SECURE (default true)
+	http.SetCookie(w, &http.Cookie{ // #nosec G124 -- HttpOnly and SameSite set; Secure follows DRIVESTEAD_COOKIE_SECURE (default true)
 		Name: s.cfg.DeviceCookieName(), Value: "", Path: s.cfg.DeviceCookiePath(), MaxAge: -1,
 		HttpOnly: true, Secure: s.cfg.CookieSecure, SameSite: http.SameSiteStrictMode,
 	})

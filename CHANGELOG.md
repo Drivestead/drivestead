@@ -6,6 +6,11 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 First public release.
 
+### Changed
+
+- Internal names now say `drivestead`: settings start with `DRIVESTEAD_`, the program is `/drivestead`, and new backup files start with `drivestead-backup-`. `VET_` settings, `/vet` and old backups keep working.
+- If you installed an earlier build, read [Upgrading from the old names](docs/SETUP.md#upgrading-from-the-old-names) before using the new `compose.yaml`: it uses new volume names.
+
 ### Added
 
 - Vehicles with photos, fill-ups with fuel economy, service records, upgrades and other expenses.

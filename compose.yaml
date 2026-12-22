@@ -2,75 +2,79 @@
 # Copy .env.example to .env (or set the variables in your stack manager),
 # then: docker compose up -d
 # Watch the first start's logs for the one-time setup token:
-#   docker compose logs vet | grep -i setup
+#   docker compose logs drivestead | grep -i setup
 
-name: vet
+# Upgrading an install made before the rename from "vet"? Your data is in
+# volumes named vet_vet-data and vet_vet-backups. Read "Upgrading from the
+# old names" in docs/SETUP.md first, or the app starts with an empty database.
+
+name: drivestead
 
 services:
-  vet:
-    image: ${VET_IMAGE:-ghcr.io/drivestead/drivestead:latest}
+  drivestead:
+    image: ${DRIVESTEAD_IMAGE:-${VET_IMAGE:-ghcr.io/drivestead/drivestead:latest}}
     build:
       context: .
       args:
-        VERSION: ${VET_VERSION:-dev}
-    container_name: vet
+        VERSION: ${DRIVESTEAD_VERSION:-${VET_VERSION:-dev}}
+    container_name: drivestead
     restart: unless-stopped # also re-applies a staged restore after the app exits
     environment:
-      VET_BASE_URL: ${VET_BASE_URL:?set VET_BASE_URL, e.g. https://vet.example.com}
-      VET_TRUSTED_PROXIES: ${VET_TRUSTED_PROXIES:-}
-      VET_CLIENT_IP_HEADER: ${VET_CLIENT_IP_HEADER:-}
-      VET_LOG_LEVEL: ${VET_LOG_LEVEL:-info}
-      VET_COOKIE_SECURE: ${VET_COOKIE_SECURE:-true}
+      DRIVESTEAD_BASE_URL: ${DRIVESTEAD_BASE_URL:-${VET_BASE_URL:?set DRIVESTEAD_BASE_URL, e.g. https://drivestead.example.com}}
+      DRIVESTEAD_TRUSTED_PROXIES: ${DRIVESTEAD_TRUSTED_PROXIES:-${VET_TRUSTED_PROXIES:-}}
+      DRIVESTEAD_CLIENT_IP_HEADER: ${DRIVESTEAD_CLIENT_IP_HEADER:-${VET_CLIENT_IP_HEADER:-}}
+      DRIVESTEAD_LOG_LEVEL: ${DRIVESTEAD_LOG_LEVEL:-${VET_LOG_LEVEL:-info}}
+      DRIVESTEAD_COOKIE_SECURE: ${DRIVESTEAD_COOKIE_SECURE:-${VET_COOKIE_SECURE:-true}}
       TZ: ${TZ:-UTC}
       # Optional settings; empty means default. See .env.example.
-      VET_LOG_FORMAT: ${VET_LOG_FORMAT:-}
-      VET_SESSION_IDLE_TIMEOUT: ${VET_SESSION_IDLE_TIMEOUT:-}
-      VET_SESSION_MAX_LIFETIME: ${VET_SESSION_MAX_LIFETIME:-}
-      VET_REMEMBER_DEVICE: ${VET_REMEMBER_DEVICE:-}
-      VET_DEVICE_IDLE_TIMEOUT: ${VET_DEVICE_IDLE_TIMEOUT:-}
-      VET_DEVICE_MAX_LIFETIME: ${VET_DEVICE_MAX_LIFETIME:-}
-      VET_MAX_UPLOAD_MB: ${VET_MAX_UPLOAD_MB:-}
-      VET_USER_STORAGE_MB: ${VET_USER_STORAGE_MB:-}
-      VET_MIN_FREE_MB: ${VET_MIN_FREE_MB:-}
-      VET_SECRET_KEY_FILE: ${VET_SECRET_KEY_FILE:-}
-      VET_BACKUP_DIR: ${VET_BACKUP_DIR:-}
-      VET_BACKUP_S3_PRIVATE_HOSTS: ${VET_BACKUP_S3_PRIVATE_HOSTS:-}
-      VET_PUSH_RELAY: ${VET_PUSH_RELAY:-}
-      VET_SOURCE_URL: ${VET_SOURCE_URL:-}
-      VET_ADMIN_USERNAME: ${VET_ADMIN_USERNAME:-}
-      VET_ADMIN_PASSWORD_FILE: ${VET_ADMIN_PASSWORD_FILE:-}
-      VET_DISABLE_PASSWORD_LOGIN: ${VET_DISABLE_PASSWORD_LOGIN:-}
-      VET_OIDC_ISSUER: ${VET_OIDC_ISSUER:-}
-      VET_OIDC_CLIENT_ID: ${VET_OIDC_CLIENT_ID:-}
-      VET_OIDC_CLIENT_SECRET_FILE: ${VET_OIDC_CLIENT_SECRET_FILE:-}
-      VET_OIDC_SCOPES: ${VET_OIDC_SCOPES:-}
-      VET_OIDC_DISPLAY_NAME: ${VET_OIDC_DISPLAY_NAME:-}
-      VET_OIDC_USERNAME_CLAIM: ${VET_OIDC_USERNAME_CLAIM:-}
-      VET_OIDC_AUTO_PROVISION: ${VET_OIDC_AUTO_PROVISION:-}
-      VET_OIDC_LINK_BY_USERNAME: ${VET_OIDC_LINK_BY_USERNAME:-}
-      VET_SAML_IDP_METADATA_URL: ${VET_SAML_IDP_METADATA_URL:-}
-      VET_SAML_IDP_METADATA_PATH: ${VET_SAML_IDP_METADATA_PATH:-}
-      VET_SAML_SP_CERT_PATH: ${VET_SAML_SP_CERT_PATH:-}
-      VET_SAML_SP_KEY_PATH: ${VET_SAML_SP_KEY_PATH:-}
-      VET_SAML_ENTITY_ID: ${VET_SAML_ENTITY_ID:-}
-      VET_SAML_DISPLAY_NAME: ${VET_SAML_DISPLAY_NAME:-}
-      VET_SAML_USERNAME_ATTRIBUTE: ${VET_SAML_USERNAME_ATTRIBUTE:-}
-      VET_SAML_EMAIL_ATTRIBUTE: ${VET_SAML_EMAIL_ATTRIBUTE:-}
-      VET_SAML_AUTO_PROVISION: ${VET_SAML_AUTO_PROVISION:-}
-      VET_SAML_LINK_BY_USERNAME: ${VET_SAML_LINK_BY_USERNAME:-}
+      DRIVESTEAD_LOG_FORMAT: ${DRIVESTEAD_LOG_FORMAT:-${VET_LOG_FORMAT:-}}
+      DRIVESTEAD_SESSION_IDLE_TIMEOUT: ${DRIVESTEAD_SESSION_IDLE_TIMEOUT:-${VET_SESSION_IDLE_TIMEOUT:-}}
+      DRIVESTEAD_SESSION_MAX_LIFETIME: ${DRIVESTEAD_SESSION_MAX_LIFETIME:-${VET_SESSION_MAX_LIFETIME:-}}
+      DRIVESTEAD_REMEMBER_DEVICE: ${DRIVESTEAD_REMEMBER_DEVICE:-${VET_REMEMBER_DEVICE:-}}
+      DRIVESTEAD_DEVICE_IDLE_TIMEOUT: ${DRIVESTEAD_DEVICE_IDLE_TIMEOUT:-${VET_DEVICE_IDLE_TIMEOUT:-}}
+      DRIVESTEAD_DEVICE_MAX_LIFETIME: ${DRIVESTEAD_DEVICE_MAX_LIFETIME:-${VET_DEVICE_MAX_LIFETIME:-}}
+      DRIVESTEAD_MAX_UPLOAD_MB: ${DRIVESTEAD_MAX_UPLOAD_MB:-${VET_MAX_UPLOAD_MB:-}}
+      DRIVESTEAD_USER_STORAGE_MB: ${DRIVESTEAD_USER_STORAGE_MB:-${VET_USER_STORAGE_MB:-}}
+      DRIVESTEAD_MIN_FREE_MB: ${DRIVESTEAD_MIN_FREE_MB:-${VET_MIN_FREE_MB:-}}
+      DRIVESTEAD_SECRET_KEY_FILE: ${DRIVESTEAD_SECRET_KEY_FILE:-${VET_SECRET_KEY_FILE:-}}
+      DRIVESTEAD_BACKUP_DIR: ${DRIVESTEAD_BACKUP_DIR:-${VET_BACKUP_DIR:-}}
+      DRIVESTEAD_BACKUP_S3_PRIVATE_HOSTS: ${DRIVESTEAD_BACKUP_S3_PRIVATE_HOSTS:-${VET_BACKUP_S3_PRIVATE_HOSTS:-}}
+      DRIVESTEAD_PUSH_RELAY: ${DRIVESTEAD_PUSH_RELAY:-${VET_PUSH_RELAY:-}}
+      DRIVESTEAD_SOURCE_URL: ${DRIVESTEAD_SOURCE_URL:-${VET_SOURCE_URL:-}}
+      DRIVESTEAD_ADMIN_USERNAME: ${DRIVESTEAD_ADMIN_USERNAME:-${VET_ADMIN_USERNAME:-}}
+      DRIVESTEAD_ADMIN_PASSWORD_FILE: ${DRIVESTEAD_ADMIN_PASSWORD_FILE:-${VET_ADMIN_PASSWORD_FILE:-}}
+      DRIVESTEAD_DISABLE_PASSWORD_LOGIN: ${DRIVESTEAD_DISABLE_PASSWORD_LOGIN:-${VET_DISABLE_PASSWORD_LOGIN:-}}
+      DRIVESTEAD_OIDC_ISSUER: ${DRIVESTEAD_OIDC_ISSUER:-${VET_OIDC_ISSUER:-}}
+      DRIVESTEAD_OIDC_CLIENT_ID: ${DRIVESTEAD_OIDC_CLIENT_ID:-${VET_OIDC_CLIENT_ID:-}}
+      DRIVESTEAD_OIDC_CLIENT_SECRET_FILE: ${DRIVESTEAD_OIDC_CLIENT_SECRET_FILE:-${VET_OIDC_CLIENT_SECRET_FILE:-}}
+      DRIVESTEAD_OIDC_SCOPES: ${DRIVESTEAD_OIDC_SCOPES:-${VET_OIDC_SCOPES:-}}
+      DRIVESTEAD_OIDC_DISPLAY_NAME: ${DRIVESTEAD_OIDC_DISPLAY_NAME:-${VET_OIDC_DISPLAY_NAME:-}}
+      DRIVESTEAD_OIDC_USERNAME_CLAIM: ${DRIVESTEAD_OIDC_USERNAME_CLAIM:-${VET_OIDC_USERNAME_CLAIM:-}}
+      DRIVESTEAD_OIDC_AUTO_PROVISION: ${DRIVESTEAD_OIDC_AUTO_PROVISION:-${VET_OIDC_AUTO_PROVISION:-}}
+      DRIVESTEAD_OIDC_LINK_BY_USERNAME: ${DRIVESTEAD_OIDC_LINK_BY_USERNAME:-${VET_OIDC_LINK_BY_USERNAME:-}}
+      DRIVESTEAD_SAML_IDP_METADATA_URL: ${DRIVESTEAD_SAML_IDP_METADATA_URL:-${VET_SAML_IDP_METADATA_URL:-}}
+      DRIVESTEAD_SAML_IDP_METADATA_PATH: ${DRIVESTEAD_SAML_IDP_METADATA_PATH:-${VET_SAML_IDP_METADATA_PATH:-}}
+      DRIVESTEAD_SAML_SP_CERT_PATH: ${DRIVESTEAD_SAML_SP_CERT_PATH:-${VET_SAML_SP_CERT_PATH:-}}
+      DRIVESTEAD_SAML_SP_KEY_PATH: ${DRIVESTEAD_SAML_SP_KEY_PATH:-${VET_SAML_SP_KEY_PATH:-}}
+      DRIVESTEAD_SAML_ENTITY_ID: ${DRIVESTEAD_SAML_ENTITY_ID:-${VET_SAML_ENTITY_ID:-}}
+      DRIVESTEAD_SAML_DISPLAY_NAME: ${DRIVESTEAD_SAML_DISPLAY_NAME:-${VET_SAML_DISPLAY_NAME:-}}
+      DRIVESTEAD_SAML_USERNAME_ATTRIBUTE: ${DRIVESTEAD_SAML_USERNAME_ATTRIBUTE:-${VET_SAML_USERNAME_ATTRIBUTE:-}}
+      DRIVESTEAD_SAML_EMAIL_ATTRIBUTE: ${DRIVESTEAD_SAML_EMAIL_ATTRIBUTE:-${VET_SAML_EMAIL_ATTRIBUTE:-}}
+      DRIVESTEAD_SAML_AUTO_PROVISION: ${DRIVESTEAD_SAML_AUTO_PROVISION:-${VET_SAML_AUTO_PROVISION:-}}
+      DRIVESTEAD_SAML_LINK_BY_USERNAME: ${DRIVESTEAD_SAML_LINK_BY_USERNAME:-${VET_SAML_LINK_BY_USERNAME:-}}
     ports:
       # Bind to localhost or a private interface when a reverse proxy runs on
       # the same host; publish wider only if the proxy is elsewhere.
-      - "${VET_PUBLISH:-127.0.0.1:8080}:8080"
+      - "${DRIVESTEAD_PUBLISH:-${VET_PUBLISH:-127.0.0.1:8080}}:8080"
     volumes:
-      - vet-data:/data
+      - drivestead-data:/data
       # Scheduled/local backups, kept on their own volume so losing the data
       # volume doesn't take the backups with it. To keep them in a host
       # folder instead (easy to sync offsite), use a bind mount owned by
       # uid 65532, mode 0700:
-      #   sudo install -d -o 65532 -g 65532 -m 0700 /srv/vet-backups
-      #   - /srv/vet-backups:/backups
-      - vet-backups:/backups
+      #   sudo install -d -o 65532 -g 65532 -m 0700 /srv/drivestead-backups
+      #   - /srv/drivestead-backups:/backups
+      - drivestead-backups:/backups
     read_only: true
     cap_drop: [ALL]
     security_opt:
@@ -79,7 +83,7 @@ services:
     pids_limit: 256
     mem_limit: 512m
     healthcheck:
-      test: ["CMD", "/vet", "healthcheck"]
+      test: ["CMD", "/drivestead", "healthcheck"]
       interval: 30s
       timeout: 5s
       start_period: 20s
@@ -89,5 +93,5 @@ services:
       options: { max-size: "10m", max-file: "3" }
 
 volumes:
-  vet-data:
-  vet-backups:
+  drivestead-data:
+  drivestead-backups:

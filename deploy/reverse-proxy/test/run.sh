@@ -18,18 +18,18 @@
 # stands in for Cloudflare's ranges.
 #
 # Usage: deploy/reverse-proxy/test/run.sh [image] ["proxy ..."]
-#   image: default vet:test (docker build -t vet:test .)
+#   image: default drivestead:test (docker build -t drivestead:test .)
 #   proxies: any of caddy nginx npm swag traefik tunnel (default: all)
 # Needs: docker, openssl, python3, network access to pull images and to fetch
 # SWAG's and NPM's default config files from GitHub.
 set -euo pipefail
 
-IMAGE="${1:-vet:test}"
+IMAGE="${1:-drivestead:test}"
 # Proxies to test (default all): caddy nginx npm swag traefik tunnel
 ONLY="${2:-}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 EX="$(cd "$HERE/.." && pwd)"
-NET=vet-proxy-test
+NET=drivestead-proxy-test
 SUBNET=198.18.0.0/24
 PROXY_IP=198.18.0.10
 APP_IP=198.18.0.20
@@ -37,7 +37,7 @@ TUNNEL_IP=198.18.0.30
 EDGE_IP=198.18.0.50
 FAKE_CF=198.18.0.48/29
 CLIENT_IP=198.18.0.102
-HOST=vet.example.com
+HOST=drivestead.example.com
 ADMIN_USER=admin
 ADMIN_PASS=correct-horse-battery-staple-42
 SPOOF=6.6.6.6
@@ -48,7 +48,7 @@ FAILS=0
 PASSES=0
 
 cleanup() {
-  docker rm -f vet vet-proxy vet-edge vet-tunnel >/dev/null 2>&1 || true
+  docker rm -f drivestead drivestead-proxy drivestead-edge drivestead-tunnel >/dev/null 2>&1 || true
   docker network rm "$NET" >/dev/null 2>&1 || true
   rm -rf "$WORK"
 }
@@ -67,17 +67,17 @@ docker network rm "$NET" >/dev/null 2>&1 || true
 docker network create --subnet "$SUBNET" "$NET" >/dev/null
 
 start_app() { # trusted [client-ip-header]
-  docker rm -f vet >/dev/null 2>&1 || true
-  docker run -d --name vet --network "$NET" --ip "$APP_IP" \
-    -e VET_BASE_URL="https://$HOST" -e VET_TRUSTED_PROXIES="$1" \
-    -e VET_CLIENT_IP_HEADER="${2:-X-Forwarded-For}" \
-    -e VET_ADMIN_USERNAME="$ADMIN_USER" -e VET_ADMIN_PASSWORD="$ADMIN_PASS" \
-    -e VET_LOG_LEVEL=warn --tmpfs /data:uid=65532,gid=65532 "$IMAGE" >/dev/null
+  docker rm -f drivestead >/dev/null 2>&1 || true
+  docker run -d --name drivestead --network "$NET" --ip "$APP_IP" \
+    -e DRIVESTEAD_BASE_URL="https://$HOST" -e DRIVESTEAD_TRUSTED_PROXIES="$1" \
+    -e DRIVESTEAD_CLIENT_IP_HEADER="${2:-X-Forwarded-For}" \
+    -e DRIVESTEAD_ADMIN_USERNAME="$ADMIN_USER" -e DRIVESTEAD_ADMIN_PASSWORD="$ADMIN_PASS" \
+    -e DRIVESTEAD_LOG_LEVEL=warn --tmpfs /data:uid=65532,gid=65532 "$IMAGE" >/dev/null
   for _ in $(seq 1 50); do
     docker run --rm --network "$NET" curlimages/curl -fs --max-time 5 "http://$APP_IP:8080/readyz" >/dev/null 2>&1 && return 0
     sleep 0.2
   done
-  echo "app did not become ready"; docker logs vet; exit 1
+  echo "app did not become ready"; docker logs drivestead; exit 1
 }
 
 # curl from the client address. $1 = IP to connect to, rest = curl args.
@@ -136,14 +136,14 @@ check_redirect() { # label ip
 
 run_proxy() { # label, then docker run args for the proxy container
   local label=$1; shift
-  docker rm -f vet-proxy >/dev/null 2>&1 || true
-  docker run -d --name vet-proxy --network "$NET" --ip "$PROXY_IP" "$@" >/dev/null
+  docker rm -f drivestead-proxy >/dev/null 2>&1 || true
+  docker run -d --name drivestead-proxy --network "$NET" --ip "$PROXY_IP" "$@" >/dev/null
   local deadline=$((SECONDS + 40))
   while ((SECONDS < deadline)); do
     [[ $(ccurl "$PROXY_IP" --max-time 5 -o /dev/null -w '%{http_code}' "https://$HOST/healthz" 2>/dev/null) == 200 ]] && return 0
     sleep 0.3
   done
-  fail "$label: proxy did not come up"; docker logs vet-proxy 2>&1 | tail -20; return 1
+  fail "$label: proxy did not come up"; docker logs drivestead-proxy 2>&1 | tail -20; return 1
 }
 
 # Simulated Cloudflare edge: TLS in front of the origin proxy, appends the
@@ -165,8 +165,8 @@ server {
   }
 }
 EOF
-  docker rm -f vet-edge >/dev/null 2>&1 || true
-  docker run -d --name vet-edge --network "$NET" --ip "$EDGE_IP" -v "$WORK:/w:ro" \
+  docker rm -f drivestead-edge >/dev/null 2>&1 || true
+  docker run -d --name drivestead-edge --network "$NET" --ip "$EDGE_IP" -v "$WORK:/w:ro" \
     -v "$WORK/edge.conf:/etc/nginx/conf.d/default.conf:ro" nginx:stable-alpine >/dev/null
   sleep 1
 }
@@ -193,7 +193,7 @@ scenario() { # label, start-function
 
 # ---------- Caddy ----------
 caddy_start() {
-  sed -e "s#^vet.example.com {#$HOST {\n\ttls /w/cert.pem /w/key.pem#" "$EX/caddy/Caddyfile" >"$WORK/Caddyfile"
+  sed -e "s#^drivestead.example.com {#$HOST {\n\ttls /w/cert.pem /w/key.pem#" "$EX/caddy/Caddyfile" >"$WORK/Caddyfile"
   if [[ $1 == cloudflare ]]; then
     python3 - "$WORK/Caddyfile" "$FAKE_CF" <<'PY'
 import sys
@@ -210,10 +210,10 @@ PY
 
 # ---------- nginx ----------
 nginx_start() {
-  sed -e "s#/etc/letsencrypt/live/vet.example.com/fullchain.pem#/w/cert.pem#" \
-      -e "s#/etc/letsencrypt/live/vet.example.com/privkey.pem#/w/key.pem#" \
-      -e "s#http://127.0.0.1:8080#http://vet:8080#" -e '/listen \[::\]/d' \
-      "$EX/nginx/vet.conf" >"$WORK/nginx.conf"
+  sed -e "s#/etc/letsencrypt/live/drivestead.example.com/fullchain.pem#/w/cert.pem#" \
+      -e "s#/etc/letsencrypt/live/drivestead.example.com/privkey.pem#/w/key.pem#" \
+      -e "s#http://127.0.0.1:8080#http://drivestead:8080#" -e '/listen \[::\]/d' \
+      "$EX/nginx/drivestead.conf" >"$WORK/nginx.conf"
   run_proxy nginx -v "$WORK:/w:ro" -v "$WORK/nginx.conf:/etc/nginx/conf.d/default.conf:ro" nginx:stable-alpine
 }
 
@@ -252,7 +252,7 @@ server { listen 80; server_name $HOST; return 301 https://\$host\$request_uri; }
 server {
   listen 443 ssl; server_name $HOST;
   ssl_certificate /w/cert.pem; ssl_certificate_key /w/key.pem;
-  set \$forward_scheme http; set \$server "vet"; set \$port 8080;
+  set \$forward_scheme http; set \$server "drivestead"; set \$port 8080;
   include /w/npm-advanced.conf;
   location / {
     include /w/npm-proxy.conf;
@@ -275,7 +275,7 @@ swag_start() {
   echo "resolver 127.0.0.11 valid=30s;" >"$WORK/swag/nginx/resolver.conf"
   cp "$WORK/cert.pem" "$WORK/swag/keys/cert.crt"; cp "$WORK/key.pem" "$WORK/swag/keys/cert.key"
   openssl dhparam -dsaparam -out "$WORK/swag/nginx/dhparams.pem" 2048 2>/dev/null
-  sed '/listen \[::\]/d' "$EX/swag/vet.subdomain.conf" >"$WORK/swag/nginx/proxy-confs/vet.subdomain.conf"
+  sed '/listen \[::\]/d' "$EX/swag/drivestead.subdomain.conf" >"$WORK/swag/nginx/proxy-confs/drivestead.subdomain.conf"
   cat >"$WORK/swag-http.conf" <<'EOF'
 map $http_upgrade $connection_upgrade { default upgrade; '' close; }
 server { listen 80 default_server; return 301 https://$host$request_uri; }
@@ -301,22 +301,22 @@ for line in open(path):
     m = re.match(r"\s+# - (--entrypoints\.websecure\.forwardedHeaders\.trustedIPs)=", line)
     if m and mode == "cloudflare":
         out.append(m.group(1) + "=" + cf)
-out.append("--providers.docker.network=vet-proxy-test")
+out.append("--providers.docker.network=drivestead-proxy-test")
 print("\n".join(out))
 PY
 )
   # Re-create the app with the example's labels (minus the cert resolver).
   local trusted=$PROXY_IP
   [[ $1 == cloudflare ]] && trusted="$PROXY_IP,$FAKE_CF"
-  docker rm -f vet >/dev/null 2>&1
+  docker rm -f drivestead >/dev/null 2>&1
   local labels=()
   while IFS= read -r l; do labels+=(--label "$l"); done < <(
     sed -n 's/^      - \(traefik\.[^#]*\)$/\1/p' "$EX/traefik/compose.yaml" | grep -v certresolver | sed 's/[[:space:]]*$//')
-  docker run -d --name vet --network "$NET" --ip "$APP_IP" "${labels[@]}" \
-    --label "traefik.http.routers.vet.tls=true" \
-    -e VET_BASE_URL="https://$HOST" -e VET_TRUSTED_PROXIES="$trusted" \
-    -e VET_ADMIN_USERNAME="$ADMIN_USER" -e VET_ADMIN_PASSWORD="$ADMIN_PASS" \
-    -e VET_LOG_LEVEL=warn --tmpfs /data:uid=65532,gid=65532 "$IMAGE" >/dev/null
+  docker run -d --name drivestead --network "$NET" --ip "$APP_IP" "${labels[@]}" \
+    --label "traefik.http.routers.drivestead.tls=true" \
+    -e DRIVESTEAD_BASE_URL="https://$HOST" -e DRIVESTEAD_TRUSTED_PROXIES="$trusted" \
+    -e DRIVESTEAD_ADMIN_USERNAME="$ADMIN_USER" -e DRIVESTEAD_ADMIN_PASSWORD="$ADMIN_PASS" \
+    -e DRIVESTEAD_LOG_LEVEL=warn --tmpfs /data:uid=65532,gid=65532 "$IMAGE" >/dev/null
   sleep 2
   # shellcheck disable=SC2046
   run_proxy Traefik -v /var/run/docker.sock:/var/run/docker.sock:ro traefik:v3 $(echo "$flags")
@@ -350,11 +350,11 @@ server {
 EOF
 for mode in X-Forwarded-For CF-Connecting-IP; do
   start_app "$TUNNEL_IP" "$mode"
-  docker rm -f vet-tunnel >/dev/null 2>&1 || true
-  docker run -d --name vet-tunnel --network "$NET" --ip "$TUNNEL_IP" -v "$WORK:/w:ro" \
+  docker rm -f drivestead-tunnel >/dev/null 2>&1 || true
+  docker run -d --name drivestead-tunnel --network "$NET" --ip "$TUNNEL_IP" -v "$WORK:/w:ro" \
     -v "$WORK/tunnel.conf:/etc/nginx/conf.d/default.conf:ro" nginx:stable-alpine >/dev/null
   sleep 1
-  check_ip "Tunnel, VET_CLIENT_IP_HEADER=$mode" "$TUNNEL_IP" "$CLIENT_IP"
+  check_ip "Tunnel, DRIVESTEAD_CLIENT_IP_HEADER=$mode" "$TUNNEL_IP" "$CLIENT_IP"
 done
 
 # ---------- Cloudflare Tunnel example: config validation ----------

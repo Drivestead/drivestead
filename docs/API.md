@@ -1,6 +1,6 @@
 # API
 
-Drivestead has a REST API for scripts, home automation and AI assistants. The full description is an OpenAPI 3.1 document served by the app at `<VET_BASE_URL>/api/openapi.yaml`. The source is [`internal/app/openapi.yaml`](../internal/app/openapi.yaml).
+Drivestead has a REST API for scripts, home automation and AI assistants. The full description is an OpenAPI 3.1 document served by the app at `<DRIVESTEAD_BASE_URL>/api/openapi.yaml`. The source is [`internal/app/openapi.yaml`](../internal/app/openapi.yaml).
 
 ## Enabling access
 
@@ -19,7 +19,7 @@ Keys can be revoked at any time. Turning the API off blocks all keys immediately
 
 ```sh
 KEY=vet_abcd1234_...
-BASE=https://vet.example.com
+BASE=https://drivestead.example.com
 
 curl -s -H "Authorization: Bearer $KEY" $BASE/api/vehicles
 curl -s -H "Authorization: Bearer $KEY" $BASE/api/dashboard

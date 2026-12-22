@@ -204,7 +204,7 @@ func (s *Server) handleBackupDownload(w http.ResponseWriter, r *http.Request) {
 	s.audit(r, &actor.ID, actor.Username, "backup_downloaded", "")
 	w.Header().Set("Content-Type", "application/gzip")
 	w.Header().Set("Cache-Control", "no-store")
-	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="vet-backup-%s.tar.gz"`, time.Now().Format("20060102-150405")))
+	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="drivestead-backup-%s.tar.gz"`, time.Now().Format("20060102-150405")))
 	if err := backup.Write(r.Context(), s.db.Write, s.cfg.DataDir, Version, w); err != nil {
 		s.log.Error("backup failed", "err", err)
 		// Headers are already sent; abort the stream so the client sees a failure.

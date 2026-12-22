@@ -220,7 +220,7 @@ func (s *Server) authenticateAPIKey(w http.ResponseWriter, r *http.Request, auth
 // --- session lifecycle ---
 
 func (s *Server) setSessionCookie(w http.ResponseWriter, token string, maxAge time.Duration) {
-	http.SetCookie(w, &http.Cookie{ // #nosec G124 -- HttpOnly and SameSite set; Secure follows VET_COOKIE_SECURE (default true)
+	http.SetCookie(w, &http.Cookie{ // #nosec G124 -- HttpOnly and SameSite set; Secure follows DRIVESTEAD_COOKIE_SECURE (default true)
 		Name:     s.cfg.CookieName(),
 		Value:    token,
 		Path:     "/",
@@ -232,7 +232,7 @@ func (s *Server) setSessionCookie(w http.ResponseWriter, token string, maxAge ti
 }
 
 func (s *Server) clearSessionCookie(w http.ResponseWriter) {
-	http.SetCookie(w, &http.Cookie{ // #nosec G124 -- HttpOnly and SameSite set; Secure follows VET_COOKIE_SECURE (default true)
+	http.SetCookie(w, &http.Cookie{ // #nosec G124 -- HttpOnly and SameSite set; Secure follows DRIVESTEAD_COOKIE_SECURE (default true)
 		Name: s.cfg.CookieName(), Value: "", Path: "/", MaxAge: -1,
 		HttpOnly: true, Secure: s.cfg.CookieSecure, SameSite: http.SameSiteLaxMode,
 	})

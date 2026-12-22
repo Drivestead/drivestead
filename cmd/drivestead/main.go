@@ -1,16 +1,16 @@
-// Command vet is the Drivestead server and admin CLI.
+// Command drivestead is the Drivestead server and admin CLI.
 //
-//	vet [serve]                       run the web server (default)
-//	vet healthcheck                   probe /healthz (for Docker HEALTHCHECK)
-//	vet migrate                       apply database migrations and exit
-//	vet create-admin -username NAME   create an admin account
-//	vet reset-password -username NAME set a new password for an account
-//	vet reset-mfa -username NAME      remove two-factor auth from an account
-//	vet backup [-kind KIND]           make a verified backup in the backup folder
+//	drivestead [serve]                       run the web server (default)
+//	drivestead healthcheck                   probe /healthz (for Docker HEALTHCHECK)
+//	drivestead migrate                       apply database migrations and exit
+//	drivestead create-admin -username NAME   create an admin account
+//	drivestead reset-password -username NAME set a new password for an account
+//	drivestead reset-mfa -username NAME      remove two-factor auth from an account
+//	drivestead backup [-kind KIND]           make a verified backup in the backup folder
 //	                                  (KIND: manual (default) or pre-upgrade)
-//	vet backup -out FILE|-            write a raw backup archive to FILE (- = stdout)
-//	vet restore FILE                  stage a backup; applied at next start
-//	vet version
+//	drivestead backup -out FILE|-            write a raw backup archive to FILE (- = stdout)
+//	drivestead restore FILE                  stage a backup; applied at next start
+//	drivestead version
 package main
 
 import (
@@ -159,6 +159,9 @@ func serve() error {
 	log := newLogger(c)
 	slog.SetDefault(log)
 	log.Info("starting "+brand.Name, "version", app.Version, "config", c)
+	if len(c.LegacyNames) > 0 {
+		log.Warn("old VET_ setting names are in use; rename them to DRIVESTEAD_ (the old names still work)", "settings", c.LegacyNames)
+	}
 
 	if err := prepareDataDir(c, true); err != nil {
 		return err
@@ -204,7 +207,7 @@ func serve() error {
 			if _, err := srv.CreateUser(ctx, c.AdminUsername, c.AdminPassword, "", app.RoleAdmin); err != nil {
 				return fmt.Errorf("create bootstrap admin: %w", err)
 			}
-			log.Warn("created bootstrap admin from VET_ADMIN_USERNAME; remove VET_ADMIN_PASSWORD from the environment now", "username", c.AdminUsername)
+			log.Warn("created bootstrap admin from DRIVESTEAD_ADMIN_USERNAME; remove DRIVESTEAD_ADMIN_PASSWORD from the environment now", "username", c.AdminUsername)
 		}
 	}
 	if tok, err := srv.EnsureSetupToken(ctx); err != nil {
@@ -259,7 +262,7 @@ func serve() error {
 }
 
 func healthcheck() error {
-	addr := os.Getenv("VET_LISTEN_ADDR")
+	addr := config.Env("DRIVESTEAD_LISTEN_ADDR")
 	if addr == "" {
 		addr = ":8080"
 	}
@@ -427,7 +430,7 @@ func runBackup(args []string) error {
 			return nil
 		case "-":
 			// Stream to stdout (logs go to stderr), e.g.
-			// docker exec vet /vet backup -out - > vet-backup.tar.gz
+			// docker exec drivestead /drivestead backup -out - > drivestead-backup.tar.gz
 			return backup.Write(ctx, d.Write, c.DataDir, app.Version, os.Stdout)
 		}
 		f, err := os.OpenFile(*out, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600) // #nosec G304 -- path given by the operator on the command line
@@ -449,7 +452,7 @@ func runBackup(args []string) error {
 
 func runRestore(args []string) error {
 	if len(args) != 1 {
-		return errors.New("usage: vet restore FILE")
+		return errors.New("usage: drivestead restore FILE")
 	}
 	c, err := config.Load()
 	if err != nil {

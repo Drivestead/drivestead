@@ -10,7 +10,7 @@ web:
 	cd web && npm ci && npm run build
 
 build:
-	CGO_ENABLED=0 go build $(TAGS) -trimpath -o bin/vet ./cmd/vet
+	CGO_ENABLED=0 go build $(TAGS) -trimpath -o bin/drivestead ./cmd/drivestead
 
 test:
 	go test $(TAGS) -race $(GO_PKGS)
@@ -30,10 +30,10 @@ sqlc:
 	go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1 generate
 
 run: build
-	VET_BASE_URL=http://localhost:8080 VET_DATA_DIR=./data VET_LOG_FORMAT=text ./bin/vet serve
+	DRIVESTEAD_BASE_URL=http://localhost:8080 DRIVESTEAD_DATA_DIR=./data DRIVESTEAD_LOG_FORMAT=text ./bin/drivestead serve
 
 docker:
-	docker build -t vet:local .
+	docker build -t drivestead:local .
 
 clean:
 	rm -rf bin web/dist/assets web/dist/index.html

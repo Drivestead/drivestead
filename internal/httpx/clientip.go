@@ -7,7 +7,7 @@ import (
 	"strings"
 )
 
-// Client-IP header modes accepted by VET_CLIENT_IP_HEADER, in the canonical
+// Client-IP header modes accepted by DRIVESTEAD_CLIENT_IP_HEADER, in the canonical
 // MIME form that config.Config.ClientIPHeader holds.
 const (
 	HeaderXForwardedFor  = "X-Forwarded-For"

@@ -159,14 +159,14 @@ func (s *Server) ssoRedirectError(w http.ResponseWriter, r *http.Request, msg st
 // login CSRF (an attacker can't complete their own flow in a victim's browser).
 func (s *Server) bindBrowser(w http.ResponseWriter, name string, sameSite http.SameSite) string {
 	v := auth.RandomToken(24)
-	http.SetCookie(w, &http.Cookie{Name: name, Value: v, Path: "/", MaxAge: int(ssoFlowTTL.Seconds()), // #nosec G124 -- HttpOnly and SameSite set; Secure follows VET_COOKIE_SECURE (default true)
+	http.SetCookie(w, &http.Cookie{Name: name, Value: v, Path: "/", MaxAge: int(ssoFlowTTL.Seconds()), // #nosec G124 -- HttpOnly and SameSite set; Secure follows DRIVESTEAD_COOKIE_SECURE (default true)
 		HttpOnly: true, Secure: s.cfg.CookieSecure, SameSite: sameSite})
 	return auth.HashTokenHex(v)
 }
 
 func (s *Server) checkBinding(w http.ResponseWriter, r *http.Request, name, want string) bool {
 	c, err := r.Cookie(name)
-	http.SetCookie(w, &http.Cookie{Name: name, Value: "", Path: "/", MaxAge: -1, HttpOnly: true, Secure: s.cfg.CookieSecure, SameSite: http.SameSiteLaxMode}) // #nosec G124 -- HttpOnly and SameSite set; Secure follows VET_COOKIE_SECURE (default true)
+	http.SetCookie(w, &http.Cookie{Name: name, Value: "", Path: "/", MaxAge: -1, HttpOnly: true, Secure: s.cfg.CookieSecure, SameSite: http.SameSiteLaxMode}) // #nosec G124 -- HttpOnly and SameSite set; Secure follows DRIVESTEAD_COOKIE_SECURE (default true)
 	return err == nil && auth.EqualTokens(auth.HashTokenHex(c.Value), want)
 }
 

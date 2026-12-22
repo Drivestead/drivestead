@@ -5743,7 +5743,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ------------------------------------------------------------------------
-@tanstack/query-core 5.108.8
+@tanstack/query-core 5.108.9
 ------------------------------------------------------------------------
 
 MIT License
@@ -5769,7 +5769,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ------------------------------------------------------------------------
-@tanstack/react-query 5.108.8
+@tanstack/react-query 5.108.9
 ------------------------------------------------------------------------
 
 MIT License
@@ -7239,7 +7239,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ------------------------------------------------------------------------
-react-hook-form 7.93.0
+react-hook-form 7.94.0
 ------------------------------------------------------------------------
 
 MIT License

@@ -49,7 +49,7 @@ func TestProxyCheckUntrustedPeer(t *testing.T) {
 }
 
 func TestProxyCheckTrustedXFF(t *testing.T) {
-	h := newHarness(t, map[string]string{"VET_TRUSTED_PROXIES": "127.0.0.1"})
+	h := newHarness(t, map[string]string{"DRIVESTEAD_TRUSTED_PROXIES": "127.0.0.1"})
 	admin := h.user("admin", RoleAdmin)
 	got := proxyCheckAs(t, admin, map[string]string{"X-Forwarded-For": "6.6.6.6, 198.51.100.7", "CF-Connecting-IP": "6.6.6.6"})
 	if got.ClientIP != "198.51.100.7" || got.ClientIPSource != "x-forwarded-for" || !got.PeerTrusted {
@@ -74,7 +74,7 @@ func TestProxyCheckTrustedXFF(t *testing.T) {
 }
 
 func TestProxyCheckCFConnectingIPMode(t *testing.T) {
-	h := newHarness(t, map[string]string{"VET_TRUSTED_PROXIES": "127.0.0.1", "VET_CLIENT_IP_HEADER": "CF-Connecting-IP"})
+	h := newHarness(t, map[string]string{"DRIVESTEAD_TRUSTED_PROXIES": "127.0.0.1", "DRIVESTEAD_CLIENT_IP_HEADER": "CF-Connecting-IP"})
 	admin := h.user("admin", RoleAdmin)
 	got := proxyCheckAs(t, admin, map[string]string{"CF-Connecting-IP": "198.51.100.7", "X-Forwarded-For": "6.6.6.6"})
 	if got.ClientIP != "198.51.100.7" || got.ClientIPSource != "cf-connecting-ip" || len(got.Warnings) != 0 {
@@ -89,7 +89,7 @@ func TestProxyCheckCFConnectingIPMode(t *testing.T) {
 // The resolved IP is what the audit log records, so a client behind a
 // trusted proxy can't plant a fake address by prepending XFF entries.
 func TestAuditLogUsesResolvedClientIP(t *testing.T) {
-	h := newHarness(t, map[string]string{"VET_TRUSTED_PROXIES": "127.0.0.1"})
+	h := newHarness(t, map[string]string{"DRIVESTEAD_TRUSTED_PROXIES": "127.0.0.1"})
 	admin := h.user("admin", RoleAdmin)
 	if st, _ := admin.req("POST", "/api/auth/login", map[string]string{"username": "admin", "password": "wrong-password-xxxxxxx"},
 		func(r *http.Request) { r.Header.Set("X-Forwarded-For", "6.6.6.6, 198.51.100.7") }); st != http.StatusUnauthorized {

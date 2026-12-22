@@ -21,13 +21,16 @@ import (
 
 // Config is the validated runtime configuration.
 type Config struct {
+	// LegacyNames lists settings read from their old VET_ names.
+	LegacyNames []string
+
 	ListenAddr string
 	DataDir    string
 	// BackupDir holds scheduled/local backups. Default /backups, which should
 	// be its own volume; if it isn't mounted the app falls back to
 	// <data>/backups (see BackupDirExplicit).
 	BackupDir         string
-	BackupDirExplicit bool // VET_BACKUP_DIR was set
+	BackupDirExplicit bool // DRIVESTEAD_BACKUP_DIR was set
 	// BackupS3PrivateHosts are storage host names allowed to resolve to a
 	// private address (an egress relay or a LAN NAS).
 	BackupS3PrivateHosts []string
@@ -198,9 +201,41 @@ func (c *Config) LogValue() slog.Value {
 // Getenv abstracts os.LookupEnv for tests.
 type Getenv func(string) (string, bool)
 
+// Settings are named DRIVESTEAD_*. The VET_* names used before the rename
+// keep working so existing installs don't need editing.
+const (
+	prefix       = "DRIVESTEAD_"
+	legacyPrefix = "VET_"
+)
+
+// resolve returns the name to read for key: key itself, unless neither it nor
+// its _FILE form is set and the old name (or its _FILE form) is. Deciding for
+// the pair keeps a new value and an old _FILE value from colliding.
+func resolve(lookup Getenv, key string) (name string, legacy bool) {
+	set := func(k string) bool {
+		for _, n := range []string{k, k + "_FILE"} {
+			if v, ok := lookup(n); ok && v != "" {
+				return true
+			}
+		}
+		return false
+	}
+	if rest, ok := strings.CutPrefix(key, prefix); ok && !set(key) && set(legacyPrefix+rest) {
+		return legacyPrefix + rest, true
+	}
+	return key, false
+}
+
+// Env returns one setting from the process environment under its current or
+// old name, for the few callers that don't load the whole configuration.
+func Env(key string) string {
+	name, _ := resolve(os.LookupEnv, key)
+	return os.Getenv(name)
+}
+
 // Load reads configuration from the process environment.
 // DefaultSourceURL is the public repository. Anyone who runs a modified copy
-// must point VET_SOURCE_URL at their own source (AGPL-3.0 section 13).
+// must point DRIVESTEAD_SOURCE_URL at their own source (AGPL-3.0 section 13).
 const DefaultSourceURL = "https://github.com/Drivestead/drivestead"
 
 func Load() (*Config, error) { return LoadFrom(os.LookupEnv) }
@@ -209,31 +244,31 @@ func Load() (*Config, error) { return LoadFrom(os.LookupEnv) }
 func LoadFrom(lookup Getenv) (*Config, error) {
 	l := loader{lookup: lookup}
 	c := &Config{
-		ListenAddr:   l.str("VET_LISTEN_ADDR", ":8080"),
-		DataDir:      l.str("VET_DATA_DIR", "/data"),
-		BackupDir:    l.str("VET_BACKUP_DIR", ""),
-		PushRelay:    strings.TrimSpace(l.str("VET_PUSH_RELAY", "")),
-		LogFormat:    strings.ToLower(l.str("VET_LOG_FORMAT", "json")),
-		CookieSecure: l.boolean("VET_COOKIE_SECURE", true),
+		ListenAddr:   l.str("DRIVESTEAD_LISTEN_ADDR", ":8080"),
+		DataDir:      l.str("DRIVESTEAD_DATA_DIR", "/data"),
+		BackupDir:    l.str("DRIVESTEAD_BACKUP_DIR", ""),
+		PushRelay:    strings.TrimSpace(l.str("DRIVESTEAD_PUSH_RELAY", "")),
+		LogFormat:    strings.ToLower(l.str("DRIVESTEAD_LOG_FORMAT", "json")),
+		CookieSecure: l.boolean("DRIVESTEAD_COOKIE_SECURE", true),
 
-		SessionIdleTimeout: l.duration("VET_SESSION_IDLE_TIMEOUT", 7*24*time.Hour),
-		SessionMaxLifetime: l.duration("VET_SESSION_MAX_LIFETIME", 30*24*time.Hour),
-		MaxUploadBytes:     int64(l.integer("VET_MAX_UPLOAD_MB", 25)) << 20,
-		UserStorageBytes:   int64(l.integer("VET_USER_STORAGE_MB", 2048)) << 20,
-		MinFreeBytes:       int64(l.integer("VET_MIN_FREE_MB", 512)) << 20,
+		SessionIdleTimeout: l.duration("DRIVESTEAD_SESSION_IDLE_TIMEOUT", 7*24*time.Hour),
+		SessionMaxLifetime: l.duration("DRIVESTEAD_SESSION_MAX_LIFETIME", 30*24*time.Hour),
+		MaxUploadBytes:     int64(l.integer("DRIVESTEAD_MAX_UPLOAD_MB", 25)) << 20,
+		UserStorageBytes:   int64(l.integer("DRIVESTEAD_USER_STORAGE_MB", 2048)) << 20,
+		MinFreeBytes:       int64(l.integer("DRIVESTEAD_MIN_FREE_MB", 512)) << 20,
 
-		RememberDevice:    l.boolean("VET_REMEMBER_DEVICE", true),
-		DeviceIdleTimeout: l.duration("VET_DEVICE_IDLE_TIMEOUT", 90*24*time.Hour),
-		DeviceMaxLifetime: l.duration("VET_DEVICE_MAX_LIFETIME", 365*24*time.Hour),
+		RememberDevice:    l.boolean("DRIVESTEAD_REMEMBER_DEVICE", true),
+		DeviceIdleTimeout: l.duration("DRIVESTEAD_DEVICE_IDLE_TIMEOUT", 90*24*time.Hour),
+		DeviceMaxLifetime: l.duration("DRIVESTEAD_DEVICE_MAX_LIFETIME", 365*24*time.Hour),
 
-		AdminUsername: l.str("VET_ADMIN_USERNAME", ""),
-		AdminPassword: l.str("VET_ADMIN_PASSWORD", ""),
-		SecretKey:     l.str("VET_SECRET_KEY", ""),
+		AdminUsername: l.str("DRIVESTEAD_ADMIN_USERNAME", ""),
+		AdminPassword: l.str("DRIVESTEAD_ADMIN_PASSWORD", ""),
+		SecretKey:     l.str("DRIVESTEAD_SECRET_KEY", ""),
 
-		DisablePasswordLogin: l.boolean("VET_DISABLE_PASSWORD_LOGIN", false),
+		DisablePasswordLogin: l.boolean("DRIVESTEAD_DISABLE_PASSWORD_LOGIN", false),
 	}
 
-	for _, h := range strings.Split(l.str("VET_BACKUP_S3_PRIVATE_HOSTS", ""), ",") {
+	for _, h := range strings.Split(l.str("DRIVESTEAD_BACKUP_S3_PRIVATE_HOSTS", ""), ",") {
 		if h = strings.ToLower(strings.TrimSpace(h)); h != "" {
 			c.BackupS3PrivateHosts = append(c.BackupS3PrivateHosts, h)
 		}
@@ -244,140 +279,141 @@ func LoadFrom(lookup Getenv) (*Config, error) {
 	}
 	c.BackupDir = filepath.Clean(c.BackupDir)
 	if !filepath.IsAbs(c.BackupDir) {
-		l.errs = append(l.errs, errors.New("VET_BACKUP_DIR must be an absolute path"))
+		l.errs = append(l.errs, errors.New("DRIVESTEAD_BACKUP_DIR must be an absolute path"))
 	}
 
 	if c.PushRelay != "" {
 		if h, p, err := net.SplitHostPort(c.PushRelay); err != nil || h == "" || p == "" {
-			l.errs = append(l.errs, errors.New("VET_PUSH_RELAY must be host:port, e.g. push-relay:443"))
+			l.errs = append(l.errs, errors.New("DRIVESTEAD_PUSH_RELAY must be host:port, e.g. push-relay:443"))
 		}
 	}
 
-	c.SourceURL = strings.TrimRight(strings.TrimSpace(l.str("VET_SOURCE_URL", DefaultSourceURL)), "/")
+	c.SourceURL = strings.TrimRight(strings.TrimSpace(l.str("DRIVESTEAD_SOURCE_URL", DefaultSourceURL)), "/")
 	if u, err := url.Parse(c.SourceURL); err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" || u.User != nil {
-		l.errs = append(l.errs, errors.New("VET_SOURCE_URL must be an http(s) address of the source code"))
+		l.errs = append(l.errs, errors.New("DRIVESTEAD_SOURCE_URL must be an http(s) address of the source code"))
 	}
 
-	rawBase := l.str("VET_BASE_URL", "")
+	rawBase := l.str("DRIVESTEAD_BASE_URL", "")
 	if rawBase == "" {
-		l.errs = append(l.errs, errors.New("VET_BASE_URL is required (e.g. https://vet.example.com)"))
+		l.errs = append(l.errs, errors.New("DRIVESTEAD_BASE_URL is required (e.g. https://vet.example.com)"))
 	} else if u, err := parseBaseURL(rawBase); err != nil {
-		l.errs = append(l.errs, fmt.Errorf("VET_BASE_URL: %w", err))
+		l.errs = append(l.errs, fmt.Errorf("DRIVESTEAD_BASE_URL: %w", err))
 	} else {
 		c.BaseURL = u
 	}
 
-	if err := c.LogLevel.UnmarshalText([]byte(l.str("VET_LOG_LEVEL", "info"))); err != nil {
-		l.errs = append(l.errs, fmt.Errorf("VET_LOG_LEVEL: %w", err))
+	if err := c.LogLevel.UnmarshalText([]byte(l.str("DRIVESTEAD_LOG_LEVEL", "info"))); err != nil {
+		l.errs = append(l.errs, fmt.Errorf("DRIVESTEAD_LOG_LEVEL: %w", err))
 	}
 	if c.LogFormat != "json" && c.LogFormat != "text" {
-		l.errs = append(l.errs, errors.New("VET_LOG_FORMAT must be json or text"))
+		l.errs = append(l.errs, errors.New("DRIVESTEAD_LOG_FORMAT must be json or text"))
 	}
 
-	for _, raw := range splitList(l.str("VET_TRUSTED_PROXIES", "")) {
+	for _, raw := range splitList(l.str("DRIVESTEAD_TRUSTED_PROXIES", "")) {
 		p, err := parsePrefix(raw)
 		if err != nil {
-			l.errs = append(l.errs, fmt.Errorf("VET_TRUSTED_PROXIES: %q: %w", raw, err))
+			l.errs = append(l.errs, fmt.Errorf("DRIVESTEAD_TRUSTED_PROXIES: %q: %w", raw, err))
 			continue
 		}
 		c.TrustedProxies = append(c.TrustedProxies, p)
 	}
 
-	rawHeader := l.str("VET_CLIENT_IP_HEADER", "X-Forwarded-For")
+	rawHeader := l.str("DRIVESTEAD_CLIENT_IP_HEADER", "X-Forwarded-For")
 	if h, ok := canonicalClientIPHeader(rawHeader); ok {
 		c.ClientIPHeader = h
 		if h != "X-Forwarded-For" && len(c.TrustedProxies) == 0 {
-			l.errs = append(l.errs, errors.New("VET_CLIENT_IP_HEADER other than X-Forwarded-For needs VET_TRUSTED_PROXIES (the header is only read from trusted proxies)"))
+			l.errs = append(l.errs, errors.New("DRIVESTEAD_CLIENT_IP_HEADER other than X-Forwarded-For needs DRIVESTEAD_TRUSTED_PROXIES (the header is only read from trusted proxies)"))
 		}
 	} else {
-		l.errs = append(l.errs, fmt.Errorf("VET_CLIENT_IP_HEADER: %q is not supported; use X-Forwarded-For, CF-Connecting-IP or X-Real-IP", rawHeader))
+		l.errs = append(l.errs, fmt.Errorf("DRIVESTEAD_CLIENT_IP_HEADER: %q is not supported; use X-Forwarded-For, CF-Connecting-IP or X-Real-IP", rawHeader))
 	}
 
 	if c.SessionIdleTimeout < time.Minute {
-		l.errs = append(l.errs, errors.New("VET_SESSION_IDLE_TIMEOUT must be at least 1m"))
+		l.errs = append(l.errs, errors.New("DRIVESTEAD_SESSION_IDLE_TIMEOUT must be at least 1m"))
 	}
 	if c.SessionMaxLifetime < c.SessionIdleTimeout {
-		l.errs = append(l.errs, errors.New("VET_SESSION_MAX_LIFETIME must be >= VET_SESSION_IDLE_TIMEOUT"))
+		l.errs = append(l.errs, errors.New("DRIVESTEAD_SESSION_MAX_LIFETIME must be >= DRIVESTEAD_SESSION_IDLE_TIMEOUT"))
 	}
 	if c.DeviceIdleTimeout < time.Hour {
-		l.errs = append(l.errs, errors.New("VET_DEVICE_IDLE_TIMEOUT must be at least 1h"))
+		l.errs = append(l.errs, errors.New("DRIVESTEAD_DEVICE_IDLE_TIMEOUT must be at least 1h"))
 	}
 	if c.DeviceMaxLifetime < c.DeviceIdleTimeout {
-		l.errs = append(l.errs, errors.New("VET_DEVICE_MAX_LIFETIME must be >= VET_DEVICE_IDLE_TIMEOUT"))
+		l.errs = append(l.errs, errors.New("DRIVESTEAD_DEVICE_MAX_LIFETIME must be >= DRIVESTEAD_DEVICE_IDLE_TIMEOUT"))
 	}
 	if c.MaxUploadBytes < 1<<20 || c.MaxUploadBytes > 200<<20 {
-		l.errs = append(l.errs, errors.New("VET_MAX_UPLOAD_MB must be between 1 and 200"))
+		l.errs = append(l.errs, errors.New("DRIVESTEAD_MAX_UPLOAD_MB must be between 1 and 200"))
 	}
 	if c.UserStorageBytes < 0 || c.MinFreeBytes < 0 {
-		l.errs = append(l.errs, errors.New("VET_USER_STORAGE_MB and VET_MIN_FREE_MB must be 0 or more"))
+		l.errs = append(l.errs, errors.New("DRIVESTEAD_USER_STORAGE_MB and DRIVESTEAD_MIN_FREE_MB must be 0 or more"))
 	}
 	if (c.AdminUsername == "") != (c.AdminPassword == "") {
-		l.errs = append(l.errs, errors.New("set both VET_ADMIN_USERNAME and VET_ADMIN_PASSWORD(_FILE), or neither"))
+		l.errs = append(l.errs, errors.New("set both DRIVESTEAD_ADMIN_USERNAME and DRIVESTEAD_ADMIN_PASSWORD(_FILE), or neither"))
 	}
 	if c.AdminPassword != "" && len(c.AdminPassword) < 15 {
-		l.errs = append(l.errs, errors.New("VET_ADMIN_PASSWORD must be at least 15 characters"))
+		l.errs = append(l.errs, errors.New("DRIVESTEAD_ADMIN_PASSWORD must be at least 15 characters"))
 	}
 	if c.BaseURL != nil && c.CookieSecure && c.BaseURL.Scheme != "https" {
 		if h := c.BaseURL.Hostname(); h != "localhost" && h != "127.0.0.1" && h != "::1" {
-			l.errs = append(l.errs, errors.New("VET_BASE_URL must be https when VET_COOKIE_SECURE=true (browsers drop Secure cookies over plain HTTP)"))
+			l.errs = append(l.errs, errors.New("DRIVESTEAD_BASE_URL must be https when DRIVESTEAD_COOKIE_SECURE=true (browsers drop Secure cookies over plain HTTP)"))
 		}
 	}
 
 	c.OIDC = OIDCConfig{
 		SSOCommon: SSOCommon{
-			DisplayName:    l.str("VET_OIDC_DISPLAY_NAME", "Single sign-on (OIDC)"),
-			AutoProvision:  l.boolean("VET_OIDC_AUTO_PROVISION", false),
-			LinkByUsername: l.boolean("VET_OIDC_LINK_BY_USERNAME", false),
+			DisplayName:    l.str("DRIVESTEAD_OIDC_DISPLAY_NAME", "Single sign-on (OIDC)"),
+			AutoProvision:  l.boolean("DRIVESTEAD_OIDC_AUTO_PROVISION", false),
+			LinkByUsername: l.boolean("DRIVESTEAD_OIDC_LINK_BY_USERNAME", false),
 		},
-		Issuer:        strings.TrimRight(l.str("VET_OIDC_ISSUER", ""), "/"),
-		ClientID:      l.str("VET_OIDC_CLIENT_ID", ""),
-		ClientSecret:  l.str("VET_OIDC_CLIENT_SECRET", ""),
-		Scopes:        splitList(l.str("VET_OIDC_SCOPES", "openid,profile,email")),
-		UsernameClaim: l.str("VET_OIDC_USERNAME_CLAIM", "preferred_username"),
+		Issuer:        strings.TrimRight(l.str("DRIVESTEAD_OIDC_ISSUER", ""), "/"),
+		ClientID:      l.str("DRIVESTEAD_OIDC_CLIENT_ID", ""),
+		ClientSecret:  l.str("DRIVESTEAD_OIDC_CLIENT_SECRET", ""),
+		Scopes:        splitList(l.str("DRIVESTEAD_OIDC_SCOPES", "openid,profile,email")),
+		UsernameClaim: l.str("DRIVESTEAD_OIDC_USERNAME_CLAIM", "preferred_username"),
 	}
 	if c.OIDC.Enabled() {
 		if c.OIDC.ClientID == "" || c.OIDC.ClientSecret == "" {
-			l.errs = append(l.errs, errors.New("VET_OIDC_CLIENT_ID and VET_OIDC_CLIENT_SECRET(_FILE) are required when VET_OIDC_ISSUER is set"))
+			l.errs = append(l.errs, errors.New("DRIVESTEAD_OIDC_CLIENT_ID and DRIVESTEAD_OIDC_CLIENT_SECRET(_FILE) are required when DRIVESTEAD_OIDC_ISSUER is set"))
 		}
 		if u, err := url.Parse(c.OIDC.Issuer); err != nil || u.Scheme != "https" {
-			l.errs = append(l.errs, errors.New("VET_OIDC_ISSUER must be an https URL"))
+			l.errs = append(l.errs, errors.New("DRIVESTEAD_OIDC_ISSUER must be an https URL"))
 		}
 	}
 
 	c.SAML = SAMLConfig{
 		SSOCommon: SSOCommon{
-			DisplayName:    l.str("VET_SAML_DISPLAY_NAME", "Single sign-on (SAML)"),
-			AutoProvision:  l.boolean("VET_SAML_AUTO_PROVISION", false),
-			LinkByUsername: l.boolean("VET_SAML_LINK_BY_USERNAME", false),
+			DisplayName:    l.str("DRIVESTEAD_SAML_DISPLAY_NAME", "Single sign-on (SAML)"),
+			AutoProvision:  l.boolean("DRIVESTEAD_SAML_AUTO_PROVISION", false),
+			LinkByUsername: l.boolean("DRIVESTEAD_SAML_LINK_BY_USERNAME", false),
 		},
-		IDPMetadataURL:    l.str("VET_SAML_IDP_METADATA_URL", ""),
-		IDPMetadataFile:   l.str("VET_SAML_IDP_METADATA_PATH", ""),
-		SPCertFile:        l.str("VET_SAML_SP_CERT_PATH", ""),
-		SPKeyFile:         l.str("VET_SAML_SP_KEY_PATH", ""),
-		EntityID:          l.str("VET_SAML_ENTITY_ID", ""),
-		UsernameAttribute: l.str("VET_SAML_USERNAME_ATTRIBUTE", ""),
-		EmailAttribute:    l.str("VET_SAML_EMAIL_ATTRIBUTE", ""),
+		IDPMetadataURL:    l.str("DRIVESTEAD_SAML_IDP_METADATA_URL", ""),
+		IDPMetadataFile:   l.str("DRIVESTEAD_SAML_IDP_METADATA_PATH", ""),
+		SPCertFile:        l.str("DRIVESTEAD_SAML_SP_CERT_PATH", ""),
+		SPKeyFile:         l.str("DRIVESTEAD_SAML_SP_KEY_PATH", ""),
+		EntityID:          l.str("DRIVESTEAD_SAML_ENTITY_ID", ""),
+		UsernameAttribute: l.str("DRIVESTEAD_SAML_USERNAME_ATTRIBUTE", ""),
+		EmailAttribute:    l.str("DRIVESTEAD_SAML_EMAIL_ATTRIBUTE", ""),
 	}
 	if c.SAML.Enabled() {
 		if c.SAML.IDPMetadataURL != "" && c.SAML.IDPMetadataFile != "" {
-			l.errs = append(l.errs, errors.New("set only one of VET_SAML_IDP_METADATA_URL and VET_SAML_IDP_METADATA_PATH"))
+			l.errs = append(l.errs, errors.New("set only one of DRIVESTEAD_SAML_IDP_METADATA_URL and DRIVESTEAD_SAML_IDP_METADATA_PATH"))
 		}
 		if c.SAML.IDPMetadataURL != "" {
 			if u, err := url.Parse(c.SAML.IDPMetadataURL); err != nil || u.Scheme != "https" {
-				l.errs = append(l.errs, errors.New("VET_SAML_IDP_METADATA_URL must be an https URL"))
+				l.errs = append(l.errs, errors.New("DRIVESTEAD_SAML_IDP_METADATA_URL must be an https URL"))
 			}
 		}
 		if (c.SAML.SPCertFile == "") != (c.SAML.SPKeyFile == "") {
-			l.errs = append(l.errs, errors.New("set both VET_SAML_SP_CERT_PATH and VET_SAML_SP_KEY_PATH, or neither"))
+			l.errs = append(l.errs, errors.New("set both DRIVESTEAD_SAML_SP_CERT_PATH and DRIVESTEAD_SAML_SP_KEY_PATH, or neither"))
 		}
 		if !c.CookieSecure {
-			l.errs = append(l.errs, errors.New("SAML requires VET_COOKIE_SECURE=true (the login flow needs a SameSite=None cookie, which browsers only accept when Secure)"))
+			l.errs = append(l.errs, errors.New("SAML requires DRIVESTEAD_COOKIE_SECURE=true (the login flow needs a SameSite=None cookie, which browsers only accept when Secure)"))
 		}
 	}
 	if c.DisablePasswordLogin && !c.OIDC.Enabled() && !c.SAML.Enabled() {
-		l.errs = append(l.errs, errors.New("VET_DISABLE_PASSWORD_LOGIN requires OIDC or SAML to be configured"))
+		l.errs = append(l.errs, errors.New("DRIVESTEAD_DISABLE_PASSWORD_LOGIN requires OIDC or SAML to be configured"))
 	}
 
+	c.LegacyNames = l.legacy
 	if len(l.errs) > 0 {
 		return nil, errors.Join(l.errs...)
 	}
@@ -409,7 +445,7 @@ func parseBaseURL(raw string) (*url.URL, error) {
 	return u, nil
 }
 
-// canonicalClientIPHeader maps VET_CLIENT_IP_HEADER (any case) to the
+// canonicalClientIPHeader maps DRIVESTEAD_CLIENT_IP_HEADER (any case) to the
 // canonical MIME form used by the httpx.Header* constants.
 func canonicalClientIPHeader(name string) (string, bool) {
 	switch strings.ToLower(strings.TrimSpace(name)) {
@@ -452,9 +488,14 @@ func splitList(s string) []string {
 type loader struct {
 	lookup Getenv
 	errs   []error
+	legacy []string // old VET_ names that supplied a value
 }
 
 func (l *loader) str(key, def string) string {
+	key, legacy := resolve(l.lookup, key)
+	if legacy {
+		l.legacy = append(l.legacy, key)
+	}
 	v, ok := l.lookup(key)
 	fileKey := key + "_FILE"
 	path, fileOK := l.lookup(fileKey)

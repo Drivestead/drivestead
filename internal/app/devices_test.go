@@ -254,7 +254,7 @@ func TestDeviceExpiry(t *testing.T) {
 		}
 	}
 	if busy != nil {
-		t.Fatal("device outlived VET_DEVICE_MAX_LIFETIME")
+		t.Fatal("device outlived DRIVESTEAD_DEVICE_MAX_LIFETIME")
 	}
 }
 

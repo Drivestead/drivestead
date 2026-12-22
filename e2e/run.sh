@@ -3,7 +3,7 @@
 #
 # Click-through tests against a throwaway Drivestead, all inside containers.
 #
-#   ./e2e/run.sh              test the image the "vet" container is running
+#   ./e2e/run.sh              test the image the "drivestead" container is running
 #   ./e2e/run.sh IMAGE        test another image
 #   ./e2e/run.sh --purge      delete the test-runner image to free disk
 #
@@ -15,19 +15,19 @@
 #   - both containers have memory, CPU, process and time limits, lower CPU
 #     priority than normal containers, and are the first to go if memory runs
 #     out;
-#   - it only ever removes containers it created (label vet-e2e).
+#   - it only ever removes containers it created (label drivestead-e2e).
 set -u -o pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-RUNNER_IMAGE="vet-e2e-runner:1.66.1"
-LABEL="vet-e2e"
-APP="vet-e2e-app"
-RUNNER="vet-e2e-runner"
+RUNNER_IMAGE="drivestead-e2e-runner:1.66.1"
+LABEL="drivestead-e2e"
+APP="drivestead-e2e-app"
+RUNNER="drivestead-e2e-runner"
 
-APP_MEM="${VET_E2E_APP_MEM:-320m}"
-RUNNER_MEM="${VET_E2E_RUNNER_MEM:-768m}"
-MIN_AVAILABLE_MB="${VET_E2E_MIN_AVAILABLE_MB:-800}"
-RUN_SECONDS="${VET_E2E_TIMEOUT:-720}" # per screen size
+APP_MEM="${DRIVESTEAD_E2E_APP_MEM:-${VET_E2E_APP_MEM:-320m}}"
+RUNNER_MEM="${DRIVESTEAD_E2E_RUNNER_MEM:-${VET_E2E_RUNNER_MEM:-768m}}"
+MIN_AVAILABLE_MB="${DRIVESTEAD_E2E_MIN_AVAILABLE_MB:-${VET_E2E_MIN_AVAILABLE_MB:-800}}"
+RUN_SECONDS="${DRIVESTEAD_E2E_TIMEOUT:-${VET_E2E_TIMEOUT:-720}}" # per screen size
 
 die() { echo "e2e: $*" >&2; exit 2; }
 
@@ -40,16 +40,18 @@ if [ "${1:-}" = "--purge" ]; then
 fi
 
 # One run at a time: the box cannot afford two browsers.
-exec 9>"${TMPDIR:-/tmp}/vet-e2e-$(id -u).lock"
+exec 9>"${TMPDIR:-/tmp}/drivestead-e2e-$(id -u).lock"
 flock -n 9 || die "another test run is already going"
 
 # --- what to test ------------------------------------------------------------
-IMAGE="${1:-${VET_E2E_IMAGE:-}}"
+IMAGE="${1:-${DRIVESTEAD_E2E_IMAGE:-${VET_E2E_IMAGE:-}}}"
 if [ -z "$IMAGE" ]; then
   # Read-only look at the live container: only its image ID is used.
-  IMAGE="$(docker inspect -f '{{.Image}}' vet 2>/dev/null)" || true
+  # "vet" is the container name used before the rename.
+  IMAGE="$(docker inspect -f '{{.Image}}' drivestead 2>/dev/null)" ||
+    IMAGE="$(docker inspect -f '{{.Image}}' vet 2>/dev/null)" || true
 fi
-[ -n "$IMAGE" ] || die "no running 'vet' container; pass the image to test: ./e2e/run.sh IMAGE"
+[ -n "$IMAGE" ] || die "no running 'drivestead' container; pass the image to test: ./e2e/run.sh IMAGE"
 docker image inspect "$IMAGE" >/dev/null 2>&1 || die "image not found locally: $IMAGE"
 
 # --- enough room? ------------------------------------------------------------
@@ -84,7 +86,7 @@ trap cleanup EXIT
 trap 'exit 130' INT TERM HUP
 remove_containers # leftovers from a run that was killed outright
 
-if [ -z "${VET_E2E_SKIP_BUILD:-}" ]; then
+if [ -z "${DRIVESTEAD_E2E_SKIP_BUILD:-${VET_E2E_SKIP_BUILD:-}}" ]; then
   echo "== Preparing the test runner (the first time downloads about 1 GB)"
   docker build -q -t "$RUNNER_IMAGE" "$HERE" >/dev/null || die "could not build the test runner"
 fi
@@ -134,8 +136,8 @@ run_size() {
     --tmpfs /data:rw,noexec,nosuid,size=1g,uid=65532,gid=65532,mode=0700 \
     --tmpfs /backups:rw,noexec,nosuid,size=1g,uid=65532,gid=65532,mode=0700 \
     --no-healthcheck \
-    -e VET_BASE_URL=http://localhost:8080 \
-    -e VET_BACKUP_DIR=/backups \
+    -e DRIVESTEAD_BASE_URL=http://localhost:8080 \
+    -e DRIVESTEAD_BACKUP_DIR=/backups \
     -e GOMEMLIMIT=200MiB \
     "$IMAGE" >/dev/null || return 1
 

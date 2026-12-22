@@ -225,7 +225,7 @@ test("back up now", async () => {
   await tab("Backup").click();
   await page.getByRole("button", { name: "Back up now" }).click();
   // Signed in minutes ago with a password, so no step-up prompt is expected.
-  await expect(page.getByRole("button", { name: /^Download vet-/ })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole("button", { name: /^Download (drivestead|vet)-/ })).toBeVisible({ timeout: 60_000 });
 });
 
 test("system page totals and integrity check", async () => {

@@ -102,4 +102,4 @@ func (t *Target) Normalize() map[string]string {
 
 // ErrBlockedAddress means the endpoint resolved to an address the app won't
 // connect to.
-var ErrBlockedAddress = errors.New("the storage endpoint resolves to a private or local address; add the host name to VET_BACKUP_S3_PRIVATE_HOSTS if that is intended")
+var ErrBlockedAddress = errors.New("the storage endpoint resolves to a private or local address; add the host name to DRIVESTEAD_BACKUP_S3_PRIVATE_HOSTS if that is intended")

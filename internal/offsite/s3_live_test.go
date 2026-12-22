@@ -13,19 +13,19 @@ import (
 	"testing"
 )
 
-// Runs against a real S3-compatible server when VET_TEST_S3_ENDPOINT is set:
+// Runs against a real S3-compatible server when DRIVESTEAD_TEST_S3_ENDPOINT is set:
 //
-//	SSL_CERT_FILE=ca.pem VET_TEST_S3_ENDPOINT=localhost:7070 \
-//	VET_TEST_S3_BUCKET=vet VET_TEST_S3_ACCESS_KEY=… VET_TEST_S3_SECRET_KEY=… \
+//	SSL_CERT_FILE=ca.pem DRIVESTEAD_TEST_S3_ENDPOINT=localhost:7070 \
+//	DRIVESTEAD_TEST_S3_BUCKET=vet DRIVESTEAD_TEST_S3_ACCESS_KEY=… DRIVESTEAD_TEST_S3_SECRET_KEY=… \
 //	go test -run Live -v ./internal/offsite/
 func TestLiveS3(t *testing.T) {
 	env := os.Getenv
-	if env("VET_TEST_S3_ENDPOINT") == "" {
-		t.Skip("VET_TEST_S3_ENDPOINT not set")
+	if env("DRIVESTEAD_TEST_S3_ENDPOINT") == "" {
+		t.Skip("DRIVESTEAD_TEST_S3_ENDPOINT not set")
 	}
 	ctx := context.Background()
-	target := Target{Endpoint: env("VET_TEST_S3_ENDPOINT"), Region: "us-east-1", Bucket: env("VET_TEST_S3_BUCKET"), Prefix: "live/test"}
-	cred := Credentials{AccessKey: env("VET_TEST_S3_ACCESS_KEY"), SecretKey: env("VET_TEST_S3_SECRET_KEY")}
+	target := Target{Endpoint: env("DRIVESTEAD_TEST_S3_ENDPOINT"), Region: "us-east-1", Bucket: env("DRIVESTEAD_TEST_S3_BUCKET"), Prefix: "live/test"}
+	cred := Credentials{AccessKey: env("DRIVESTEAD_TEST_S3_ACCESS_KEY"), SecretKey: env("DRIVESTEAD_TEST_S3_SECRET_KEY")}
 	host := strings.Split(target.Endpoint, ":")[0]
 	open := func(c Credentials, n Network) Store {
 		s, err := NewS3(target, c, n)

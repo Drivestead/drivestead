@@ -41,7 +41,7 @@ func RequestID(r *http.Request) string {
 //
 // If forwarding headers arrive from a peer that isn't trusted, they are
 // ignored and, once per process, a warning is logged: behind a proxy with
-// VET_TRUSTED_PROXIES unset, every client shares the proxy's IP, so the
+// DRIVESTEAD_TRUSTED_PROXIES unset, every client shares the proxy's IP, so the
 // per-IP login lockout locks everyone out together and the audit log can't
 // tell clients apart. log may be nil.
 func RealIP(res ClientIPResolver, log *slog.Logger) func(http.Handler) http.Handler {
@@ -52,7 +52,7 @@ func RealIP(res ClientIPResolver, log *slog.Logger) func(http.Handler) http.Hand
 			if src == SourcePeer && log != nil && ip.IsValid() && !res.IsTrusted(ip) && hasForwardingHeader(r.Header, res.Header) {
 				peer := ip.String()
 				warnOnce.Do(func() {
-					log.Warn("Forwarding headers received from an untrusted peer and ignored. If this is your reverse proxy, add its address range to VET_TRUSTED_PROXIES, otherwise all clients share one IP for rate limiting and the audit log.",
+					log.Warn("Forwarding headers received from an untrusted peer and ignored. If this is your reverse proxy, add its address range to DRIVESTEAD_TRUSTED_PROXIES, otherwise all clients share one IP for rate limiting and the audit log.",
 						"peer", peer)
 				})
 			}

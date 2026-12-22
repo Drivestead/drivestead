@@ -50,7 +50,7 @@ func TestRealIPWarnsOnceAboutUntrustedProxy(t *testing.T) {
 		r.Header.Set("X-Forwarded-For", "198.51.100.7")
 		h.ServeHTTP(httptest.NewRecorder(), r)
 	}
-	if n := strings.Count(buf.String(), "VET_TRUSTED_PROXIES"); n != 1 {
+	if n := strings.Count(buf.String(), "DRIVESTEAD_TRUSTED_PROXIES"); n != 1 {
 		t.Fatalf("warning logged %d times, want 1:\n%s", n, buf.String())
 	}
 }

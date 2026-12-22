@@ -1,6 +1,6 @@
 # Build output
 /bin/
-/vet
+/drivestead
 web/dist/*
 !web/dist/.gitkeep
 web/node_modules/

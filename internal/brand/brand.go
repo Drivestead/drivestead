@@ -1,8 +1,9 @@
 // Package brand holds the product name shown to people.
 //
-// Internal identifiers (the module path, the binary, VET_ settings, cookie,
-// database and backup file names) are deliberately not derived from it, so
-// renaming the product never breaks a session, a key or an old backup.
+// A few internal identifiers keep the old "vet" name on purpose, because
+// renaming them would lose data or sign people out: the database file, the
+// encryption key label, cookie names, the API key prefix, the app name in
+// backup manifests and browser storage keys.
 package brand
 
 // Name is the product name.

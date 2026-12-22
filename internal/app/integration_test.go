@@ -35,7 +35,7 @@ func newHarness(t *testing.T, extraEnv ...map[string]string) *harness {
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { h.ServeHTTP(w, r) }))
 	t.Cleanup(ts.Close)
 	env := map[string]string{
-		"VET_BASE_URL": ts.URL, "VET_DATA_DIR": dir, "VET_COOKIE_SECURE": "false", "VET_LOG_LEVEL": "error",
+		"DRIVESTEAD_BASE_URL": ts.URL, "DRIVESTEAD_DATA_DIR": dir, "DRIVESTEAD_COOKIE_SECURE": "false", "DRIVESTEAD_LOG_LEVEL": "error",
 	}
 	for _, extra := range extraEnv {
 		for k, v := range extra {

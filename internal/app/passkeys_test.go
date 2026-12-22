@@ -128,7 +128,7 @@ func (k *softKey) assert(options []byte) map[string]any {
 }
 
 func passkeyHarness(t *testing.T) *harness {
-	return newHarness(t, map[string]string{"VET_BASE_URL": testOrigin})
+	return newHarness(t, map[string]string{"DRIVESTEAD_BASE_URL": testOrigin})
 }
 
 func (c *client) begin(path string, body any) (string, []byte) {

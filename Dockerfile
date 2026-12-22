@@ -27,7 +27,8 @@ COPY web/embed.go web/embed.go
 COPY --from=web /src/web/dist/ web/dist/
 RUN GOOS=$TARGETOS GOARCH=$TARGETARCH go build -tags nodynamic \
       -ldflags "-s -w -X github.com/Drivestead/drivestead/internal/app.Version=${VERSION}" \
-      -o /out/vet ./cmd/vet
+      -o /out/bin/drivestead ./cmd/drivestead \
+    && ln -s drivestead /out/bin/vet
 # /data and /backups must exist and belong to the runtime user so fresh
 # named volumes inherit the right owner. /backups is deliberately not a
 # VOLUME: if nothing is mounted there the app notices and falls back to
@@ -41,19 +42,21 @@ LABEL org.opencontainers.image.title="Drivestead" \
       org.opencontainers.image.source="https://github.com/Drivestead/drivestead" \
       org.opencontainers.image.version="${VERSION}" \
       org.opencontainers.image.licenses="AGPL-3.0-only"
-COPY --from=build /out/vet /vet
+# Copying the folder keeps /vet as a link, so health checks and commands
+# written before the rename still work.
+COPY --from=build /out/bin/ /
 COPY LICENSE NOTICE THIRD_PARTY_NOTICES.txt /licenses/
 COPY --from=build --chown=65532:65532 /out/data /data
 COPY --from=build --chown=65532:65532 /out/backups /backups
 # GOMEMLIMIT makes the Go GC work harder before the container's memory
 # limit (compose sets 512m) is reached, instead of being OOM-killed.
-ENV VET_DATA_DIR=/data \
-    VET_LISTEN_ADDR=:8080 \
+ENV DRIVESTEAD_DATA_DIR=/data \
+    DRIVESTEAD_LISTEN_ADDR=:8080 \
     TMPDIR=/data/tmp \
     GOMEMLIMIT=400MiB
 USER 65532:65532
 VOLUME ["/data"]
 EXPOSE 8080
-HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 CMD ["/vet", "healthcheck"]
-ENTRYPOINT ["/vet"]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 CMD ["/drivestead", "healthcheck"]
+ENTRYPOINT ["/drivestead"]
 CMD ["serve"]

@@ -10,8 +10,8 @@ import (
 
 // storageRefusal says why a processed upload may not be stored, or "" if it
 // may. Two limits keep uploads from filling the disk, which would also stop
-// backups: a total per vehicle owner (VET_USER_STORAGE_MB) and a floor of
-// free space on the data volume (VET_MIN_FREE_MB). Either can be 0 (off).
+// backups: a total per vehicle owner (DRIVESTEAD_USER_STORAGE_MB) and a floor of
+// free space on the data volume (DRIVESTEAD_MIN_FREE_MB). Either can be 0 (off).
 //
 // The caller holds s.storageMu until the file's row is inserted, so uploads
 // running side by side can't pass the same check. Thumbnails aren't counted

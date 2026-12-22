@@ -10,7 +10,7 @@ import (
 
 // proxyCheckHeaders are echoed back by the proxy check so an admin can see
 // exactly what their reverse proxy sends. The app only ever reads the
-// client-IP header chosen in VET_CLIENT_IP_HEADER; the rest are shown
+// client-IP header chosen in DRIVESTEAD_CLIENT_IP_HEADER; the rest are shown
 // because a misconfigured proxy often shows up in them first.
 var proxyCheckHeaders = []string{
 	"X-Forwarded-For", "X-Real-Ip", "Cf-Connecting-Ip", "Cf-Ray",
@@ -90,15 +90,15 @@ func (s *Server) proxyCheck(r *http.Request) proxyCheckResult {
 	switch {
 	case !out.PeerTrusted && (hasXFF || cf != "" || r.Header.Get("X-Real-Ip") != ""):
 		warn("untrusted_proxy",
-			"Forwarding headers arrived from "+out.PeerIP+", which is not in VET_TRUSTED_PROXIES, so they were ignored. If that address is your reverse proxy, add it (or its Docker network) to VET_TRUSTED_PROXIES.")
+			"Forwarding headers arrived from "+out.PeerIP+", which is not in DRIVESTEAD_TRUSTED_PROXIES, so they were ignored. If that address is your reverse proxy, add it (or its Docker network) to DRIVESTEAD_TRUSTED_PROXIES.")
 	case !out.PeerTrusted && len(s.cfg.TrustedProxies) == 0 && peer.IsValid() && (peer.IsPrivate() || peer.IsLoopback()):
 		warn("no_trusted_proxies",
-			"VET_TRUSTED_PROXIES is empty and the request came from a private address. If the app is behind a reverse proxy, every client will share that proxy's IP.")
+			"DRIVESTEAD_TRUSTED_PROXIES is empty and the request came from a private address. If the app is behind a reverse proxy, every client will share that proxy's IP.")
 	}
 	if out.PeerTrusted {
 		if s.cfg.ClientIPHeader != httpx.HeaderXForwardedFor && (src == httpx.SourceXForwardedFor || src == httpx.SourcePeer) {
 			warn("header_missing",
-				"VET_CLIENT_IP_HEADER is "+out.ClientIPHeader+" but that header was missing or invalid, so the app fell back to X-Forwarded-For.")
+				"DRIVESTEAD_CLIENT_IP_HEADER is "+out.ClientIPHeader+" but that header was missing or invalid, so the app fell back to X-Forwarded-For.")
 		}
 		if src == httpx.SourcePeer && !hasXFF {
 			warn("no_forwarded_for",
@@ -109,16 +109,16 @@ func (s *Server) proxyCheck(r *http.Request) proxyCheckResult {
 		}
 		if s.cfg.ClientIPHeader == httpx.HeaderXForwardedFor && cf != "" && cf != out.ClientIP {
 			warn("cf_mismatch",
-				"Cloudflare reports your IP as "+cf+" but the X-Forwarded-For chain resolved to "+out.ClientIP+". Configure the proxy between Cloudflare and the app to trust its upstream (see docs/REVERSE-PROXY.md), or add Cloudflare's ranges to VET_TRUSTED_PROXIES.")
+				"Cloudflare reports your IP as "+cf+" but the X-Forwarded-For chain resolved to "+out.ClientIP+". Configure the proxy between Cloudflare and the app to trust its upstream (see docs/REVERSE-PROXY.md), or add Cloudflare's ranges to DRIVESTEAD_TRUSTED_PROXIES.")
 		}
 		if proto := strings.ToLower(strings.TrimSpace(r.Header.Get("X-Forwarded-Proto"))); proto == "http" && s.cfg.BaseURL.Scheme == "https" {
 			warn("plain_http",
-				"Your proxy reports that this request reached it over plain HTTP. Redirect HTTP to HTTPS at the proxy (the app ignores X-Forwarded-Proto and always uses VET_BASE_URL).")
+				"Your proxy reports that this request reached it over plain HTTP. Redirect HTTP to HTTPS at the proxy (the app ignores X-Forwarded-Proto and always uses DRIVESTEAD_BASE_URL).")
 		}
 	}
 	if h := hostOnly(r.Host); h != "" && !strings.EqualFold(h, s.cfg.BaseURL.Hostname()) {
 		warn("host_differs",
-			"The Host header ("+r.Host+") differs from VET_BASE_URL. This is harmless, since the app builds every URL from VET_BASE_URL, but it usually means the proxy isn't passing the original Host.")
+			"The Host header ("+r.Host+") differs from DRIVESTEAD_BASE_URL. This is harmless, since the app builds every URL from DRIVESTEAD_BASE_URL, but it usually means the proxy isn't passing the original Host.")
 	}
 	return out
 }
