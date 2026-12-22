@@ -51,7 +51,7 @@ With the site running on port 8081:
 cd test && npm ci && npx playwright install chromium && npm test
 ```
 
-The tests block all outside traffic and check what the pages try to request.
+The tests block all outside traffic, check what the pages try to request, and cover keyboard use, announcements, zoom and forced colors.
 
 ## Caching
 

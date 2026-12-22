@@ -72,10 +72,16 @@
   }
 
   function reserveSpace() {
-    const height = banner ? window.innerHeight - banner.getBoundingClientRect().top + "px" : "";
+    const fixed = banner && getComputedStyle(banner).position === "fixed";
+    const height = fixed ? window.innerHeight - banner.getBoundingClientRect().top + "px" : "";
     document.body.style.paddingBottom = height;
     document.documentElement.style.scrollPaddingBottom = height;
   }
+
+  // Read out by screen readers once the banner has gone.
+  const status = element("p", { className: "visually-hidden" });
+  status.setAttribute("role", "status");
+  document.body.append(status);
 
   function close() {
     if (!banner) return;
@@ -91,6 +97,7 @@
     save(analytics);
     if (analytics) load();
     close();
+    status.textContent = analytics ? "Analytics accepted." : "Analytics declined.";
     // A script that is already running can only be stopped by reloading.
     if (!analytics && loaded) location.reload();
   }

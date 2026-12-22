@@ -2,7 +2,7 @@
   "name": "drivestead-website-test",
   "private": true,
   "scripts": {
-    "test": "node --test consent.test.js"
+    "test": "node --test consent.test.js a11y.test.js"
   },
   "devDependencies": {
     "playwright": "1.66.1"

@@ -182,6 +182,20 @@ main:focus { outline: none; }
   .consent-actions .button { flex: 1; min-width: 0; }
 }
 
+/* On very short screens (400% zoom, a phone on its side) a fixed card would
+   cover most of the page, so the banner takes its place at the top instead. */
+@media (max-height: 30rem) {
+  .consent { position: static; }
+  .consent-card { max-height: none; }
+}
+
+/* Forced colors repaints backgrounds but not pictures: keep the dark tile
+   behind the white logo, and outline the boxes that relied on their fill. */
+@media (forced-colors: active) {
+  .brand img, .footer-logo { forced-color-adjust: none; background: #10141b; outline: 0.4rem solid #10141b; }
+  .consent-card, .popup, .terminal { border: 2px solid CanvasText; }
+}
+
 /* Privacy notice */
 .prose { max-width: 48rem; padding-block: 2rem 3rem; }
 .prose h1 { font-size: clamp(2rem, 5vw, 2.75rem); }
