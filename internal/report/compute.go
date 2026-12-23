@@ -99,6 +99,12 @@ type Section struct {
 	Name      string              `json:"name"`
 	Values    map[string]*float64 `json:"values"`
 	Previous  map[string]*float64 `json:"previous,omitempty"`
+	// Estimated and PreviousEstimated name the values that rest on a split of
+	// the distance between two readings; NoFuel says why fuel-based cost per
+	// distance is missing.
+	Estimated         []string `json:"estimated,omitempty"`
+	PreviousEstimated []string `json:"previous_estimated,omitempty"`
+	NoFuel            bool     `json:"no_fuel,omitempty"`
 }
 
 // Result is a generated report. It is stored as JSON in report history.
@@ -274,8 +280,12 @@ func (c *computer) active(id int64, p Period) bool {
 
 // totals are raw sums over a set of vehicles for one period.
 type totals struct {
-	km, liters, segKm, segLiters  float64
-	distKnown                     bool
+	km, liters, segKm, segLiters float64
+	distKnown, estimated         bool
+	// Cost per distance counts only vehicles with fuel and distance in the
+	// period, so that one without fill-ups does not distort it.
+	costKm, costFuel, costOther   float64 // km and cents
+	costEstimated                 bool
 	fills, services               int
 	days                          map[string]bool
 	fuel, service, upgrade, other int64
@@ -289,32 +299,27 @@ func (c *computer) sums(ids []int64, p Period) totals {
 	econUnit := c.in.Units.Economy
 	for _, id := range ids {
 		v := c.vehicles[id]
-		// Distance: odometer delta, else trip-meter sum.
-		maxIn, minIn, before := int64(-1), int64(-1), int64(-1)
-		see := func(odo *int64, inside, isBefore bool) {
-			if odo == nil {
-				return
-			}
-			switch {
-			case inside:
-				maxIn = max(maxIn, *odo)
-				if minIn < 0 || *odo < minIn {
-					minIn = *odo
-				}
-			case isBefore:
-				before = max(before, *odo)
+		// Distance: odometer readings, else trip-meter sum.
+		var readings []Reading
+		see := func(odo *int64, at time.Time) {
+			if odo != nil {
+				readings = append(readings, Reading{At: at, Odo: *odo})
 			}
 		}
 		var trip float64
+		var fuel, other int64
+		filled := false
 		for _, f := range c.fills[id] {
 			in := p.Contains(f.At)
-			see(f.Odometer, in, f.At.Before(p.Start))
+			see(f.Odometer, f.At)
 			if !in {
 				continue
 			}
 			t.fills++
 			t.days[f.At.Format(time.DateOnly)] = true
 			t.fuel += f.CostCents
+			fuel += f.CostCents
+			filled = true
 			t.liters += f.Liters
 			if f.TripDistance != nil {
 				trip += *f.TripDistance
@@ -326,10 +331,11 @@ func (c *computer) sums(ids []int64, p Period) totals {
 				continue
 			}
 			in := p.Contains(d)
-			see(s.Odometer, in, d.Before(p.Start))
+			see(s.Odometer, d)
 			if in {
 				t.services++
 				t.service += s.CostCents
+				other += s.CostCents
 			}
 		}
 		for _, e := range c.expenses[id] {
@@ -337,20 +343,19 @@ func (c *computer) sums(ids []int64, p Period) totals {
 			if err != nil {
 				continue
 			}
-			see(e.Odometer, p.Contains(d), d.Before(p.Start))
+			see(e.Odometer, d)
 		}
-		if maxIn >= 0 {
-			base := before
-			if base < 0 {
-				base = minIn
-			}
-			t.distKnown = true
-			if maxIn > base {
-				t.km += units.ToKm(float64(maxIn-base), v.OdometerUnit)
-			}
+		var km float64
+		delta, estimated, ok := Driven(readings, p.Start, p.Contains)
+		if ok {
+			km = units.ToKm(delta, v.OdometerUnit)
 		} else if trip > 0 {
+			km, ok = units.ToKm(trip, v.OdometerUnit), true
+		}
+		if ok {
 			t.distKnown = true
-			t.km += units.ToKm(trip, v.OdometerUnit)
+			t.km += km
+			t.estimated = t.estimated || estimated
 		}
 		for _, u := range c.upgrades[id] {
 			if p.ContainsDate(u.Date) {
@@ -360,8 +365,15 @@ func (c *computer) sums(ids []int64, p Period) totals {
 		for _, e := range c.expenses[id] {
 			if p.ContainsDate(e.Date) {
 				t.other += e.AmountCents
+				other += e.AmountCents
 				t.category[e.CategoryID] += e.AmountCents
 			}
+		}
+		if filled && km > 0 {
+			t.costKm += km
+			t.costFuel += float64(fuel)
+			t.costOther += float64(other)
+			t.costEstimated = t.costEstimated || estimated
 		}
 		for _, sg := range c.segs[id] {
 			if !p.Contains(c.fillAt[sg.EndFillID]) {
@@ -414,6 +426,7 @@ func (c *computer) values(metrics []Metric, t totals, snapshot bool) map[string]
 		dist = f(units.FromKm(t.km, u.Distance))
 	}
 	vol := units.LitersTo(t.liters, u.Volume)
+	costDist := units.FromKm(t.costKm, u.Distance)
 	for _, m := range metrics {
 		var v *float64
 		switch m.Key {
@@ -452,12 +465,12 @@ func (c *computer) values(metrics []Metric, t totals, snapshot bool) map[string]
 		case MTotalSpend:
 			v = money(t.fuel + t.service + t.upgrade + t.other)
 		case MCostPerDistance:
-			if dist != nil && *dist > 0 {
-				v = round(f(float64(t.fuel+t.service+t.other)/100 / *dist), 4)
+			if costDist > 0 {
+				v = round(f((t.costFuel+t.costOther)/100/costDist), 4)
 			}
 		case MFuelCostPerDist:
-			if dist != nil && *dist > 0 {
-				v = round(f(float64(t.fuel)/100 / *dist), 4)
+			if costDist > 0 {
+				v = round(f(t.costFuel/100/costDist), 4)
 			}
 		case MOtherSpend:
 			v = money(t.other)
@@ -475,9 +488,28 @@ func (c *computer) values(metrics []Metric, t totals, snapshot bool) map[string]
 }
 
 func (c *computer) section(metrics []Metric, ids []int64, p Period, prev *Period) Section {
-	s := Section{Values: c.values(metrics, c.sums(ids, p), true)}
+	t := c.sums(ids, p)
+	s := Section{Values: c.values(metrics, t, true)}
+	s.Estimated = estimatedKeys(s.Values, t)
+	s.NoFuel = t.fills == 0
 	if prev != nil {
-		s.Previous = c.values(metrics, c.sums(ids, *prev), false)
+		pt := c.sums(ids, *prev)
+		s.Previous = c.values(metrics, pt, false)
+		s.PreviousEstimated = estimatedKeys(s.Previous, pt)
 	}
 	return s
+}
+
+// estimatedKeys lists the values that depend on an estimated distance.
+func estimatedKeys(values map[string]*float64, t totals) []string {
+	var out []string
+	if values[MDistance] != nil && t.estimated {
+		out = append(out, MDistance)
+	}
+	for _, k := range []string{MCostPerDistance, MFuelCostPerDist} {
+		if values[k] != nil && t.costEstimated {
+			out = append(out, k)
+		}
+	}
+	return out
 }

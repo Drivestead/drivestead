@@ -34,10 +34,12 @@ export function ReportView({ result, className }: { result: ReportResult; classN
                 return (
                   <tr key={m.key} className="border-b last:border-0">
                     <td className="py-1.5 pr-2 text-muted-foreground" title={m.help || undefined}>{m.label}</td>
-                    <td className="whitespace-nowrap py-1.5 text-right font-medium tabular-nums">{formatValue(m.kind, v, result.units)}</td>
+                    <td className="whitespace-nowrap py-1.5 text-right font-medium tabular-nums">{s.estimated?.includes(m.key) && "~"}{formatValue(m.kind, v, result.units)}
+                      {v == null && s.no_fuel && m.kind === "cost_per_distance" && <div className="text-xs font-normal text-muted-foreground">No fuel logged</div>}
+                    </td>
                     {compare && (
                       <td className="hidden py-1.5 pl-3 text-right text-xs text-muted-foreground tabular-nums sm:table-cell">
-                        {p !== undefined && <>was {formatValue(m.kind, p, result.units)}</>}
+                        {p !== undefined && <>was {s.previous_estimated?.includes(m.key) && "~"}{formatValue(m.kind, p, result.units)}</>}
                       </td>
                     )}
                     {compare && (
@@ -50,6 +52,9 @@ export function ReportView({ result, className }: { result: ReportResult; classN
           </table>
         </div>
       ))}
+      {sections.some((s) => s.estimated?.length || s.previous_estimated?.length) && (
+        <p className="text-xs text-muted-foreground">~ Estimated: miles between two odometer readings are spread evenly over the time between them.</p>
+      )}
       {result.attention.length > 0 && (
         <div>
           <h3 className="mb-1 text-sm font-semibold">Scheduled services needing attention</h3>

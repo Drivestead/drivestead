@@ -117,8 +117,10 @@ function DashboardBody({ d, vehicleId }: { d: Dashboard; vehicleId?: number }) {
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat icon={Wallet} label={`Cost per ${dl} (${d.ytd.year})`}
-          value={d.ytd.cost_per_distance != null ? moneyAmount(d.ytd.cost_per_distance, cur, 3) : "—"}
-          sub={d.ytd.fuel_cost_per_distance != null ? `Fuel only ${moneyAmount(d.ytd.fuel_cost_per_distance, cur, 3)}` : "Fuel, service and other expenses"} />
+          value={d.ytd.cost_per_distance != null ? `${d.ytd.cost_estimated ? "~" : ""}${moneyAmount(d.ytd.cost_per_distance, cur, 3)}` : "—"}
+          sub={d.ytd.fuel_cost_per_distance != null
+            ? `Fuel only ${moneyAmount(d.ytd.fuel_cost_per_distance, cur, 3)}${d.ytd.cost_estimated ? " · estimate" : ""}`
+            : d.ytd.no_fuel ? `No fuel logged in ${d.ytd.year}` : "Fuel, service and other expenses"} />
         <Stat icon={Fuel} label={`Fuel spend ${d.ytd.year}`} value={money(d.ytd.fuel_cents, cur)}
           sub={`${d.ytd.fill_ups} fill-ups · ${num(d.ytd.volume, 1)} ${volumeLabel(d.units.volume)}`} />
         <Stat icon={Gauge} label={`Average ${el}`} value={num(d.overall_economy, 1)}
@@ -127,7 +129,8 @@ function DashboardBody({ d, vehicleId }: { d: Dashboard; vehicleId?: number }) {
           sub={`Fuel ${money(d.ytd.fuel_cents, cur)} · Service ${money(d.ytd.service_cents, cur)} · Other ${money(d.ytd.expense_cents, cur)} · Upgrades ${money(d.ytd.upgrade_cents, cur)}`} />
       </div>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat icon={Car} label={`Driven ${d.ytd.year}`} value={`${num(d.ytd.distance)} ${dl}`} />
+        <Stat icon={Car} label={`Driven ${d.ytd.year}`} value={`${d.ytd.distance_estimated ? "~" : ""}${num(d.ytd.distance)} ${dl}`}
+          sub={d.ytd.distance_estimated ? "Estimate from readings before and after Jan 1" : undefined} />
         {d.vehicles.slice(0, 3).map((v) => (
           <Stat key={v.vehicle_id} icon={Gauge} label={v.access === "owner" ? v.name : `${v.name} (shared)`}
             value={`${num(v.last_economy, 1)} ${el}`}
