@@ -87,26 +87,33 @@ function ViewToggle({ view, onChange }: { view: ViewMode; onChange: (v: ViewMode
 
 function VehicleGrid({ vehicles }: { vehicles: Vehicle[] }) {
   return (
-    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-      {vehicles.map((v) => (
-        <Link key={v.id} to={`/vehicles/${v.id}`}>
-          <Card className={`overflow-hidden transition-shadow hover:shadow-md ${v.archived ? "opacity-60" : ""}`}>
-            <Thumb v={v} className="aspect-[16/9]" iconClassName="size-12" />
-            <div className="flex items-start justify-between gap-2 p-3">
-              <div>
+    // auto-rows-fr makes every row as tall as the tallest one, so tiles stay the
+    // same size when a long name or details line wraps.
+    <div className="grid auto-rows-fr gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      {vehicles.map((v) => {
+        const faded = v.archived && "opacity-60";
+        return (
+          <Link key={v.id} to={`/vehicles/${v.id}`} className="flex">
+            <Card className="w-full overflow-hidden transition-shadow hover:shadow-md">
+              <div className="relative">
+                <Thumb v={v} className={cn("aspect-[16/9]", faded)} iconClassName="size-12" />
+                {/* Badges sit on the photo so they don't squeeze the name. They
+                    are not faded with an archived tile, to stay readable. */}
+                <div className="absolute inset-x-2 top-2 flex flex-col items-end gap-1 [&>*]:shadow [&>*]:ring-1 [&>*]:ring-border">
+                  {v.archived && <Badge variant="secondary">Archived</Badge>}
+                  <SharedBadge v={v} />
+                </div>
+              </div>
+              <div className={cn("p-3 wrap-anywhere", faded)}>
                 <div className="font-semibold">{vehicleTitle(v)}</div>
                 <div className="text-sm text-muted-foreground">
                   {v.plate ? `${v.plate} · ` : ""}{odometerText(v)}
                 </div>
               </div>
-              <div className="flex flex-col items-end gap-1">
-                {v.archived && <Badge variant="secondary">Archived</Badge>}
-                <SharedBadge v={v} />
-              </div>
-            </div>
-          </Card>
-        </Link>
-      ))}
+            </Card>
+          </Link>
+        );
+      })}
     </div>
   );
 }
@@ -133,7 +140,7 @@ function VehicleList({ vehicles }: { vehicles: Vehicle[] }) {
                   v.archived && "opacity-60",
                 )}
               >
-                <Thumb v={v} className="size-12 shrink-0 rounded-md sm:h-12 sm:w-16" iconClassName="size-6" />
+                <Thumb v={v} className="aspect-video w-16 shrink-0 rounded-md sm:w-20" iconClassName="size-6" />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
                     <span className="truncate font-semibold">{vehicleTitle(v)}</span>
