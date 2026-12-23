@@ -6,6 +6,11 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 First public release.
 
+### Fixed
+
+- Logging an old service record no longer moves a scheduled service backwards or marks a later one as done.
+- When the connection drops during a save, the app now says it may have saved and reloads the list, instead of "Failed to fetch".
+
 ### Changed
 
 - Internal names now say `drivestead`: settings start with `DRIVESTEAD_`, the program is `/drivestead`, and new backup files start with `drivestead-backup-`. `VET_` settings, `/vet` and old backups keep working.

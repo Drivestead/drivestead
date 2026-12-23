@@ -71,8 +71,8 @@ function useRefresh() {
 function useDelete(onError: (e: unknown) => void) {
   const confirm = useConfirm();
   const refresh = useRefresh();
-  return async (path: string, what: string) => {
-    if (!confirm(`Delete this ${what}? This cannot be undone.`)) return false;
+  return async (path: string, what: string, note = "") => {
+    if (!confirm(`Delete this ${what}? This cannot be undone.${note}`)) return false;
     try {
       await del(path);
       refresh();
@@ -418,7 +418,7 @@ function ServiceTab({ v }: { v: Vehicle }) {
                     <span className="mr-2 font-semibold tabular-nums">{money(r.cost_cents, user.currency)}</span>
                     {r.can_edit ? <>
                       <Button variant="ghost" size="icon" aria-label="Edit service" onClick={() => setEdit(r)}><Pencil /></Button>
-                      <Button variant="ghost" size="icon" aria-label="Delete service" onClick={() => remove(`api/service/${r.id}`, "service record")}><Trash2 /></Button>
+                      <Button variant="ghost" size="icon" aria-label="Delete service" onClick={() => remove(`api/service/${r.id}`, "service record", " Scheduled services it marked as done are not changed back.")}><Trash2 /></Button>
                     </> : <Button variant="ghost" size="icon" aria-label="View receipts" onClick={() => setViewing(r)}><Eye /></Button>}
                   </div>
                 </div>

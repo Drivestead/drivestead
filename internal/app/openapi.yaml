@@ -207,7 +207,18 @@ paths:
       summary: Log a service (write scope)
       requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/ServiceInput" } } } }
       responses:
-        "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/ServiceRecord" } } } }
+        "201":
+          description: >-
+            Created. With complete_reminders, completed_reminders lists the IDs of scheduled services marked done, and
+            skipped_reminders those left unchanged because the record is older than their current schedule.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  record: { $ref: "#/components/schemas/ServiceRecord" }
+                  completed_reminders: { type: array, nullable: true, items: { type: integer } }
+                  skipped_reminders: { type: array, nullable: true, items: { type: object, properties: { id: { type: integer }, title: { type: string } } } }
 
   /api/service/{id}:
     parameters: [{ $ref: "#/components/parameters/id" }]

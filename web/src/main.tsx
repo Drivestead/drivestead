@@ -15,6 +15,9 @@ const queryClient = new QueryClient({
   },
 });
 
+// After a save with no reply, reload so the list shows whether it arrived.
+window.addEventListener("vet:maybe-saved", () => void queryClient.invalidateQueries());
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
