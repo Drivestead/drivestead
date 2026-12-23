@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -121,6 +122,13 @@ func convertDistance(v *float64, from, to string) *float64 {
 func PlanFuel(rows []FuelRow, t Target) ([]PlannedFuel, []RowError) {
 	var out []PlannedFuel
 	var errs []RowError
+	// Exports such as Fuelly's list the newest first. Fill-ups that share a
+	// date and have no odometer can only be ordered by their place in the
+	// file, so read such a file from the bottom up.
+	if n := len(rows); n > 1 && rows[0].Date.In(time.UTC).After(rows[n-1].Date.In(time.UTC)) {
+		rows = slices.Clone(rows)
+		slices.Reverse(rows)
+	}
 	for _, r := range rows {
 		p, err := planFuel(r, t)
 		if err != nil {
