@@ -400,13 +400,18 @@ type validationErr string
 
 func (e validationErr) Error() string { return string(e) }
 
-func (s *Server) applyCompletion(ctx context.Context, q *store.Queries, rem store.Reminder, odo *int64, done time.Time) error {
+// repeatOf is a reminder's repeat rule.
+func repeatOf(rem store.Reminder) reminders.Schedule {
 	var months *int
 	if rem.IntervalMonths != nil {
 		m := int(*rem.IntervalMonths)
 		months = &m
 	}
-	sched := reminders.Schedule{Mode: rem.DueMode, IntervalDistance: rem.IntervalDistance, IntervalMonths: months}
+	return reminders.Schedule{Mode: rem.DueMode, IntervalDistance: rem.IntervalDistance, IntervalMonths: months}
+}
+
+func (s *Server) applyCompletion(ctx context.Context, q *store.Queries, rem store.Reminder, odo *int64, done time.Time) error {
+	sched := repeatOf(rem)
 	p := store.UpdateReminderParams{
 		Title: rem.Title, ServiceTypeID: rem.ServiceTypeID, DueMode: rem.DueMode, DueOdometer: rem.DueOdometer,
 		DueDate: rem.DueDate, IntervalDistance: rem.IntervalDistance, IntervalMonths: rem.IntervalMonths,

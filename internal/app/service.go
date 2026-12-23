@@ -294,6 +294,7 @@ func (s *Server) handleCreateService(w http.ResponseWriter, r *http.Request) {
 	}
 	var id int64
 	var completed []int64
+	var skipped []skippedReminder
 	err := s.db.Tx(r.Context(), func(q *store.Queries) error {
 		rec, err := q.CreateServiceRecord(r.Context(), store.CreateServiceRecordParams{
 			UserID: userID, VehicleID: vehicleID, ServiceTypeID: in.ServiceTypeID, ServiceDate: date,
@@ -308,7 +309,7 @@ func (s *Server) handleCreateService(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 		if in.CompleteReminders {
-			completed, err = s.completeRemindersForService(r.Context(), q, userID, vehicleID, in.ServiceTypeID, in.Odometer, date)
+			completed, skipped, err = s.completeRemindersForService(r.Context(), q, userID, vehicleID, in.ServiceTypeID, in.Odometer, date)
 		}
 		return err
 	})
@@ -326,7 +327,7 @@ func (s *Server) handleCreateService(w http.ResponseWriter, r *http.Request) {
 		s.dbErr(w, r, err)
 		return
 	}
-	httpx.JSON(w, http.StatusCreated, map[string]any{"record": d, "completed_reminders": completed})
+	httpx.JSON(w, http.StatusCreated, map[string]any{"record": d, "completed_reminders": completed, "skipped_reminders": skipped})
 }
 
 func (s *Server) writeParts(ctx context.Context, q *store.Queries, userID, recID int64, parts []partDTO) error {
@@ -344,23 +345,65 @@ func (s *Server) writeParts(ctx context.Context, q *store.Queries, userID, recID
 	return nil
 }
 
+// skippedReminder is a scheduled service that a new record left alone.
+type skippedReminder struct {
+	ID    int64  `json:"id"`
+	Title string `json:"title"`
+}
+
+// backdateGrace is how long before a schedule was created a service may be
+// dated and still count towards it, where nothing else can tell the two apart.
+const backdateGrace = 30 * 24 * time.Hour
+
 // completeRemindersForService completes (or rolls forward, if recurring)
-// open reminders linked to this service type on this vehicle.
-func (s *Server) completeRemindersForService(ctx context.Context, q *store.Queries, userID, vehicleID, typeID int64, odo *int64, date string) ([]int64, error) {
+// open reminders linked to this service type on this vehicle. A record that
+// is history to a reminder (see predatesSchedule) leaves it unchanged, so
+// entering old receipts never rewrites the schedule.
+func (s *Server) completeRemindersForService(ctx context.Context, q *store.Queries, userID, vehicleID, typeID int64, odo *int64, date string) (ids []int64, skipped []skippedReminder, err error) {
 	open, err := q.OpenRemindersForServiceType(ctx, store.OpenRemindersForServiceTypeParams{
 		VehicleID: vehicleID, UserID: userID, ServiceTypeID: &typeID})
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	done, _ := time.Parse(time.DateOnly, date)
-	var ids []int64
+	done, err := time.Parse(time.DateOnly, date)
+	if err != nil {
+		return nil, nil, err
+	}
 	for _, rem := range open {
+		if predatesSchedule(rem, odo, done) {
+			skipped = append(skipped, skippedReminder{ID: rem.ID, Title: rem.Title})
+			continue
+		}
 		if err := s.applyCompletion(ctx, q, rem, odo, done); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		ids = append(ids, rem.ID)
 	}
-	return ids, nil
+	return ids, skipped, nil
+}
+
+// predatesSchedule reports whether a service done at odo on done is older
+// than the schedule it would satisfy. For a recurring reminder that means it
+// would move a due date or due odometer backwards. A one-off reminder, or a
+// distance schedule when the record has no odometer reading, has nothing to
+// compare, so the service date is held against when the reminder was made.
+func predatesSchedule(rem store.Reminder, odo *int64, done time.Time) bool {
+	old := done.Before(time.Unix(rem.CreatedAt, 0).UTC().Add(-backdateGrace))
+	sched := repeatOf(rem)
+	if !sched.Recurring() {
+		return old
+	}
+	nextOdo, nextDate, err := reminders.Next(sched, odo, done, rem.DueOdometer)
+	if err != nil {
+		return false // applyCompletion reports it
+	}
+	if nextDate != nil && rem.DueDate != nil && nextDate.Format(time.DateOnly) < *rem.DueDate {
+		return true
+	}
+	if nextOdo != nil && rem.DueOdometer != nil && *nextOdo < *rem.DueOdometer {
+		return true
+	}
+	return rem.DueMode == reminders.ModeDistance && odo == nil && old
 }
 
 func (s *Server) handleUpdateService(w http.ResponseWriter, r *http.Request) {

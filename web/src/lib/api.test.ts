@@ -125,3 +125,31 @@ describe("silent resume on a remembered device", () => {
     expect(events).toEqual([]);
   });
 });
+
+describe("a save with no reply", () => {
+  const drop = () => { throw new TypeError("Failed to fetch"); };
+
+  it("warns that it may have saved and asks the app to reload", async () => {
+    let reloads = 0;
+    window.addEventListener("vet:maybe-saved", () => reloads++);
+    vi.stubGlobal("fetch", vi.fn(async () => drop()));
+    const { post, del } = await import("./api");
+    await expect(post("api/vehicles/1/expenses", {})).rejects.toMatchObject({ code: "maybe_saved" });
+    await expect(del("api/expenses/1")).rejects.toMatchObject({ code: "maybe_saved" });
+    expect(reloads).toBe(2);
+  });
+
+  it("treats a gateway timeout the same way", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("<html>", { status: 504, headers: { "Content-Type": "text/html" } })));
+    const { post } = await import("./api");
+    await expect(post("api/vehicles", {})).rejects.toMatchObject({ code: "maybe_saved", status: 504 });
+  });
+
+  it("leaves reads, sign-in and dry runs alone", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => drop()));
+    const { get, post } = await import("./api");
+    await expect(get("api/vehicles")).rejects.toBeInstanceOf(TypeError);
+    await expect(post("api/auth/login", {})).rejects.toBeInstanceOf(TypeError);
+    await expect(post("api/reports/preview", {})).rejects.toBeInstanceOf(TypeError);
+  });
+});

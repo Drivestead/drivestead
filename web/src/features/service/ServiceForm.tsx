@@ -67,7 +67,11 @@ export function ServiceForm({ vehicleId, record, onSaved, defaultTypeId, isOwner
         complete_reminders: v.complete_reminders,
       };
       if (record) await put(`api/service/${record.id}`, body);
-      else await post(`api/vehicles/${vehicleId}/service`, body);
+      else {
+        const res = await post<{ skipped_reminders: { title: string }[] | null }>(`api/vehicles/${vehicleId}/service`, body);
+        const left = res.skipped_reminders?.map((r) => `"${r.title}"`).join(", ");
+        if (left) window.alert(`Saved. This record is older than the current schedule for ${left}, so the schedule was not changed. If it should count, use "Mark as done".`);
+      }
       dataKeys.forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
       onSaved();
     } catch (e) {

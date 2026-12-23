@@ -136,6 +136,17 @@ export async function fetchFile(path: string): Promise<Response> {
   return res;
 }
 
+// Sign-in calls and dry runs store nothing a user could duplicate.
+function savesData(path: string) {
+  return !path.startsWith("api/auth/") && !/\/(preview|test|verify|step-up)$/.test(path);
+}
+
+/** The app listens for this event to reload its lists (see main.tsx). */
+function maybeSaved(status: number) {
+  window.dispatchEvent(new CustomEvent("vet:maybe-saved"));
+  return new ApiError(status, "The connection dropped, so this may or may not have saved. Check the list before trying again.", {}, "maybe_saved");
+}
+
 async function request<T>(path: string, opts: Opts): Promise<T> {
   const method = opts.method ?? (opts.body !== undefined || opts.raw !== undefined ? "POST" : "GET");
   const headers: Record<string, string> = { Accept: "application/json" };
@@ -148,10 +159,23 @@ async function request<T>(path: string, opts: Opts): Promise<T> {
     body = JSON.stringify(opts.body);
   }
   if (method !== "GET" && method !== "HEAD" && csrfToken) headers["X-CSRF-Token"] = csrfToken;
-  const res = await fetch(apiUrl(path), { method, headers, body, credentials: "same-origin", signal: opts.signal });
-  if (res.status === 204) return undefined as T;
-  const ct = res.headers.get("Content-Type") ?? "";
-  const data = ct.includes("application/json") ? await res.json() : null;
+  // A change whose reply never arrives may still have been saved. Say so,
+  // because sending it again could create a second copy.
+  const changes = method !== "GET" && method !== "HEAD" && savesData(path);
+  if (changes && globalThis.navigator?.onLine === false) throw new ApiError(0, "You're offline, so nothing was sent.");
+  let res: Response;
+  let data;
+  try {
+    res = await fetch(apiUrl(path), { method, headers, body, credentials: "same-origin", signal: opts.signal });
+    if (res.status === 204) return undefined as T;
+    const ct = res.headers.get("Content-Type") ?? "";
+    data = ct.includes("application/json") ? await res.json() : null;
+  } catch (e) {
+    if (changes && !opts.signal?.aborted) throw maybeSaved(0);
+    throw e;
+  }
+  // A proxy that gives up (502, 504) answers without our JSON body.
+  if (changes && data === null && (res.status === 502 || res.status === 504)) throw maybeSaved(res.status);
   if (!res.ok) {
     const msg = data?.error ?? `Request failed (${res.status})`;
     throw new ApiError(res.status, msg, data?.fields ?? {}, data?.code ?? "", data ?? {});
