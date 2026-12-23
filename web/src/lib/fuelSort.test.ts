@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_FUEL_SORT, nextSort, sortFuel, type FuelSort } from "./fuelSort";
+import { DEFAULT_FUEL_SORT, nextSort, sortFuel, withTrip, type FuelRow, type FuelSort } from "./fuelSort";
 import type { FuelLog } from "./types";
 
-const log = (id: number, o: Partial<FuelLog>): FuelLog => ({
+const log = (id: number, o: Partial<FuelRow>): FuelRow => ({
   id, filled_at: id * 1000, odometer: null, trip_distance: null, volume: 10, volume_unit: "gal_us",
-  total_cost_cents: 1000, economy: null, station: null, fuel_grade: null, ...o,
-} as FuelLog);
-const ids = (logs: FuelLog[], sort: FuelSort) => sortFuel(logs, sort).map((l) => l.id);
+  total_cost_cents: 1000, economy: null, station: null, fuel_grade: null, trip: o.trip_distance ?? null, ...o,
+} as FuelRow);
+const ids = (logs: FuelRow[], sort: FuelSort) => sortFuel(logs, sort).map((l) => l.id);
 
 describe("sortFuel", () => {
   const logs = [
@@ -40,6 +40,22 @@ describe("sortFuel", () => {
   it("does not change the input", () => {
     sortFuel(logs, { key: "total", dir: "desc" });
     expect(logs.map((l) => l.id)).toEqual([1, 2, 3]);
+  });
+});
+
+describe("withTrip", () => {
+  const trips = (logs: FuelLog[]) => withTrip(logs).map((l) => l.trip);
+  it("works the distance out from the previous odometer, newest first", () => {
+    expect(trips([log(3, { odometer: 900 }), log(2, { odometer: 600 }), log(1, { odometer: 400 })])).toEqual([300, 200, null]);
+  });
+  it("prefers a recorded trip and never guesses", () => {
+    expect(trips([
+      log(5, { odometer: 2000, missed_previous: true }),
+      log(4, { odometer: 1500 }),
+      log(3, { trip_distance: 280 }),
+      log(2, { odometer: 900, trip_distance: 310 }),
+      log(1, { odometer: 600 }),
+    ])).toEqual([null, null, 280, 310, null]);
   });
 });
 
