@@ -765,6 +765,7 @@ func (s *Server) handleCreateReport(w http.ResponseWriter, r *http.Request) {
 		s.dbErr(w, r, err)
 		return
 	}
+	s.activity(r, nil, "report.create", "report %d (%s)", id, in.Name)
 	dto, _, err := s.getReportDTO(ctx, u.ID, id)
 	if err != nil {
 		s.dbErr(w, r, err)
@@ -807,6 +808,7 @@ func (s *Server) handleUpdateReport(w http.ResponseWriter, r *http.Request) {
 		s.dbErr(w, r, err)
 		return
 	}
+	s.activity(r, nil, "report.update", "report %d (%s)", id, in.Name)
 	dto, _, err := s.getReportDTO(ctx, u.ID, id)
 	if err != nil {
 		s.dbErr(w, r, err)
@@ -821,6 +823,7 @@ func (s *Server) handleDeleteReport(w http.ResponseWriter, r *http.Request) {
 		notFound(w)
 		return
 	}
+	name := s.nameOf(r, "SELECT name FROM reports WHERE id = ? AND user_id = ?", id, uid(r))
 	n, err := s.db.W.DeleteReport(r.Context(), store.DeleteReportParams{ID: id, UserID: uid(r)})
 	if err != nil {
 		s.dbErr(w, r, err)
@@ -830,6 +833,7 @@ func (s *Server) handleDeleteReport(w http.ResponseWriter, r *http.Request) {
 		notFound(w)
 		return
 	}
+	s.activity(r, nil, "report.delete", "report %d (%s)", id, name)
 	w.WriteHeader(http.StatusNoContent)
 }
 

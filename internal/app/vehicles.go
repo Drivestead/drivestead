@@ -209,6 +209,7 @@ func (s *Server) handleCreateVehicle(w http.ResponseWriter, r *http.Request) {
 		s.dbErr(w, r, err)
 		return
 	}
+	s.activity(r, &veh, "vehicle.create", "%s", onVehicle(veh))
 	d := toVehicleDTO(veh)
 	d.Access = levelOwner.String()
 	httpx.JSON(w, http.StatusCreated, d)
@@ -254,6 +255,11 @@ func (s *Server) handleUpdateVehicle(w http.ResponseWriter, r *http.Request) {
 		s.dbErr(w, r, err)
 		return
 	}
+	change := ""
+	if (cur.ArchivedAt == nil) != (veh.ArchivedAt == nil) {
+		change = map[bool]string{true: ", archived", false: ", unarchived"}[veh.ArchivedAt != nil]
+	}
+	s.activity(r, &veh, "vehicle.update", "%s%s", onVehicle(veh), change)
 	d := toVehicleDTO(veh)
 	d.Access = levelOwner.String()
 	httpx.JSON(w, http.StatusOK, d)
@@ -265,9 +271,18 @@ func (s *Server) handleDeleteVehicle(w http.ResponseWriter, r *http.Request) {
 		notFound(w)
 		return
 	}
-	if _, ok := s.requireVehicle(w, r, id, levelOwner); !ok {
+	acc, ok := s.requireVehicle(w, r, id, levelOwner)
+	if !ok {
 		return
 	}
+	// Counted before the delete: the records go with the vehicle.
+	records := s.nameOf(r, `SELECT printf('%d fill-ups, %d service, %d upgrades, %d expenses, %d documents, %d reminders',
+		(SELECT COUNT(*) FROM fuel_logs WHERE vehicle_id = ?1),
+		(SELECT COUNT(*) FROM service_records WHERE vehicle_id = ?1),
+		(SELECT COUNT(*) FROM upgrades WHERE vehicle_id = ?1),
+		(SELECT COUNT(*) FROM expenses WHERE vehicle_id = ?1),
+		(SELECT COUNT(*) FROM documents WHERE vehicle_id = ?1),
+		(SELECT COUNT(*) FROM reminders WHERE vehicle_id = ?1))`, id)
 	// Collect files first: the cascade removes rows, not files.
 	atts, err := s.db.R.ListVehicleAttachments(r.Context(), store.ListVehicleAttachmentsParams{VehicleID: id, UserID: uid(r)})
 	if err != nil {
@@ -294,5 +309,6 @@ func (s *Server) handleDeleteVehicle(w http.ResponseWriter, r *http.Request) {
 	for _, f := range docFiles {
 		s.removeFiles(f.StorageKey)
 	}
+	s.activity(r, &store.Vehicle{Year: acc.Vehicle.Year, Make: acc.Vehicle.Make, Model: acc.Vehicle.Model}, "vehicle.delete", "%s with %s", onVehicle(acc.Vehicle), records)
 	w.WriteHeader(http.StatusNoContent)
 }

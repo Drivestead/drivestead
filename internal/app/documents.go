@@ -275,6 +275,7 @@ func (s *Server) handleCreateDocument(w http.ResponseWriter, r *http.Request) {
 		s.dbErr(w, r, err)
 		return
 	}
+	s.activity(r, &acc.Vehicle, "document.create", "document %d (%s) on %s", d.ID, d.DocType, onVehicle(acc.Vehicle))
 	dto, err := s.toDocumentDTO(r.Context(), d, acc, principal(r).User)
 	if err != nil {
 		s.dbErr(w, r, err)
@@ -321,6 +322,7 @@ func (s *Server) handleUpdateDocument(w http.ResponseWriter, r *http.Request) {
 		s.dbErr(w, r, err)
 		return
 	}
+	s.activity(r, &acc.Vehicle, "document.update", "document %d (%s) on %s", d.ID, d.DocType, onVehicle(acc.Vehicle))
 	if renewed {
 		if err := s.db.W.SetDocumentEmailNotified(r.Context(), store.SetDocumentEmailNotifiedParams{ID: d.ID}); err != nil {
 			s.dbErr(w, r, err)
@@ -363,6 +365,7 @@ func (s *Server) handleDeleteDocument(w http.ResponseWriter, r *http.Request) {
 	for _, f := range files {
 		s.removeFiles(f.StorageKey)
 	}
+	s.activity(r, &acc.Vehicle, "document.delete", "document %d (%s) with %d files on %s", d.ID, d.DocType, len(files), onVehicle(acc.Vehicle))
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -421,6 +424,7 @@ func (s *Server) handleUploadDocumentFile(w http.ResponseWriter, r *http.Request
 		s.dbErr(w, r, err)
 		return
 	}
+	s.activity(r, &acc.Vehicle, "document_file.add", "file %d, document %d on %s", f.ID, d.ID, onVehicle(acc.Vehicle))
 	httpx.JSON(w, http.StatusCreated, toDocumentFileDTO(f))
 }
 
@@ -466,5 +470,6 @@ func (s *Server) handleDeleteDocumentFile(w http.ResponseWriter, r *http.Request
 		return
 	}
 	s.removeFiles(f.StorageKey)
+	s.activity(r, &acc.Vehicle, "document_file.delete", "file %d, document %d on %s", f.ID, f.DocumentID, onVehicle(acc.Vehicle))
 	w.WriteHeader(http.StatusNoContent)
 }

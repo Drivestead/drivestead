@@ -269,6 +269,7 @@ func (s *Server) handleCreateReminder(w http.ResponseWriter, r *http.Request) {
 		s.dbErr(w, r, err)
 		return
 	}
+	s.activity(r, &acc.Vehicle, "reminder.create", "reminder %d (%s) on %s", rem.ID, rem.Title, onVehicle(acc.Vehicle))
 	s.respondReminder(w, r, http.StatusCreated, rem, acc.Level)
 }
 
@@ -322,6 +323,7 @@ func (s *Server) handleUpdateReminder(w http.ResponseWriter, r *http.Request) {
 		s.dbErr(w, r, err)
 		return
 	}
+	s.activity(r, &acc.Vehicle, "reminder.update", "reminder %d (%s) on %s", rem.ID, rem.Title, onVehicle(acc.Vehicle))
 	// An edit starts a fresh notice cycle for email as well as push.
 	if err := s.db.W.SetReminderEmailNotified(r.Context(), store.SetReminderEmailNotifiedParams{ID: rem.ID}); err != nil {
 		s.dbErr(w, r, err)
@@ -388,6 +390,7 @@ func (s *Server) handleCompleteReminder(w http.ResponseWriter, r *http.Request) 
 		s.dbErr(w, r, err)
 		return
 	}
+	s.activity(r, &acc.Vehicle, "reminder.complete", "reminder %d (%s) on %s", rem.ID, rem.Title, onVehicle(acc.Vehicle))
 	rem, err = s.db.R.GetReminder(r.Context(), store.GetReminderParams{ID: id, UserID: userID})
 	if err != nil {
 		s.dbErr(w, r, err)
@@ -447,6 +450,7 @@ func (s *Server) handleDeleteReminder(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	title := s.nameOf(r, "SELECT title FROM reminders WHERE id = ? AND user_id = ?", id, acc.OwnerID())
 	n, err := s.db.W.DeleteReminder(r.Context(), store.DeleteReminderParams{ID: id, UserID: acc.OwnerID()})
 	if err != nil {
 		s.dbErr(w, r, err)
@@ -456,5 +460,6 @@ func (s *Server) handleDeleteReminder(w http.ResponseWriter, r *http.Request) {
 		notFound(w)
 		return
 	}
+	s.activity(r, &acc.Vehicle, "reminder.delete", "reminder %d (%s) on %s", id, title, onVehicle(acc.Vehicle))
 	w.WriteHeader(http.StatusNoContent)
 }

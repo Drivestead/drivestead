@@ -96,14 +96,16 @@ func TestAuditLogUsesResolvedClientIP(t *testing.T) {
 		t.Fatalf("bad login status %d", st)
 	}
 	_, b := admin.do("GET", "/api/admin/audit", nil)
-	var entries []struct {
-		IP *string `json:"ip"`
+	var page struct {
+		Events []struct {
+			IP *string `json:"ip"`
+		} `json:"events"`
 	}
-	if err := json.Unmarshal(b, &entries); err != nil {
+	if err := json.Unmarshal(b, &page); err != nil {
 		t.Fatalf("%v: %s", err, b)
 	}
 	found := false
-	for _, e := range entries {
+	for _, e := range page.Events {
 		if e.IP != nil && *e.IP == "6.6.6.6" {
 			t.Fatalf("spoofed IP recorded: %s", b)
 		}

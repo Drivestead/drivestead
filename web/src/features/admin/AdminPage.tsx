@@ -13,6 +13,7 @@ import { Dialog, useConfirm } from "@/components/ui/dialog";
 import { Checkbox, Input, Select } from "@/components/ui/input";
 import { Badge, ErrorBox, Field, Loading, Notice, PageHeader, Tabs } from "@/components/ui/misc";
 import { StepUpProvider } from "./StepUp";
+import { AuditTab } from "./AuditLog";
 import { ProxyTab } from "./ProxyCheck";
 import { SystemTab } from "./SystemStats";
 import { VehicleAccessForm, vehicleAccessLabel } from "./VehicleAccess";
@@ -1129,47 +1130,6 @@ function OnDemandBackupCards() {
           <Button variant="destructive" className="justify-self-start" disabled={busy} onClick={() => fileRef.current?.click()}><Upload /> Restore from file…</Button>
         </CardContent>
       </Card>
-    </>
-  );
-}
-
-// ---------- Audit ----------
-
-type AuditEvent = {
-  id: number; user_id: number | null; username: string | null; username_attempted: string | null;
-  event: string; detail: string | null; ip: string | null; user_agent: string | null; created_at: number;
-};
-
-function AuditTab() {
-  const events = useQuery({ queryKey: ["admin", "audit"], queryFn: () => get<AuditEvent[]>("api/admin/audit") });
-  const [filter, setFilter] = React.useState("");
-  if (events.isLoading) return <Loading />;
-  if (events.error) return <ErrorBox error={events.error} />;
-  const f = filter.toLowerCase();
-  const list = events.data!.filter((e) => !f || [e.event, e.username, e.username_attempted, e.ip, e.detail].some((x) => x?.toLowerCase().includes(f)));
-  const bad = (ev: string) => /fail|lock|denied|reject/.test(ev);
-  return (
-    <>
-      <Input className="mb-3 max-w-sm" placeholder="Filter by event, user or IP" value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Filter audit log" />
-      <div className="overflow-x-auto rounded-lg border">
-        <table className="w-full text-sm">
-          <thead className="bg-muted/50 text-left text-xs uppercase text-muted-foreground">
-            <tr><th className="p-2">Time</th><th className="p-2">Event</th><th className="p-2">User</th><th className="p-2">IP</th><th className="hidden p-2 md:table-cell">Detail</th></tr>
-          </thead>
-          <tbody className="divide-y">
-            {list.map((e) => (
-              <tr key={e.id}>
-                <td className="whitespace-nowrap p-2">{dateTime(e.created_at)}</td>
-                <td className="p-2"><Badge variant={bad(e.event) ? "destructive" : "secondary"}>{e.event}</Badge></td>
-                <td className="p-2">{e.username ?? e.username_attempted ?? "—"}</td>
-                <td className="p-2 font-mono text-xs">{e.ip ?? "—"}</td>
-                <td className="hidden p-2 text-muted-foreground md:table-cell">{e.detail ?? ""}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <p className="mt-2 text-xs text-muted-foreground">Showing the latest 500 security events.</p>
     </>
   );
 }

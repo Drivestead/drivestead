@@ -577,8 +577,9 @@ func (s *Server) handleImportCommit(w http.ResponseWriter, r *http.Request) {
 		s.importErr(w, r, err)
 		return
 	}
-	s.audit(r, &u.ID, u.Username, "import_committed",
-		fmt.Sprintf("batch %d from %s: %d fuel, %d service, %d upgrades", batch.ID, batch.Source, batch.FuelCount, batch.ServiceCount, batch.UpgradeCount))
+	s.auditVehicle(r, &u.ID, u.Username, "import_committed",
+		fmt.Sprintf("batch %d from %s: %d fuel, %d service, %d upgrades", batch.ID, batch.Source, batch.FuelCount, batch.ServiceCount, batch.UpgradeCount),
+		s.importVehicle(r, u.ID, batch.ID))
 	httpx.JSON(w, http.StatusCreated, map[string]any{"batch": batch, "counts": pi.counts})
 }
 
@@ -700,6 +701,8 @@ func (s *Server) handleUndoImport(w http.ResponseWriter, r *http.Request) {
 		keys             []string
 		nFuel, nSvc, nUp int64
 	)
+	// Looked up before the undo removes the rows.
+	vehicle := s.importVehicle(r, u.ID, id)
 	err := s.db.Tx(r.Context(), func(q *store.Queries) error {
 		b, err := q.GetImportBatch(r.Context(), store.GetImportBatchParams{ID: id, UserID: u.ID})
 		if err != nil {
@@ -743,7 +746,7 @@ func (s *Server) handleUndoImport(w http.ResponseWriter, r *http.Request) {
 	for _, k := range keys {
 		s.removeFiles(k)
 	}
-	s.audit(r, &u.ID, u.Username, "import_undone", fmt.Sprintf("batch %d: removed %d fuel, %d service, %d upgrades", id, nFuel, nSvc, nUp))
+	s.auditVehicle(r, &u.ID, u.Username, "import_undone", fmt.Sprintf("batch %d: removed %d fuel, %d service, %d upgrades", id, nFuel, nSvc, nUp), vehicle)
 	httpx.JSON(w, http.StatusOK, map[string]any{"removed": map[string]int64{"fuel": nFuel, "service": nSvc, "upgrades": nUp}})
 }
 

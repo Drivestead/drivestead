@@ -362,6 +362,9 @@ func (s *Server) handleAdminDeleteUser(w http.ResponseWriter, r *http.Request) {
 	}
 	// One transaction, so a refused or failed delete keeps every record.
 	err = s.db.Tx(r.Context(), func(q *store.Queries) error {
+		if err := q.NameAuthEvents(r.Context(), store.NameAuthEventsParams{Name: &target.Username, UserID: &id}); err != nil {
+			return err
+		}
 		if err := q.DeleteUserReminders(r.Context(), id); err != nil {
 			return err
 		}

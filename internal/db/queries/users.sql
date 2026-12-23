@@ -120,16 +120,85 @@ SELECT * FROM user_identities WHERE user_id = ? ORDER BY id;
 DELETE FROM user_identities WHERE id = @id AND user_id = @user_id;
 
 -- name: InsertAuthEvent :exec
-INSERT INTO auth_events (user_id, username_attempted, event, detail, ip, user_agent, created_at)
-VALUES (?, ?, ?, ?, ?, ?, ?);
+INSERT INTO auth_events (user_id, username_attempted, event, detail, ip, user_agent, created_at, vehicle_id, vehicle_name)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
 
--- name: ListAuthEvents :many
+-- One page of the audit log, newest first. A zero or empty filter is off.
+-- "activity" is every "<record>.<action>" event plus the two import events;
+-- "security" is everything else. A deleted user or vehicle has no id any
+-- more, so it is filtered by the name kept on the entry.
+-- name: ListAuditEvents :many
 SELECT auth_events.*, users.username AS username
 FROM auth_events LEFT JOIN users ON users.id = auth_events.user_id
-ORDER BY auth_events.id DESC LIMIT ?;
+WHERE (CAST(@before_id AS INTEGER) = 0 OR auth_events.id < CAST(@before_id AS INTEGER))
+  AND (CAST(@category AS TEXT) = ''
+    OR (CAST(@category AS TEXT) = 'activity') =
+       (instr(auth_events.event, '.') > 0 OR auth_events.event IN ('import_committed', 'import_undone')))
+  AND (CAST(@by_user_id AS INTEGER) = 0 OR auth_events.user_id = CAST(@by_user_id AS INTEGER))
+  AND (CAST(@by_user_name AS TEXT) = ''
+    OR (auth_events.user_id IS NULL AND auth_events.username_attempted = CAST(@by_user_name AS TEXT)))
+  AND (CAST(@by_vehicle_id AS INTEGER) = 0 OR auth_events.vehicle_id = CAST(@by_vehicle_id AS INTEGER))
+  AND (CAST(@by_vehicle_name AS TEXT) = ''
+    OR (auth_events.vehicle_id IS NULL AND auth_events.vehicle_name = CAST(@by_vehicle_name AS TEXT)))
+  AND (CAST(@search AS TEXT) = ''
+    OR instr(lower(auth_events.event || ' ' || coalesce(users.username, auth_events.username_attempted, '') || ' ' ||
+         coalesce(auth_events.ip, '') || ' ' || coalesce(auth_events.detail, '') || ' ' ||
+         coalesce(auth_events.vehicle_name, '')), lower(CAST(@search AS TEXT))) > 0)
+ORDER BY auth_events.id DESC LIMIT @page_size;
 
--- name: PruneAuthEvents :exec
+-- Names for the user filter: accounts with entries, then names that only
+-- survive on the entries of deleted accounts. Failed sign-ins are left out,
+-- so names that strangers typed don't fill the list.
+-- name: ListAuditUsers :many
+SELECT DISTINCT auth_events.user_id,
+  CAST(coalesce(users.username, auth_events.username_attempted, '') AS TEXT) AS name
+FROM auth_events LEFT JOIN users ON users.id = auth_events.user_id
+WHERE auth_events.user_id IS NOT NULL
+   OR (auth_events.username_attempted IS NOT NULL
+       AND auth_events.event NOT IN ('login_fail', 'sso_fail', 'setup_token_invalid', 'locked'))
+ORDER BY name
+LIMIT 500;
+
+-- name: ListAuditVehicles :many
+SELECT DISTINCT auth_events.vehicle_id,
+  CAST(coalesce(
+    CASE WHEN vehicles.id IS NULL THEN auth_events.vehicle_name
+         ELSE trim(coalesce(vehicles.year || ' ', '') || vehicles.make || ' ' || vehicles.model) END, '') AS TEXT) AS name
+FROM auth_events LEFT JOIN vehicles ON vehicles.id = auth_events.vehicle_id
+WHERE auth_events.vehicle_id IS NOT NULL OR auth_events.vehicle_name IS NOT NULL
+ORDER BY name
+LIMIT 500;
+
+-- Before an account is deleted: keep its name on entries that only had its id.
+-- name: NameAuthEvents :exec
+UPDATE auth_events SET username_attempted = @name
+WHERE user_id = @user_id AND username_attempted IS NULL;
+
+-- name: PruneAuthEvents :execrows
 DELETE FROM auth_events WHERE created_at < ?;
+
+-- name: CountAuthEvents :one
+SELECT COUNT(*) FROM auth_events;
+
+-- name: CountRecentSecurityEvents :one
+SELECT COUNT(*) FROM auth_events
+WHERE created_at >= ? AND instr(event, '.') = 0 AND event NOT IN ('import_committed', 'import_undone');
+
+-- Enforces the size limit: everyday entries go first (deletions after other
+-- changes), then security events older than protected_since. Newer security
+-- events are never removed for size.
+-- name: TrimAuthEvents :execrows
+DELETE FROM auth_events WHERE id IN (
+  SELECT e.id FROM auth_events e
+  WHERE instr(e.event, '.') > 0 OR e.event IN ('import_committed', 'import_undone')
+     OR e.created_at < CAST(@protected_since AS INTEGER)
+  ORDER BY CASE
+      WHEN e.event LIKE '%.delete' THEN 1
+      WHEN instr(e.event, '.') > 0 OR e.event IN ('import_committed', 'import_undone') THEN 0
+      ELSE 2 END,
+    e.id
+  LIMIT @excess
+);
 
 -- name: SetDefaultVehicle :exec
 UPDATE users SET default_vehicle_id = @default_vehicle_id, updated_at = @now WHERE id = @id;

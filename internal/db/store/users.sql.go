@@ -20,6 +20,29 @@ func (q *Queries) CountActiveAdmins(ctx context.Context) (int64, error) {
 	return count, err
 }
 
+const countAuthEvents = `-- name: CountAuthEvents :one
+SELECT COUNT(*) FROM auth_events
+`
+
+func (q *Queries) CountAuthEvents(ctx context.Context) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countAuthEvents)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const countRecentSecurityEvents = `-- name: CountRecentSecurityEvents :one
+SELECT COUNT(*) FROM auth_events
+WHERE created_at >= ? AND instr(event, '.') = 0 AND event NOT IN ('import_committed', 'import_undone')
+`
+
+func (q *Queries) CountRecentSecurityEvents(ctx context.Context, createdAt int64) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countRecentSecurityEvents, createdAt)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const countUnusedRecoveryCodes = `-- name: CountUnusedRecoveryCodes :one
 SELECT count(*) FROM recovery_codes WHERE user_id = ? AND used_at IS NULL
 `
@@ -311,8 +334,8 @@ func (q *Queries) GetUserByUsername(ctx context.Context, username string) (User,
 }
 
 const insertAuthEvent = `-- name: InsertAuthEvent :exec
-INSERT INTO auth_events (user_id, username_attempted, event, detail, ip, user_agent, created_at)
-VALUES (?, ?, ?, ?, ?, ?, ?)
+INSERT INTO auth_events (user_id, username_attempted, event, detail, ip, user_agent, created_at, vehicle_id, vehicle_name)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
 `
 
 type InsertAuthEventParams struct {
@@ -323,6 +346,8 @@ type InsertAuthEventParams struct {
 	Ip                *string
 	UserAgent         *string
 	CreatedAt         int64
+	VehicleID         *int64
+	VehicleName       *string
 }
 
 func (q *Queries) InsertAuthEvent(ctx context.Context, arg InsertAuthEventParams) error {
@@ -334,6 +359,8 @@ func (q *Queries) InsertAuthEvent(ctx context.Context, arg InsertAuthEventParams
 		arg.Ip,
 		arg.UserAgent,
 		arg.CreatedAt,
+		arg.VehicleID,
+		arg.VehicleName,
 	)
 	return err
 }
@@ -353,13 +380,38 @@ func (q *Queries) InsertRecoveryCode(ctx context.Context, arg InsertRecoveryCode
 	return err
 }
 
-const listAuthEvents = `-- name: ListAuthEvents :many
-SELECT auth_events.id, auth_events.user_id, auth_events.username_attempted, auth_events.event, auth_events.detail, auth_events.ip, auth_events.user_agent, auth_events.created_at, users.username AS username
+const listAuditEvents = `-- name: ListAuditEvents :many
+SELECT auth_events.id, auth_events.user_id, auth_events.username_attempted, auth_events.event, auth_events.detail, auth_events.ip, auth_events.user_agent, auth_events.created_at, auth_events.vehicle_id, auth_events.vehicle_name, users.username AS username
 FROM auth_events LEFT JOIN users ON users.id = auth_events.user_id
-ORDER BY auth_events.id DESC LIMIT ?
+WHERE (CAST(?1 AS INTEGER) = 0 OR auth_events.id < CAST(?1 AS INTEGER))
+  AND (CAST(?2 AS TEXT) = ''
+    OR (CAST(?2 AS TEXT) = 'activity') =
+       (instr(auth_events.event, '.') > 0 OR auth_events.event IN ('import_committed', 'import_undone')))
+  AND (CAST(?3 AS INTEGER) = 0 OR auth_events.user_id = CAST(?3 AS INTEGER))
+  AND (CAST(?4 AS TEXT) = ''
+    OR (auth_events.user_id IS NULL AND auth_events.username_attempted = CAST(?4 AS TEXT)))
+  AND (CAST(?5 AS INTEGER) = 0 OR auth_events.vehicle_id = CAST(?5 AS INTEGER))
+  AND (CAST(?6 AS TEXT) = ''
+    OR (auth_events.vehicle_id IS NULL AND auth_events.vehicle_name = CAST(?6 AS TEXT)))
+  AND (CAST(?7 AS TEXT) = ''
+    OR instr(lower(auth_events.event || ' ' || coalesce(users.username, auth_events.username_attempted, '') || ' ' ||
+         coalesce(auth_events.ip, '') || ' ' || coalesce(auth_events.detail, '') || ' ' ||
+         coalesce(auth_events.vehicle_name, '')), lower(CAST(?7 AS TEXT))) > 0)
+ORDER BY auth_events.id DESC LIMIT ?8
 `
 
-type ListAuthEventsRow struct {
+type ListAuditEventsParams struct {
+	BeforeID      int64
+	Category      string
+	ByUserID      int64
+	ByUserName    string
+	ByVehicleID   int64
+	ByVehicleName string
+	Search        string
+	PageSize      int64
+}
+
+type ListAuditEventsRow struct {
 	ID                int64
 	UserID            *int64
 	UsernameAttempted *string
@@ -368,18 +420,33 @@ type ListAuthEventsRow struct {
 	Ip                *string
 	UserAgent         *string
 	CreatedAt         int64
+	VehicleID         *int64
+	VehicleName       *string
 	Username          *string
 }
 
-func (q *Queries) ListAuthEvents(ctx context.Context, limit int64) ([]ListAuthEventsRow, error) {
-	rows, err := q.db.QueryContext(ctx, listAuthEvents, limit)
+// One page of the audit log, newest first. A zero or empty filter is off.
+// "activity" is every "<record>.<action>" event plus the two import events;
+// "security" is everything else. A deleted user or vehicle has no id any
+// more, so it is filtered by the name kept on the entry.
+func (q *Queries) ListAuditEvents(ctx context.Context, arg ListAuditEventsParams) ([]ListAuditEventsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listAuditEvents,
+		arg.BeforeID,
+		arg.Category,
+		arg.ByUserID,
+		arg.ByUserName,
+		arg.ByVehicleID,
+		arg.ByVehicleName,
+		arg.Search,
+		arg.PageSize,
+	)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []ListAuthEventsRow{}
+	items := []ListAuditEventsRow{}
 	for rows.Next() {
-		var i ListAuthEventsRow
+		var i ListAuditEventsRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.UserID,
@@ -389,8 +456,91 @@ func (q *Queries) ListAuthEvents(ctx context.Context, limit int64) ([]ListAuthEv
 			&i.Ip,
 			&i.UserAgent,
 			&i.CreatedAt,
+			&i.VehicleID,
+			&i.VehicleName,
 			&i.Username,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listAuditUsers = `-- name: ListAuditUsers :many
+SELECT DISTINCT auth_events.user_id,
+  CAST(coalesce(users.username, auth_events.username_attempted, '') AS TEXT) AS name
+FROM auth_events LEFT JOIN users ON users.id = auth_events.user_id
+WHERE auth_events.user_id IS NOT NULL
+   OR (auth_events.username_attempted IS NOT NULL
+       AND auth_events.event NOT IN ('login_fail', 'sso_fail', 'setup_token_invalid', 'locked'))
+ORDER BY name
+LIMIT 500
+`
+
+type ListAuditUsersRow struct {
+	UserID *int64
+	Name   string
+}
+
+// Names for the user filter: accounts with entries, then names that only
+// survive on the entries of deleted accounts. Failed sign-ins are left out,
+// so names that strangers typed don't fill the list.
+func (q *Queries) ListAuditUsers(ctx context.Context) ([]ListAuditUsersRow, error) {
+	rows, err := q.db.QueryContext(ctx, listAuditUsers)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListAuditUsersRow{}
+	for rows.Next() {
+		var i ListAuditUsersRow
+		if err := rows.Scan(&i.UserID, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listAuditVehicles = `-- name: ListAuditVehicles :many
+SELECT DISTINCT auth_events.vehicle_id,
+  CAST(coalesce(
+    CASE WHEN vehicles.id IS NULL THEN auth_events.vehicle_name
+         ELSE trim(coalesce(vehicles.year || ' ', '') || vehicles.make || ' ' || vehicles.model) END, '') AS TEXT) AS name
+FROM auth_events LEFT JOIN vehicles ON vehicles.id = auth_events.vehicle_id
+WHERE auth_events.vehicle_id IS NOT NULL OR auth_events.vehicle_name IS NOT NULL
+ORDER BY name
+LIMIT 500
+`
+
+type ListAuditVehiclesRow struct {
+	VehicleID *int64
+	Name      string
+}
+
+func (q *Queries) ListAuditVehicles(ctx context.Context) ([]ListAuditVehiclesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listAuditVehicles)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListAuditVehiclesRow{}
+	for rows.Next() {
+		var i ListAuditVehiclesRow
+		if err := rows.Scan(&i.VehicleID, &i.Name); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -504,13 +654,32 @@ func (q *Queries) MarkEmailVerified(ctx context.Context, arg MarkEmailVerifiedPa
 	return err
 }
 
-const pruneAuthEvents = `-- name: PruneAuthEvents :exec
+const nameAuthEvents = `-- name: NameAuthEvents :exec
+UPDATE auth_events SET username_attempted = ?1
+WHERE user_id = ?2 AND username_attempted IS NULL
+`
+
+type NameAuthEventsParams struct {
+	Name   *string
+	UserID *int64
+}
+
+// Before an account is deleted: keep its name on entries that only had its id.
+func (q *Queries) NameAuthEvents(ctx context.Context, arg NameAuthEventsParams) error {
+	_, err := q.db.ExecContext(ctx, nameAuthEvents, arg.Name, arg.UserID)
+	return err
+}
+
+const pruneAuthEvents = `-- name: PruneAuthEvents :execrows
 DELETE FROM auth_events WHERE created_at < ?
 `
 
-func (q *Queries) PruneAuthEvents(ctx context.Context, createdAt int64) error {
-	_, err := q.db.ExecContext(ctx, pruneAuthEvents, createdAt)
-	return err
+func (q *Queries) PruneAuthEvents(ctx context.Context, createdAt int64) (int64, error) {
+	result, err := q.db.ExecContext(ctx, pruneAuthEvents, createdAt)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const setDefaultVehicle = `-- name: SetDefaultVehicle :exec
@@ -592,6 +761,36 @@ type SetUserRoleParams struct {
 // both pass it.
 func (q *Queries) SetUserRole(ctx context.Context, arg SetUserRoleParams) (int64, error) {
 	result, err := q.db.ExecContext(ctx, setUserRole, arg.Role, arg.Now, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const trimAuthEvents = `-- name: TrimAuthEvents :execrows
+DELETE FROM auth_events WHERE id IN (
+  SELECT e.id FROM auth_events e
+  WHERE instr(e.event, '.') > 0 OR e.event IN ('import_committed', 'import_undone')
+     OR e.created_at < CAST(?1 AS INTEGER)
+  ORDER BY CASE
+      WHEN e.event LIKE '%.delete' THEN 1
+      WHEN instr(e.event, '.') > 0 OR e.event IN ('import_committed', 'import_undone') THEN 0
+      ELSE 2 END,
+    e.id
+  LIMIT ?2
+)
+`
+
+type TrimAuthEventsParams struct {
+	ProtectedSince int64
+	Excess         int64
+}
+
+// Enforces the size limit: everyday entries go first (deletions after other
+// changes), then security events older than protected_since. Newer security
+// events are never removed for size.
+func (q *Queries) TrimAuthEvents(ctx context.Context, arg TrimAuthEventsParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, trimAuthEvents, arg.ProtectedSince, arg.Excess)
 	if err != nil {
 		return 0, err
 	}

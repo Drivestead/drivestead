@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"slices"
 	"strconv"
@@ -90,6 +91,7 @@ func (s *Server) handleCreateServiceType(w http.ResponseWriter, r *http.Request)
 		s.dbErr(w, r, err)
 		return
 	}
+	s.activity(r, nil, "service_type.create", "%q", t.Name)
 	httpx.JSON(w, http.StatusCreated, serviceTypeDTO{t.ID, t.Name, false})
 }
 
@@ -126,6 +128,7 @@ func (s *Server) handleUpdateServiceType(w http.ResponseWriter, r *http.Request)
 		s.dbErr(w, r, err)
 		return
 	}
+	s.activity(r, nil, "service_type.update", "%q", t.Name)
 	httpx.JSON(w, http.StatusOK, serviceTypeDTO{t.ID, t.Name, t.ArchivedAt != nil})
 }
 
@@ -178,6 +181,7 @@ func (s *Server) handleDeleteServiceType(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	userID := uid(r)
+	name := s.nameOf(r, "SELECT name FROM service_types WHERE id = ? AND user_id = ?", id, userID)
 	n, err := s.db.W.DeleteUnusedServiceType(r.Context(), store.DeleteUnusedServiceTypeParams{ID: id, UserID: userID})
 	if err != nil {
 		s.dbErr(w, r, err)
@@ -191,6 +195,7 @@ func (s *Server) handleDeleteServiceType(w http.ResponseWriter, r *http.Request)
 		httpx.Error(w, http.StatusConflict, "this type is used by a service record or scheduled service; hide it instead")
 		return
 	}
+	s.activity(r, nil, "service_type.delete", "%q", name)
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -317,6 +322,11 @@ func (s *Server) handleCreateService(w http.ResponseWriter, r *http.Request) {
 		s.dbErr(w, r, err)
 		return
 	}
+	done := ""
+	if len(completed) > 0 {
+		done = fmt.Sprintf(", marked %d scheduled done", len(completed))
+	}
+	s.activity(r, &acc.Vehicle, "service.create", "service %d on %s, %s%s", id, onVehicle(acc.Vehicle), date, done)
 	rec, err := s.db.R.GetServiceRecord(r.Context(), store.GetServiceRecordParams{ID: id, UserID: userID})
 	if err != nil {
 		s.dbErr(w, r, err)
@@ -444,6 +454,7 @@ func (s *Server) handleUpdateService(w http.ResponseWriter, r *http.Request) {
 		s.dbErr(w, r, err)
 		return
 	}
+	s.activity(r, &acc.Vehicle, "service.update", "service %d on %s, %s", id, onVehicle(acc.Vehicle), date)
 	rec, err := s.db.R.GetServiceRecord(r.Context(), store.GetServiceRecordParams{ID: id, UserID: userID})
 	if err != nil {
 		s.dbErr(w, r, err)
@@ -469,6 +480,11 @@ func (s *Server) handleDeleteService(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	userID := acc.OwnerID()
+	cur, err := s.db.R.GetServiceRecord(r.Context(), store.GetServiceRecordParams{ID: id, UserID: userID})
+	if err != nil {
+		s.dbErr(w, r, err)
+		return
+	}
 	atts, err := s.db.R.ListServiceAttachments(r.Context(), store.ListServiceAttachmentsParams{ServiceRecordID: &id, UserID: userID})
 	if err != nil {
 		s.dbErr(w, r, err)
@@ -486,6 +502,7 @@ func (s *Server) handleDeleteService(w http.ResponseWriter, r *http.Request) {
 	for _, a := range atts {
 		s.removeFiles(a.StorageKey)
 	}
+	s.activity(r, &acc.Vehicle, "service.delete", "service %d (%s) on %s, %s", id, cur.TypeName, onVehicle(acc.Vehicle), cur.ServiceDate)
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -613,6 +630,7 @@ func (s *Server) handleCreateUpgrade(w http.ResponseWriter, r *http.Request) {
 		s.dbErr(w, r, err)
 		return
 	}
+	s.activity(r, &acc.Vehicle, "upgrade.create", "upgrade %d (%s) on %s", u.ID, u.Name, onVehicle(acc.Vehicle))
 	httpx.JSON(w, http.StatusCreated, toUpgradeDTO(u, acc, s.newNameCache(r.Context())))
 }
 
@@ -646,6 +664,7 @@ func (s *Server) handleUpdateUpgrade(w http.ResponseWriter, r *http.Request) {
 		s.dbErr(w, r, err)
 		return
 	}
+	s.activity(r, &acc.Vehicle, "upgrade.update", "upgrade %d (%s) on %s", u.ID, u.Name, onVehicle(acc.Vehicle))
 	httpx.JSON(w, http.StatusOK, toUpgradeDTO(u, acc, s.newNameCache(r.Context())))
 }
 
@@ -661,6 +680,7 @@ func (s *Server) handleDeleteUpgrade(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	userID := acc.OwnerID()
+	name := s.nameOf(r, "SELECT name FROM upgrades WHERE id = ? AND user_id = ?", id, userID)
 	atts, err := s.db.R.ListUpgradeAttachments(r.Context(), store.ListUpgradeAttachmentsParams{UpgradeID: &id, UserID: userID})
 	if err != nil {
 		s.dbErr(w, r, err)
@@ -678,6 +698,7 @@ func (s *Server) handleDeleteUpgrade(w http.ResponseWriter, r *http.Request) {
 	for _, a := range atts {
 		s.removeFiles(a.StorageKey)
 	}
+	s.activity(r, &acc.Vehicle, "upgrade.delete", "upgrade %d (%s) on %s", id, name, onVehicle(acc.Vehicle))
 	w.WriteHeader(http.StatusNoContent)
 }
 

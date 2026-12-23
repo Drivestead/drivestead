@@ -29,6 +29,8 @@ First public release.
 
 ### Added
 
+- The audit log records fill-ups, services, vehicles and other records being added, changed and deleted. It can be filtered by kind, user, vehicle and text, and exported as CSV.
+- Admins can choose how long the audit log is kept and set a maximum number of entries.
 - Vehicles with photos, fill-ups with fuel economy, service records, upgrades and other expenses.
 - Scheduled service and document reminders by email and push notification.
 - Dashboard, insights, scheduled email reports and a maintenance history PDF.

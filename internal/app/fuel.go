@@ -310,6 +310,7 @@ func (s *Server) handleCreateFuel(w http.ResponseWriter, r *http.Request) {
 		s.dbErr(w, r, err)
 		return
 	}
+	s.activity(r, &acc.Vehicle, "fuel.create", "fill-up %d on %s, %s", created.ID, onVehicle(acc.Vehicle), s.day(r, created.FilledAt))
 	d := toFuelDTO(created)
 	d.loggedBy = s.newNameCache(r.Context()).loggedBy(acc, created.CreatedBy)
 	httpx.JSON(w, http.StatusCreated, map[string]any{
@@ -387,6 +388,7 @@ func (s *Server) handleUpdateFuel(w http.ResponseWriter, r *http.Request) {
 		s.dbErr(w, r, err)
 		return
 	}
+	s.activity(r, &acc.Vehicle, "fuel.update", "fill-up %d on %s, %s", updated.ID, onVehicle(acc.Vehicle), s.day(r, updated.FilledAt))
 	d := toFuelDTO(updated)
 	d.loggedBy = s.newNameCache(r.Context()).loggedBy(acc, updated.CreatedBy)
 	httpx.JSON(w, http.StatusOK, map[string]any{
@@ -404,6 +406,11 @@ func (s *Server) handleDeleteFuel(w http.ResponseWriter, r *http.Request) {
 	ref, err := s.fuelRef(r.Context(), id)
 	acc, ok := s.requireRecord(w, r, ref, err, needChange)
 	if !ok {
+		return
+	}
+	cur, err := s.db.R.GetFuelLog(r.Context(), store.GetFuelLogParams{ID: id, UserID: acc.OwnerID()})
+	if err != nil {
+		s.dbErr(w, r, err)
 		return
 	}
 	// Receipt rows go with the fill-up (ON DELETE CASCADE); their files are
@@ -426,6 +433,7 @@ func (s *Server) handleDeleteFuel(w http.ResponseWriter, r *http.Request) {
 	for _, a := range atts {
 		s.removeFiles(a.StorageKey)
 	}
+	s.activity(r, &acc.Vehicle, "fuel.delete", "fill-up %d on %s, %s", id, onVehicle(acc.Vehicle), s.day(r, cur.FilledAt))
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -556,11 +564,13 @@ func (s *Server) handleDeleteStation(w http.ResponseWriter, r *http.Request) {
 		notFound(w)
 		return
 	}
+	name := s.nameOf(r, "SELECT name FROM fuel_stations WHERE id = ? AND user_id = ?", id, uid(r))
 	n, err := s.db.W.DeleteFuelStation(r.Context(), store.DeleteFuelStationParams{ID: id, UserID: uid(r)})
 	if err != nil || n == 0 {
 		notFound(w)
 		return
 	}
+	s.activity(r, nil, "station.delete", "saved station %q", name)
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -570,11 +580,13 @@ func (s *Server) handleDeleteGrade(w http.ResponseWriter, r *http.Request) {
 		notFound(w)
 		return
 	}
+	name := s.nameOf(r, "SELECT name FROM fuel_grades WHERE id = ? AND user_id = ?", id, uid(r))
 	n, err := s.db.W.DeleteFuelGrade(r.Context(), store.DeleteFuelGradeParams{ID: id, UserID: uid(r)})
 	if err != nil || n == 0 {
 		notFound(w)
 		return
 	}
+	s.activity(r, nil, "grade.delete", "saved fuel grade %q", name)
 	w.WriteHeader(http.StatusNoContent)
 }
 

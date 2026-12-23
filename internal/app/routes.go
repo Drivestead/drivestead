@@ -191,6 +191,10 @@ func (s *Server) routes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/admin/api-keys", admin(s.handleCreateAPIKey)) // step-up
 	mux.HandleFunc("DELETE /api/admin/api-keys/{id}", admin(s.handleRevokeAPIKey))
 	mux.HandleFunc("GET /api/admin/audit", admin(s.handleAuditLog))
+	mux.HandleFunc("GET /api/admin/audit/filters", admin(s.handleAuditFilters))
+	mux.HandleFunc("GET /api/admin/audit/settings", admin(s.handleGetAuditSettings))
+	mux.HandleFunc("PUT /api/admin/audit/settings", admin(s.handlePutAuditSettings)) // step-up
+	mux.HandleFunc("GET /api/admin/audit/export", admin(s.handleAuditExport))        // step-up
 	mux.HandleFunc("GET /api/admin/proxy-check", admin(s.handleProxyCheck))
 	mux.HandleFunc("GET /api/admin/system", admin(s.handleSystemStats))
 	mux.HandleFunc("POST /api/admin/system/integrity-check", admin(s.handleIntegrityCheck))
