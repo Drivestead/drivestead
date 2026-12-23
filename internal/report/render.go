@@ -104,6 +104,31 @@ func FormatValue(kind string, v *float64, u Units) string {
 	return number(*v, 0)
 }
 
+// EstimateNote explains the "~" in front of a value.
+const EstimateNote = "~ Estimated: miles between two odometer readings are spread evenly over the time between them."
+
+// display is FormatValue for one of a section's values: estimates are marked
+// and a missing cost per distance says why.
+func display(m Metric, v *float64, estimated []string, noFuel bool, u Units) string {
+	out := FormatValue(m.Kind, v, u)
+	switch {
+	case v == nil && noFuel && m.Kind == KindCostPerDistance:
+		out += " (no fuel logged)"
+	case v != nil && contains(estimated, m.Key):
+		out = "~" + out
+	}
+	return out
+}
+
+func (r Result) hasEstimate() bool {
+	for _, s := range r.sections() {
+		if len(s.Estimated)+len(s.PreviousEstimated) > 0 {
+			return true
+		}
+	}
+	return false
+}
+
 // Change describes cur against prev as a signed percentage ("+12%"), or ""
 // when there is nothing to compare.
 func Change(cur, prev *float64) string {
@@ -151,10 +176,10 @@ func (r Result) Text(appURL string) string {
 			if !ok {
 				continue
 			}
-			line := fmt.Sprintf("%-*s  %s", width, m.Label, FormatValue(m.Kind, v, r.Units))
+			line := fmt.Sprintf("%-*s  %s", width, m.Label, display(m, v, s.Estimated, s.NoFuel, r.Units))
 			if s.Previous != nil && !m.Snapshot {
 				p := s.Previous[m.Key]
-				line += "   (was " + FormatValue(m.Kind, p, r.Units)
+				line += "   (was " + display(m, p, s.PreviousEstimated, false, r.Units)
 				if ch := Change(v, p); ch != "" {
 					line += ", " + ch
 				}
@@ -168,6 +193,9 @@ func (r Result) Text(appURL string) string {
 		for _, a := range r.Attention {
 			b.WriteString("- " + a + "\n")
 		}
+	}
+	if r.hasEstimate() {
+		b.WriteString("\n" + EstimateNote + "\n")
 	}
 	if r.VehicleCount == 0 {
 		b.WriteString("\nThis report has no vehicles. Edit it in " + brand.Name + " to pick some.\n")
@@ -220,6 +248,7 @@ var htmlTmpl = template.Must(template.New("report").Parse(`<!DOCTYPE html>
 <h2 style="margin:0 0 8px;font-size:16px">Scheduled services needing attention</h2>
 <ul style="margin:0;padding-left:18px;font-size:14px;color:#374151">{{range .Attention}}<li style="margin:2px 0">{{.}}</li>{{end}}</ul>
 </td></tr>{{end}}
+{{if .Estimate}}<tr><td style="padding:12px 24px 0;font-size:12px;color:#6b7280">{{.Estimate}}</td></tr>{{end}}
 {{if .NoVehicles}}<tr><td style="padding:16px 24px 4px;font-size:14px;color:#374151">This report has no vehicles. Edit it in ` + brand.Name + ` to pick some.</td></tr>{{end}}
 <tr><td style="padding:16px 24px 20px;font-size:12px;color:#6b7280">
 {{if .URL}}<a href="{{.URL}}" style="color:#2563eb">Open ` + brand.Name + `</a> &middot; {{end}}You get this email because you scheduled this report. Change or turn it off under Reports.
@@ -234,10 +263,14 @@ func (r Result) HTML(appURL string) (string, error) {
 		Compare, NoVehicles         bool
 		Sections                    []htmlSection
 		Attention                   []string
+		Estimate                    string
 	}{Name: r.Name, Period: r.PeriodLabel + " (" + RangeLabel(mustDate(r.PeriodStart), mustDate(r.PeriodEnd)) + ")",
 		Previous: r.PreviousLabel, Compare: r.PreviousLabel != "", NoVehicles: r.VehicleCount == 0, Attention: r.Attention}
 	if strings.HasPrefix(appURL, "https://") || strings.HasPrefix(appURL, "http://") {
 		data.URL = appURL
+	}
+	if r.hasEstimate() {
+		data.Estimate = EstimateNote
 	}
 	for _, s := range r.sections() {
 		hs := htmlSection{Name: s.Name}
@@ -246,10 +279,10 @@ func (r Result) HTML(appURL string) (string, error) {
 			if !ok {
 				continue
 			}
-			row := htmlRow{Label: m.Label, Value: FormatValue(m.Kind, v, r.Units)}
+			row := htmlRow{Label: m.Label, Value: display(m, v, s.Estimated, s.NoFuel, r.Units)}
 			if s.Previous != nil && !m.Snapshot {
 				p := s.Previous[m.Key]
-				row.Previous = FormatValue(m.Kind, p, r.Units)
+				row.Previous = display(m, p, s.PreviousEstimated, false, r.Units)
 				row.Change = Change(v, p)
 			}
 			hs.Rows = append(hs.Rows, row)

@@ -348,6 +348,9 @@ export interface Dashboard {
     avg_price_per_unit?: number;
     cost_per_distance?: number;
     fuel_cost_per_distance?: number;
+    distance_estimated: boolean;
+    cost_estimated?: boolean;
+    no_fuel: boolean;
   };
   overall_economy: number | null;
   vehicles: {
@@ -485,6 +488,9 @@ export interface ReportSection {
   name: string;
   values: Record<string, number | null>;
   previous?: Record<string, number | null>;
+  estimated?: string[];
+  previous_estimated?: string[];
+  no_fuel?: boolean;
 }
 
 export interface ReportResult {

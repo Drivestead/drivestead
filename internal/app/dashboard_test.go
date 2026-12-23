@@ -51,3 +51,37 @@ func TestDashboardCostPerDistanceIgnoresPurchaseOdometer(t *testing.T) {
 		t.Errorf("fuel cost per distance = %v, want 0.1", v.Fuel)
 	}
 }
+
+// One service after a long gap must not put all the miles since the previous
+// reading into this year, and without fuel there is no cost per distance.
+func TestDashboardSplitsDistanceAfterGap(t *testing.T) {
+	h := newHarness(t)
+	h.user("admin", RoleAdmin)
+	bob := h.user("bob", RoleUser)
+	veh := bob.mustID("POST", "/api/vehicles", map[string]any{"make": "Testmake", "model": "Alpha", "odometer_unit": "mi"})
+	year := h.srv.now().UTC().Year()
+	typ := bob.mustID("POST", "/api/service-types", map[string]any{"name": "Made-up check"})
+	for _, r := range []struct {
+		date string
+		odo  int
+	}{{fmt.Sprintf("%d-01-01", year-1), 10_000}, {fmt.Sprintf("%d-01-01", year), 17_000}} {
+		bob.mustID("POST", fmt.Sprintf("/api/vehicles/%d/service", veh), map[string]any{
+			"service_date": r.date, "odometer": r.odo, "performed_by": "diy", "service_type_id": typ, "cost_cents": 4000})
+	}
+	st, b := bob.do("GET", "/api/dashboard", nil)
+	var d struct {
+		YTD struct {
+			Distance  float64  `json:"distance"`
+			Estimated bool     `json:"distance_estimated"`
+			Cost      *float64 `json:"cost_per_distance"`
+			NoFuel    bool     `json:"no_fuel"`
+		} `json:"ytd"`
+	}
+	if err := json.Unmarshal(b, &d); st != 200 || err != nil {
+		t.Fatalf("dashboard: %d %v %s", st, err, b)
+	}
+	// The reading is from January 1, so all the earlier miles were last year's.
+	if d.YTD.Distance != 0 || !d.YTD.Estimated || d.YTD.Cost != nil || !d.YTD.NoFuel {
+		t.Errorf("ytd = %+v", d.YTD)
+	}
+}
