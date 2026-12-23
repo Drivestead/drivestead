@@ -258,7 +258,34 @@ func TestVehicleSharingMatrix(t *testing.T) {
 	recBody := static(map[string]any{"category_id": tollCat, "amount_cents": 100, "interval_months": 12, "start_date": "2026-01-01"})
 	recID := fx.c["owner"].mustID("POST", p("/api/vehicles/%d/expense-recurrences", A), recBody("", 0))
 
+	warBody := func(field string, id int64) func(string, int) any {
+		b := map[string]any{"name": "Battery", "end_date": "2030-01-01"}
+		if field != "" {
+			b[field] = id
+		}
+		return static(b)
+	}
+	newWar := func(car int64, field string, id int64) int64 {
+		return fx.c["owner"].mustID("POST", p("/api/vehicles/%d/warranties", car), warBody(field, id)("", 0))
+	}
+	warLogger := newWar(A, "service_record_id", fx.loggerSvc)
+	warOwner := newWar(A, "service_record_id", fx.ownerSvc)
+	warB := newWar(B, "", 0)
+
 	rows := []matrixRow{
+		// Warranties follow the record they cover; vehicle-wide ones are the owner's.
+		{"GET", "/api/vehicles/{id}/warranties", p("/api/vehicles/%d/warranties", A), nil, nil, st(200, 200, 200, 404, 404, 404, 200, 200)},
+		{"GET", "/api/vehicles/{id}/warranties", p("/api/vehicles/%d/warranties", B), nil, nil, st(200, 404, 404, 404, 404, 404, 404, 404)},
+		{"POST", "/api/vehicles/{id}/warranties", p("/api/vehicles/%d/warranties", A), warBody("service_record_id", fx.loggerSvc), nil, st(201, 201, 403, 404, 404, 404, 403, 201)},
+		{"POST", "/api/vehicles/{id}/warranties", p("/api/vehicles/%d/warranties", A), warBody("service_record_id", fx.ownerSvc), nil, st(201, 403, 403, 404, 404, 404, 403, 403)},
+		{"POST", "/api/vehicles/{id}/warranties", p("/api/vehicles/%d/warranties", A), warBody("upgrade_id", fx.upg), nil, st(201, 403, 403, 404, 404, 404, 403, 403)},
+		{"POST", "/api/vehicles/{id}/warranties", p("/api/vehicles/%d/warranties", A), warBody("", 0), nil, st(201, 403, 403, 404, 404, 404, 403, 403)},
+		{"POST", "/api/vehicles/{id}/warranties", p("/api/vehicles/%d/warranties", B), warBody("", 0), nil, st(skip, 404, 404, 404, 404, 404, 403, 404)},
+		{"PUT", "/api/warranties/{id}", p("/api/warranties/%d", warLogger), warBody("service_record_id", fx.loggerSvc), nil, st(200, 200, 403, 404, 404, 404, 403, 200)},
+		{"PUT", "/api/warranties/{id}", p("/api/warranties/%d", warOwner), warBody("service_record_id", fx.loggerSvc), nil, st(skip, 403, 403, 404, 404, 404, 403, 403)},
+		{"PUT", "/api/warranties/{id}", p("/api/warranties/%d", warB), warBody("", 0), nil, st(skip, 404, 404, 404, 404, 404, 403, 404)},
+		{"DELETE", "/api/warranties/{id}", p("/api/warranties/%d", warOwner), nil, nil, st(skip, 403, 403, 404, 404, 404, 403, 403)},
+		{"DELETE", "/api/warranties/{id}", p("/api/warranties/%d", warB), nil, nil, st(skip, 404, 404, 404, 404, 404, 403, 404)},
 		// Vehicles.
 		{"GET", "/api/vehicles/{id}", p("/api/vehicles/%d", A), nil, nil, st(200, 200, 200, 404, 404, 404, 200, 200)},
 		{"GET", "/api/vehicles/{id}", p("/api/vehicles/%d", B), nil, nil, st(200, 404, 404, 404, 404, 404, 404, 404)},
@@ -423,6 +450,8 @@ func TestVehicleSharingMatrix(t *testing.T) {
 	// here with the test that covers them.
 	notVehicleScoped := map[string]string{
 		"GET /api/me":                      "identity only",
+		"GET /api/search":                  "TestSearch",
+		"GET /api/warranties":              "TestVehicleSharingLists",
 		"GET /api/vehicles":                "TestVehicleSharingLists",
 		"POST /api/vehicles":               "creates the caller's own vehicle",
 		"GET /api/fuel/defaults":           "TestVehicleSharingLists",
@@ -477,7 +506,8 @@ func TestVehicleSharingMatrix(t *testing.T) {
 func TestVehicleSharingLists(t *testing.T) {
 	fx := newShareFixture(t)
 	lists := []string{"/api/vehicles", "/api/dashboard", "/api/reminders", "/api/documents", "/api/fuel/defaults",
-		"/api/export/vehicles", "/api/export/fuel", "/api/export/service", "/api/export/upgrades", "/api/export/expenses", "/api/export/reminders"}
+		"/api/export/vehicles", "/api/export/fuel", "/api/export/service", "/api/export/upgrades", "/api/export/expenses", "/api/export/reminders",
+		"/api/warranties", "/api/export/warranties"}
 	secrets := []string{"Secret", "1234567", "12345.67", "2020-01-02"}
 	owner := fx.c["owner"]
 	cats := owner.expenses(fx.carA)
@@ -488,6 +518,8 @@ func TestVehicleSharingLists(t *testing.T) {
 		owner.mustID("POST", fmt.Sprintf("/api/vehicles/%d/expenses", e.car), map[string]any{
 			"category_id": cats.category(t, e.category), "expense_date": "2026-03-03", "amount_cents": 250, "vendor": e.note})
 	}
+	owner.mustID("POST", fmt.Sprintf("/api/vehicles/%d/warranties", fx.carA), map[string]any{"name": "Powertrain", "end_date": "2030-01-01"})
+	owner.mustID("POST", fmt.Sprintf("/api/vehicles/%d/warranties", fx.carB), map[string]any{"name": "SecretWarranty", "end_date": "2030-01-01"})
 	for _, actor := range []string{"logger", "viewer", "stranger", "revoked", "admin", "loggerRO"} {
 		for _, path := range lists {
 			st, body := fx.c[actor].do("GET", path, nil)
@@ -506,6 +538,9 @@ func TestVehicleSharingLists(t *testing.T) {
 			if path == "/api/fuel/defaults" {
 				shared = bytes.Contains(body, []byte(fmt.Sprintf(`"vehicle_id":%d`, fx.carA)))
 				wantShared = actor == "logger" || actor == "loggerRO"
+			}
+			if path == "/api/warranties" || path == "/api/export/warranties" {
+				shared = bytes.Contains(body, []byte("Powertrain"))
 			}
 			if path == "/api/reminders" || path == "/api/export/reminders" {
 				shared = bytes.Contains(body, []byte(`Oil`))

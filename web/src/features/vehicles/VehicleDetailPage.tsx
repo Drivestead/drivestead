@@ -26,12 +26,13 @@ import { Dialog, useConfirm } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Badge, EmptyState, ErrorBox, Field, Loading, Notice, PageHeader, Tabs } from "@/components/ui/misc";
 import { Attachments } from "./Attachments";
+import { useRecordWarranties, WarrantiesPanel } from "@/features/warranties/Warranties";
 import { DocumentsTab } from "@/features/documents/DocumentsTab";
 import { VehicleForm } from "./VehicleForm";
 import { HistoryButton } from "./HistoryDialog";
 import { BackLink } from "@/components/ui/back-link";
 
-type Tab = "overview" | "fuel" | "service" | "upgrades" | "expenses" | "schedule" | "documents" | "photos";
+type Tab = "overview" | "fuel" | "service" | "upgrades" | "expenses" | "schedule" | "warranties" | "documents" | "photos";
 const TABS: { value: Tab; label: string }[] = [
   { value: "overview", label: "Overview" },
   { value: "fuel", label: "Fuel" },
@@ -39,6 +40,7 @@ const TABS: { value: Tab; label: string }[] = [
   { value: "upgrades", label: "Upgrades" },
   { value: "expenses", label: "Expenses" },
   { value: "schedule", label: "Schedule" },
+  { value: "warranties", label: "Warranties" },
   { value: "documents", label: "Documents" },
   { value: "photos", label: "Photos" },
 ];
@@ -117,7 +119,7 @@ export function VehicleDetailPage() {
 
   const setTab = (t: Tab) => setParams(t === "overview" ? {} : { tab: t }, { replace: true });
   const remove = async () => {
-    if (!confirm(`Delete ${vehicleTitle(v)} and ALL of its fuel, service, upgrade, expense, reminder, document and photo records? This cannot be undone.`)) return;
+    if (!confirm(`Delete ${vehicleTitle(v)} and ALL of its fuel, service, upgrade, expense, reminder, warranty, document and photo records? This cannot be undone.`)) return;
     try {
       await del(`api/vehicles/${v.id}`);
       refresh();
@@ -163,6 +165,7 @@ export function VehicleDetailPage() {
       {tab === "upgrades" && <UpgradesTab v={v} />}
       {tab === "expenses" && <ExpensesTab v={v} />}
       {tab === "schedule" && <ScheduleTab v={v} />}
+      {tab === "warranties" && <WarrantiesPanel v={v} />}
       {tab === "documents" && <DocumentsTab v={v} />}
       {tab === "photos" && <Attachments vehicleId={v.id} kind="photo" allowCover={v.access === "owner"} canUpload={v.access === "owner"} />}
 
@@ -398,6 +401,7 @@ function ServiceTab({ v }: { v: Vehicle }) {
   const [err, setErr] = React.useState<unknown>(null);
   const remove = useDelete(setErr);
   const [view, setView] = useViewMode("vet-service-view");
+  const warranty = useRecordWarranties(v.id, "service_record_id");
   if (service.isLoading) return <Loading />;
   if (service.error) return <ErrorBox error={service.error} />;
   const records = service.data ?? [];
@@ -421,7 +425,7 @@ function ServiceTab({ v }: { v: Vehicle }) {
       r.odometer != null && `${num(r.odometer)} ${distanceLabel(v.odometer_unit)}`,
       r.performed_by === "diy" ? "DIY" : r.shop_name || "Shop",
     ].filter(Boolean).join(" · "),
-    note: <LoggedByNote r={r} />,
+    note: <><LoggedByNote r={r} />{warranty.lines(r.id)}</>,
     body: (
       <>
         {r.parts.length > 0 && (
@@ -436,7 +440,7 @@ function ServiceTab({ v }: { v: Vehicle }) {
     ),
     summary: [...r.parts.map((p) => p.name), r.notes].filter(Boolean).join(" · "),
     cost: money(r.cost_cents, user.currency),
-    actions: actions(r),
+    actions: <span className="flex">{r.can_edit && warranty.button(r.id)}{actions(r)}</span>,
   }));
 
   return (
@@ -452,6 +456,7 @@ function ServiceTab({ v }: { v: Vehicle }) {
       ) : (
         <EntryViews view={view} entries={entries} />
       )}
+      {warranty.dialog}
       <Dialog open={edit !== null} onClose={() => setEdit(null)} title={rec ? "Edit service" : "Log service"} wide>
         {edit !== null && (
           <>
@@ -490,6 +495,7 @@ function UpgradesTab({ v }: { v: Vehicle }) {
   const [viewing, setViewing] = React.useState<Upgrade | null>(null);
   const [err, setErr] = React.useState<unknown>(null);
   const [view, setView] = useViewMode("vet-upgrades-view");
+  const warranty = useRecordWarranties(v.id, "upgrade_id");
   const remove = useDelete(setErr);
   if (upgrades.isLoading) return <Loading />;
   if (upgrades.error) return <ErrorBox error={upgrades.error} />;
@@ -513,8 +519,9 @@ function UpgradesTab({ v }: { v: Vehicle }) {
     title: u.name,
     badge: <Badge variant={upgradeBadge[u.status]}>{u.status}</Badge>,
     details: [upgradeDetails(u), upgradeDates(u)].filter(Boolean).join(" · "),
+    note: warranty.lines(u.id),
     cost: money(u.cost_cents, user.currency),
-    actions: actions(u),
+    actions: <span className="flex">{u.can_edit && warranty.button(u.id)}{actions(u)}</span>,
   }));
 
   return (
@@ -532,6 +539,7 @@ function UpgradesTab({ v }: { v: Vehicle }) {
       ) : (
         <EntryViews view={view} entries={entries} />
       )}
+      {warranty.dialog}
       <Dialog open={edit !== null} onClose={() => setEdit(null)} title={up ? "Edit upgrade" : "Add upgrade"} wide>
         {edit !== null && (
           <>

@@ -281,11 +281,52 @@ test("maintenance history PDF", async () => {
   await expect(dialog()).toBeHidden();
 });
 
+test("add a warranty to a service record and a whole vehicle", async () => {
+  await openVehicle("Service");
+  await page.getByRole("button", { name: "Add warranty" }).first().click();
+  await dialog().getByLabel("What's covered").fill("E2E filter");
+  await dialog().getByLabel("Ends on").fill("2099-01-31");
+  await dialog().getByRole("button", { name: "Add warranty" }).click();
+  await expect(dialog()).toBeHidden();
+  await expect(page.getByText(/E2E filter: under warranty until/)).toBeVisible();
+
+  await openVehicle("Warranties");
+  await page.getByRole("button", { name: "Add warranty" }).click();
+  await dialog().getByLabel("What's covered").fill("E2E powertrain");
+  await dialog().getByLabel(/^Or at odometer/).fill("1650");
+  await dialog().getByRole("button", { name: "Add warranty" }).click();
+  await expect(dialog()).toBeHidden();
+  await expect(page.getByText("Ending soon")).toBeVisible();
+
+  await page.goto("/service?tab=warranties");
+  await expect(page.getByText("E2E filter", { exact: true })).toBeVisible();
+  await expect(page.getByText("E2E powertrain", { exact: true })).toBeVisible();
+});
+
+test("search finds records across vehicles", async () => {
+  await page.getByRole("link", { name: "Search", exact: true }).click();
+  await page.getByLabel("Search all vehicles").fill("fuel stop");
+  await expect(page.getByText("1 match")).toBeVisible();
+  await page.getByRole("link", { name: /Fill-up/ }).filter({ hasText: "E2E Fuel Stop" }).click();
+  await expect(page).toHaveURL(new RegExp(`/vehicles/${sharedId}\\?tab=fuel`));
+  await page.goBack();
+  await expect(page.getByLabel("Search all vehicles")).toHaveValue("fuel stop");
+});
+
 test("notification settings", async () => {
   // Turning them on needs a real push service, which this run can't reach.
   await page.goto("/settings");
   await tab("Preferences").click();
   await expect(page.getByRole("button", { name: "Turn on notifications" })).toBeEnabled();
+  // Each tick is saved at once.
+  const box = page.getByLabel("Warranty ending by push");
+  await expect(box).toBeChecked();
+  await box.click();
+  await expect(box).not.toBeChecked();
+  await page.reload();
+  await tab("Preferences").click();
+  await expect(page.getByLabel("Warranty ending by push")).not.toBeChecked();
+  await expect(page.getByLabel("Warranty ending by email")).toBeChecked();
 });
 
 test("add a passkey and sign in with it", async () => {
@@ -323,7 +364,7 @@ test("add a passkey and sign in with it", async () => {
 });
 
 test("the main pages load", async () => {
-  for (const path of ["/", "/vehicles", "/service", "/reports", "/insights", "/settings"]) {
+  for (const path of ["/", "/vehicles", "/service", "/service?tab=warranties", "/search", "/reports", "/insights", "/settings"]) {
     await page.goto(path);
     await expect(page.getByRole("heading").first()).toBeVisible();
     if (phone) {

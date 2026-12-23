@@ -70,6 +70,30 @@ func (s *Server) handleHistoryPDF(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	warranties, err := s.db.R.ListAccessibleWarranties(ctx, u.ID)
+	if err != nil {
+		s.dbErr(w, r, err)
+		return
+	}
+	// One line per warranty, under the record it covers.
+	serviceCover, upgradeCover := map[int64][]string{}, map[int64][]string{}
+	var wholeCover []string
+	for _, x := range warranties {
+		m := x.Warranty
+		if m.VehicleID != v.ID {
+			continue
+		}
+		line := "Warranty: " + m.Name + ", until " + warrantyEnd(m.EndDate, m.EndOdometer, v.OdometerUnit)
+		switch {
+		case m.ServiceRecordID != nil:
+			serviceCover[*m.ServiceRecordID] = append(serviceCover[*m.ServiceRecordID], line)
+		case m.UpgradeID != nil:
+			upgradeCover[*m.UpgradeID] = append(upgradeCover[*m.UpgradeID], line)
+		default:
+			wholeCover = append(wholeCover, line)
+		}
+	}
+
 	var odo int64
 	see := func(o *int64) {
 		if o != nil {
@@ -108,6 +132,7 @@ func (s *Server) handleHistoryPDF(w http.ResponseWriter, r *http.Request) {
 			}
 			e.details = append(e.details, line)
 		}
+		e.details = append(e.details, serviceCover[x.ID]...)
 		entries = append(entries, e)
 	}
 	var mods []historyEntry
@@ -128,6 +153,7 @@ func (s *Server) handleHistoryPDF(w http.ResponseWriter, r *http.Request) {
 		if b := strings.TrimSpace(sp(x.Brand) + " " + sp(x.PartNumber)); b != "" {
 			e.details = []string{b}
 		}
+		e.details = append(e.details, upgradeCover[x.ID]...)
 		mods = append(mods, e)
 	}
 	newestFirst := func(a, b historyEntry) int { return cmp.Compare(b.date, a.date) }
@@ -190,6 +216,15 @@ func (s *Server) handleHistoryPDF(w http.ResponseWriter, r *http.Request) {
 		if opt.Costs {
 			d.Rule()
 			d.Row("Total", formatMoney(total, u.Currency), pdf.Strong)
+		}
+	}
+	if len(wholeCover) > 0 {
+		d.Space(10)
+		d.Keep(70)
+		d.Text("Vehicle warranties", pdf.Heading)
+		d.Rule()
+		for _, line := range wholeCover {
+			d.Text(oneLine(line), pdf.Body)
 		}
 	}
 	section("Service", "No service records.", entries)

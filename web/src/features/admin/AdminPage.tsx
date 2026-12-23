@@ -765,7 +765,7 @@ function BackupScheduleCard({ st }: { st: BackupState }) {
             <Checkbox label="Email admins when a scheduled backup fails or none has succeeded for two periods" {...register("alert_email")} />
             {!st.email_configured
               ? <p className="text-xs text-muted-foreground">Outgoing email isn't set up yet (Email tab), so no alerts can be sent.</p>
-              : st.alert_recipients === 0 && <p className="text-xs text-muted-foreground">No admin has a verified email address, so alerts have nowhere to go.</p>}
+              : st.alert_recipients === 0 && <p className="text-xs text-muted-foreground">No admin gets these by email: it needs a verified address and Backup failures → Email on under Settings → Preferences.</p>}
           </div>
 
           <div className="grid gap-3 border-t pt-4">

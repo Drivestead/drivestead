@@ -207,6 +207,28 @@ export interface Upgrade extends LoggedBy {
   notes: string | null;
 }
 
+export interface Warranty {
+  id: number;
+  vehicle_id: number;
+  vehicle_name: string;
+  name: string;
+  service_record_id: number | null;
+  upgrade_id: number | null;
+  record_name: string; // empty for a whole-vehicle warranty
+  record_date: string;
+  end_date: string | null;
+  end_odometer: number | null;
+  notes: string | null;
+  odometer_unit: string;
+  status: "covered" | "ending" | "expired";
+  removed: boolean;
+  distance_remaining: number | null;
+  days_remaining: number | null;
+  status_estimated: boolean;
+  estimate: ReminderEstimate | null;
+  can_edit: boolean;
+}
+
 export type ReminderStatus = "ok" | "upcoming" | "due" | "overdue";
 
 /** Mileage projection for a distance-based reminder (vehicle odometer unit). */

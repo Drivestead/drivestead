@@ -25,6 +25,7 @@ import (
 	"github.com/Drivestead/drivestead/internal/brand"
 	"github.com/Drivestead/drivestead/internal/db/store"
 	"github.com/Drivestead/drivestead/internal/httpx"
+	"github.com/Drivestead/drivestead/internal/push"
 )
 
 const (
@@ -331,22 +332,55 @@ func (s *Server) backupFailed(ctx context.Context, kind backup.Kind, actorID *in
 	}
 }
 
-// backupAlert emails every active admin with a verified address, at most
+// backupAlert tells the admins that something is wrong with backups, at most
 // once a day.
 func (s *Server) backupAlert(ctx context.Context, subject, body string) {
+	if s.unix()-s.backupStatus(ctx).LastAlertAt < int64(backupAlertEvery/time.Second) {
+		return
+	}
+	s.alertAdmins(ctx, subject, body, func() {
+		s.updateBackupStatus(ctx, func(st *backupStatus) { st.LastAlertAt = s.unix() })
+	})
+}
+
+// alertAdmins emails and pushes a backup alert to every active admin, each by
+// the channels they chose. Email also needs the system-wide switch under
+// Admin -> Backup. mark runs once, before sending, if anyone can be reached.
+func (s *Server) alertAdmins(ctx context.Context, subject, body string, mark func()) {
+	users, err := s.db.R.ListUsers(ctx)
+	if err != nil {
+		s.log.Error("backup alert", "err", err)
+		return
+	}
 	b, _ := s.backupSettings(ctx)
-	if !b.AlertEmail || !s.emailConfigured(ctx) {
+	var to []string
+	if b.AlertEmail && s.emailConfigured(ctx) {
+		to = s.backupAlertRecipients(ctx)
+	}
+	var subs []store.PushSubscription
+	for _, u := range users {
+		if u.Role != RoleAdmin || u.DisabledAt != nil {
+			continue
+		}
+		prefs, err := s.notificationPrefs(ctx, u)
+		if err != nil || !prefs[alertBackup].Push {
+			continue
+		}
+		mine, err := s.db.R.ListUserPush(ctx, u.ID)
+		if err != nil {
+			s.log.Error("backup alert", "err", err)
+			continue
+		}
+		subs = append(subs, mine...)
+	}
+	if len(to) == 0 && len(subs) == 0 {
 		return
 	}
-	st := s.backupStatus(ctx)
-	if s.unix()-st.LastAlertAt < int64(backupAlertEvery/time.Second) {
-		return
+	mark()
+	if len(subs) > 0 {
+		// Short, with no detail: it can show on a locked screen.
+		s.sendPush(ctx, subs, push.Message{Title: subject, Body: "Check Admin → Backup for details.", Path: "admin", Tag: "backup"})
 	}
-	to := s.backupAlertRecipients(ctx)
-	if len(to) == 0 {
-		return
-	}
-	s.updateBackupStatus(ctx, func(st *backupStatus) { st.LastAlertAt = s.unix() })
 	body += "\n\n" + s.cfg.BaseURL.String() + "/admin\n"
 	for _, addr := range to {
 		if err := s.sendMail(ctx, addr, subject, body); err != nil {
@@ -355,6 +389,8 @@ func (s *Server) backupAlert(ctx context.Context, subject, body string) {
 	}
 }
 
+// backupAlertRecipients lists the admins' addresses that backup alerts are
+// emailed to.
 func (s *Server) backupAlertRecipients(ctx context.Context) []string {
 	users, err := s.db.R.ListUsers(ctx)
 	if err != nil {
@@ -362,7 +398,10 @@ func (s *Server) backupAlertRecipients(ctx context.Context) []string {
 	}
 	var to []string
 	for _, u := range users {
-		if u.Role == RoleAdmin && u.DisabledAt == nil && u.Email != nil && *u.Email != "" && u.EmailVerifiedAt != nil {
+		if u.Role != RoleAdmin || u.DisabledAt != nil || u.Email == nil || *u.Email == "" || u.EmailVerifiedAt == nil {
+			continue
+		}
+		if prefs, err := s.notificationPrefs(ctx, u); err == nil && prefs[alertBackup].Email {
 			to = append(to, *u.Email)
 		}
 	}

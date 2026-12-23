@@ -20,6 +20,7 @@ const SettingsPage = React.lazy(() => import("@/features/settings/SettingsPage")
 const ReportsPage = React.lazy(() => import("@/features/reports/ReportsPage").then((m) => ({ default: m.ReportsPage })));
 const ReportEditorPage = React.lazy(() => import("@/features/reports/ReportEditorPage").then((m) => ({ default: m.ReportEditorPage })));
 const InsightsPage = React.lazy(() => import("@/features/insights/InsightsPage").then((m) => ({ default: m.InsightsPage })));
+const SearchPage = React.lazy(() => import("@/features/search/SearchPage").then((m) => ({ default: m.SearchPage })));
 const AdminPage = React.lazy(() => import("@/features/admin/AdminPage").then((m) => ({ default: m.AdminPage })));
 
 function RequireAuth() {
@@ -70,6 +71,7 @@ const router = createBrowserRouter(
             { path: "service", element: <ServicePage /> },
             { path: "reports", element: <ReportsPage /> },
             { path: "reports/:id", element: <ReportEditorPage /> },
+            { path: "search", element: <SearchPage /> },
             { path: "insights", element: <InsightsPage /> },
             { path: "settings", element: <SettingsPage /> },
             { element: <RequireAdmin />, children: [{ path: "admin", element: <AdminPage /> }] },

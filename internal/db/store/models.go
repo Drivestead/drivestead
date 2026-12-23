@@ -192,6 +192,13 @@ type ImportRecord struct {
 	EntityID int64
 }
 
+type NotificationPref struct {
+	UserID int64
+	Kind   string
+	Email  int64
+	Push   int64
+}
+
 type Passkey struct {
 	ID           int64
 	UserID       int64
@@ -448,4 +455,20 @@ type VehicleGrant struct {
 	Level     string
 	GrantedBy *int64
 	CreatedAt int64
+}
+
+type Warranty struct {
+	ID                 int64
+	UserID             int64
+	VehicleID          int64
+	ServiceRecordID    *int64
+	UpgradeID          *int64
+	Name               string
+	EndDate            *string
+	EndOdometer        *int64
+	Notes              *string
+	PushNotifiedState  *string
+	EmailNotifiedState *string
+	CreatedAt          int64
+	UpdatedAt          int64
 }

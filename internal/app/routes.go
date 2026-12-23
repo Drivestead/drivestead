@@ -68,6 +68,8 @@ func (s *Server) routes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/account/passkeys/register/finish", sess(s.handlePasskeyRegisterFinish))
 	mux.HandleFunc("PATCH /api/account/passkeys/{id}", sess(s.handleRenamePasskey))
 	mux.HandleFunc("DELETE /api/account/passkeys/{id}", sess(s.handleDeletePasskey))
+	mux.HandleFunc("GET /api/account/notifications", sess(s.handleGetNotifications))
+	mux.HandleFunc("PUT /api/account/notifications", sess(s.handlePutNotifications))
 	mux.HandleFunc("GET /api/account/push", sess(s.handlePushStatus))
 	mux.HandleFunc("POST /api/account/push/subscriptions", sess(s.handlePushSubscribe))
 	mux.HandleFunc("POST /api/account/push/confirm", sess(s.handlePushConfirm))
@@ -86,6 +88,7 @@ func (s *Server) routes(mux *http.ServeMux) {
 	// Data (session or API key).
 	mux.HandleFunc("GET /api/me", user(s.handleWhoAmI))
 	mux.HandleFunc("GET /api/dashboard", user(s.handleDashboard))
+	mux.HandleFunc("GET /api/search", user(s.handleSearch))
 	mux.HandleFunc("GET /api/vehicles", user(s.handleListVehicles))
 	mux.HandleFunc("POST /api/vehicles", user(s.handleCreateVehicle))
 	mux.HandleFunc("GET /api/vehicles/{id}", user(s.handleGetVehicle))
@@ -150,6 +153,12 @@ func (s *Server) routes(mux *http.ServeMux) {
 	mux.HandleFunc("PUT /api/reminders/{id}", user(s.handleUpdateReminder))
 	mux.HandleFunc("POST /api/reminders/{id}/complete", user(s.handleCompleteReminder))
 	mux.HandleFunc("DELETE /api/reminders/{id}", user(s.handleDeleteReminder))
+
+	mux.HandleFunc("GET /api/warranties", user(s.handleListWarranties))
+	mux.HandleFunc("GET /api/vehicles/{id}/warranties", user(s.handleListWarranties))
+	mux.HandleFunc("POST /api/vehicles/{id}/warranties", user(s.handleCreateWarranty))
+	mux.HandleFunc("PUT /api/warranties/{id}", user(s.handleUpdateWarranty))
+	mux.HandleFunc("DELETE /api/warranties/{id}", user(s.handleDeleteWarranty))
 
 	mux.HandleFunc("GET /api/export/{kind}", user(s.handleExportCSV))
 	mux.HandleFunc("GET /api/insights/fuel-prices", user(s.handleFuelPrices))

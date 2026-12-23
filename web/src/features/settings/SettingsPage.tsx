@@ -710,7 +710,6 @@ function PreferencesCard() {
   const user = useUser();
   const setUser = useSetUser();
   const qc = useQueryClient();
-  const me = useMe();
   const [ok, setOk] = React.useState(false);
   const [err, setErr] = React.useState<string | null>(null);
   type V = Omit<Record<keyof Pick<User, "distance_unit" | "volume_unit" | "economy_unit" | "currency" | "timezone" | "fuel_tracking">, string>, never> & {
@@ -799,9 +798,7 @@ function PreferencesCard() {
               <Input id="roday" inputMode="numeric" {...register("reminder_overdue_days")} />
             </Field>
           </div>
-          <Checkbox label="Email me when a service is approaching, due or past due" {...register("notify_email")} />
-          {!user.email_verified && <p className="text-xs text-muted-foreground">Add and verify an email address on the Profile tab to receive reminders.</p>}
-          {user.email_verified && me.data && !me.data.email_ready && <p className="text-xs text-muted-foreground">The administrator hasn't configured email yet.</p>}
+          <p className="text-sm text-muted-foreground">Choose email and push for each kind of alert under Notifications below.</p>
         </CardContent>
       </Card>
       <div className="flex items-center gap-2">
@@ -816,7 +813,7 @@ function PreferencesCard() {
 
 function ExportCard() {
   const kinds = [
-    ["vehicles", "Vehicles"], ["fuel", "Fill-ups"], ["service", "Service records"], ["upgrades", "Upgrades"], ["expenses", "Other expenses"], ["reminders", "Scheduled services"],
+    ["vehicles", "Vehicles"], ["fuel", "Fill-ups"], ["service", "Service records"], ["upgrades", "Upgrades"], ["expenses", "Other expenses"], ["reminders", "Scheduled services"], ["warranties", "Warranties"],
   ] as const;
   const user = useUser();
   return (

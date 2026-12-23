@@ -4,12 +4,37 @@ import { useReminders } from "@/lib/queries";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Checkbox } from "@/components/ui/input";
-import { ErrorBox, Loading, PageHeader } from "@/components/ui/misc";
+import { ErrorBox, Loading, PageHeader, Tabs } from "@/components/ui/misc";
 import { ReminderList } from "@/features/vehicles/VehicleDetailPage";
+import { useSearchParams } from "react-router";
+import { WarrantiesPanel } from "@/features/warranties/Warranties";
 import { ReminderForm } from "./ReminderForm";
 
-/** All scheduled services across vehicles, most urgent first. */
+type Tab = "scheduled" | "warranties";
+
+/** All scheduled services and warranties across vehicles. */
 export function ServicePage() {
+  const [params, setParams] = useSearchParams();
+  const tab: Tab = params.get("tab") === "warranties" ? "warranties" : "scheduled";
+  return (
+    <>
+      <Tabs<Tab>
+        value={tab}
+        onChange={(t) => setParams(t === "scheduled" ? {} : { tab: t }, { replace: true })}
+        tabs={[{ value: "scheduled", label: "Scheduled" }, { value: "warranties", label: "Warranties" }]}
+      />
+      {tab === "scheduled" ? <Scheduled /> : (
+        <>
+          <PageHeader title="Warranties" description="What's still covered, on every vehicle. Choose how you're told under Settings, Preferences." />
+          <WarrantiesPanel />
+        </>
+      )}
+    </>
+  );
+}
+
+/** Scheduled services, most urgent first. */
+function Scheduled() {
   const reminders = useReminders();
   const [adding, setAdding] = React.useState(false);
   const [showDone, setShowDone] = React.useState(false);

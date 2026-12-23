@@ -2,7 +2,7 @@ import { Logo } from "@/components/layout/Logo";
 import * as React from "react";
 import { NavLink, Outlet, Link, useNavigate } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { Car, ChartSpline, FileChartColumn, Fuel, Gauge, LogOut, Moon, Settings, Shield, Sun, Wrench, Plus, Monitor } from "lucide-react";
+import { Car, ChartSpline, FileChartColumn, Fuel, Gauge, LogOut, Moon, Settings, Shield, Sun, Wrench, Plus, Monitor, Search } from "lucide-react";
 import { post } from "@/lib/api";
 import { wipeOfflineDocs } from "@/lib/offlineDocs";
 import { confirmPush } from "@/lib/push";
@@ -29,12 +29,15 @@ const desktopNav = [
   ...nav.slice(3),
 ];
 
+// Six icons and the logo have to fit a 360px phone.
+const PHONE_ICON = "max-sm:w-8";
+
 function ThemeButton() {
   const [t, setT] = React.useState<Theme>(getTheme());
   const next: Record<Theme, Theme> = { system: "light", light: "dark", dark: "system" };
   const Icon = t === "dark" ? Moon : t === "light" ? Sun : Monitor;
   return (
-    <Button variant="ghost" size="icon" aria-label={`Theme: ${t}`} title={`Theme: ${t}`}
+    <Button variant="ghost" size="icon" className={PHONE_ICON} aria-label={`Theme: ${t}`} title={`Theme: ${t}`}
       onClick={() => { const n = next[t]; setTheme(n); setT(n); }}>
       <Icon />
     </Button>
@@ -63,7 +66,7 @@ export function AppShell() {
       <header className="sticky top-0 z-20 border-b bg-background/90 backdrop-blur">
         <div className="mx-auto flex h-14 max-w-6xl items-center gap-2 px-4">
           <Link to="/" className="flex shrink-0 items-center">
-            <Logo className="h-6" />
+            <Logo className="h-5 sm:h-6" />
           </Link>
           <nav className="ml-6 hidden gap-1 md:flex" aria-label="Main">
             {desktopNav.map((n) => (
@@ -80,15 +83,16 @@ export function AppShell() {
               </NavLink>
             )}
           </nav>
-          <div className="ml-auto flex items-center gap-1">
+          <div className="ml-auto flex items-center sm:gap-1">
             <Button asChild className="hidden md:inline-flex"><Link to="/fuel/new"><Fuel /> Add fill-up</Link></Button>
-            <Button variant="ghost" size="icon" asChild className="md:hidden" aria-label="Insights"><Link to="/insights"><ChartSpline /></Link></Button>
-            <Button variant="ghost" size="icon" asChild className="md:hidden" aria-label="Reports"><Link to="/reports"><FileChartColumn /></Link></Button>
+            <Button variant="ghost" size="icon" asChild className={PHONE_ICON} aria-label="Search" title="Search"><Link to="/search"><Search /></Link></Button>
+            <Button variant="ghost" size="icon" asChild className={cn(PHONE_ICON, "md:hidden")} aria-label="Insights"><Link to="/insights"><ChartSpline /></Link></Button>
+            <Button variant="ghost" size="icon" asChild className={cn(PHONE_ICON, "md:hidden")} aria-label="Reports"><Link to="/reports"><FileChartColumn /></Link></Button>
             {user.role === "admin" && (
-              <Button variant="ghost" size="icon" asChild className="md:hidden" aria-label="Admin"><Link to="/admin"><Shield /></Link></Button>
+              <Button variant="ghost" size="icon" asChild className={cn(PHONE_ICON, "md:hidden")} aria-label="Admin"><Link to="/admin"><Shield /></Link></Button>
             )}
             <ThemeButton />
-            <Button variant="ghost" size="icon" onClick={logout} aria-label="Sign out" title={`Sign out ${user.username}`}><LogOut /></Button>
+            <Button variant="ghost" size="icon" className={PHONE_ICON} onClick={logout} aria-label="Sign out" title={`Sign out ${user.username}`}><LogOut /></Button>
           </div>
         </div>
       </header>

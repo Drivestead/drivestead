@@ -217,22 +217,14 @@ func (s *Server) uploadFailed(ctx context.Context, name string, actorID *int64, 
 		}
 	})
 
-	b, _ := s.backupSettings(ctx)
-	if !b.AlertEmail || !s.emailConfigured(ctx) || s.unix()-s.remoteStatus(ctx).LastAlertAt < int64(backupAlertEvery/time.Second) {
+	if s.unix()-s.remoteStatus(ctx).LastAlertAt < int64(backupAlertEvery/time.Second) {
 		return
 	}
-	to := s.backupAlertRecipients(ctx)
-	if len(to) == 0 {
-		return
-	}
-	s.updateRemoteStatus(ctx, func(st *remoteStatus) { st.LastAlertAt = s.unix() })
-	body := fmt.Sprintf("Copying a backup to cloud storage failed:\n\n  %s\n  %v\n\nThe local backup is fine. The upload is retried every hour.\n\n%s/admin\n",
-		name, err, s.cfg.BaseURL.String())
-	for _, addr := range to {
-		if err := s.sendMail(ctx, addr, brand.Name+" cloud backup upload failed", body); err != nil {
-			s.log.Error("backup alert email", "err", err)
-		}
-	}
+	body := fmt.Sprintf("Copying a backup to cloud storage failed:\n\n  %s\n  %v\n\nThe local backup is fine. The upload is retried every hour.",
+		name, err)
+	s.alertAdmins(ctx, brand.Name+" cloud backup upload failed", body, func() {
+		s.updateRemoteStatus(ctx, func(st *remoteStatus) { st.LastAlertAt = s.unix() })
+	})
 }
 
 // remoteCopies lists the backups in the bucket, newest first.
