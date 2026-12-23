@@ -6,6 +6,10 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 First public release.
 
+### Added
+
+- A list view for a vehicle's service history and upgrades, next to the cards. Each tab remembers its own choice in the browser.
+
 ### Fixed
 
 - On the Vehicles page, tiles are now all the same size; the Archived and Shared badges sit on the photo instead of beside the name.
@@ -17,6 +21,7 @@ First public release.
 
 ### Changed
 
+- Service history cards now have the same layout as upgrade cards, two across on wider screens.
 - The fuel log has separate Odometer and Trip columns. Trip is the distance recorded for the fill-up, or the difference from the previous odometer reading.
 - Internal names now say `drivestead`: settings start with `DRIVESTEAD_`, the program is `/drivestead`, and new backup files start with `drivestead-backup-`. `VET_` settings, `/vet` and old backups keep working.
 - If you installed an earlier build, read [Upgrading from the old names](docs/SETUP.md#upgrading-from-the-old-names) before using the new `compose.yaml`: it uses new volume names.
