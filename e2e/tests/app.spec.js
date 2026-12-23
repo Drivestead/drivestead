@@ -226,6 +226,10 @@ test("back up now", async () => {
   await page.getByRole("button", { name: "Back up now" }).click();
   // Signed in minutes ago with a password, so no step-up prompt is expected.
   await expect(page.getByRole("button", { name: /^Download (drivestead|vet)-/ })).toBeVisible({ timeout: 60_000 });
+  // With no storage set up yet the cloud settings start open, and can be hidden.
+  await expect(page.getByLabel("Endpoint")).toBeVisible();
+  await page.getByRole("button", { name: "Hide settings" }).click();
+  await expect(page.getByLabel("Endpoint")).toBeHidden();
 });
 
 test("system page totals and integrity check", async () => {

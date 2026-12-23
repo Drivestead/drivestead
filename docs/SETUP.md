@@ -416,7 +416,7 @@ All users, vehicles, records, remembered stations and grades, settings and API k
 **Restore onto a new server**
 
 1. Install Drivestead and create an admin.
-2. In **Cloud copies**, enter the endpoint, region, bucket, folder and keys, leave **Copy backups to cloud storage** off, and save.
+2. In **Cloud copies** (click **Show settings** if they are hidden), enter the endpoint, region, bucket, folder and keys, leave **Copy backups to cloud storage** off, and save.
 3. **Show copies** → restore, and enter the old passphrase when asked.
 
 The restored data includes the old cloud settings and schedule. If you restore onto a test machine, turn cloud copies off there, or it will upload to, and prune, the same folder.

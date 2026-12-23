@@ -464,16 +464,15 @@ function BackupTab() {
   const st = q.data!;
   return (
     <div className="grid gap-4">
-      <BackupStatusCard st={st} />
-      <BackupListCard st={st} />
-      <BackupScheduleCard st={st} />
+      <LocalBackupsCard st={st} />
       <CloudBackupCard />
+      <BackupScheduleCard st={st} />
       <OnDemandBackupCards />
     </div>
   );
 }
 
-function BackupStatusCard({ st }: { st: BackupState }) {
+function LocalBackupsCard({ st }: { st: BackupState }) {
   const qc = useQueryClient();
   const [err, setErr] = React.useState<unknown>(null);
   const runNow = async () => {
@@ -519,6 +518,7 @@ function BackupStatusCard({ st }: { st: BackupState }) {
             <span>Last backup failed {dateTime(s.last_error_at)}: {s.last_error}</span>
           </div>
         )}
+        <SavedBackups st={st} />
       </CardContent>
     </Card>
   );
@@ -529,7 +529,7 @@ function kindBadge(k: BackupEntry["kind"]) {
   return <Badge variant={v}>{k === "pre-upgrade" ? "pre-upgrade" : k}</Badge>;
 }
 
-function BackupListCard({ st }: { st: BackupState }) {
+function SavedBackups({ st }: { st: BackupState }) {
   const qc = useQueryClient();
   const cloud = useCloud();
   const cloudOn = cloud.data?.settings.enabled ?? false;
@@ -595,46 +595,44 @@ function BackupListCard({ st }: { st: BackupState }) {
   };
 
   return (
-    <Card>
-      <CardHeader><CardTitle>Saved backups</CardTitle></CardHeader>
-      <CardContent className="grid gap-3 text-sm">
-        <ErrorBox error={err} />
-        {msg && <Notice>{msg}</Notice>}
-        {st.backups.length === 0 ? (
-          <p className="text-muted-foreground">No backups in the folder yet. Use <span className="font-medium">Back up now</span> or turn on the schedule below.</p>
-        ) : (
-          <ul className="divide-y rounded-lg border">
-            {st.backups.map((e) => (
-              <li key={e.name} className="flex flex-wrap items-center justify-between gap-2 p-2">
-                <div className="grid min-w-0 gap-1">
-                  <span className="font-medium" title={e.name}>{dateTime(e.created_at_unix)}</span>
-                  <span className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
-                    {kindBadge(e.kind)}
-                    {e.verified
-                      ? <Badge variant="success" title={e.sha256 ? `SHA-256 ${e.sha256}` : undefined}><ShieldCheck className="mr-1 size-3" />verified</Badge>
-                      : <Badge variant="warning">unverified</Badge>}
-                    {e.encrypted && <Badge variant="outline"><Lock className="mr-1 size-3" />encrypted</Badge>}
-                    <span className="ml-1">{bytes(e.size)}</span>
-                  </span>
-                </div>
-                <div className="flex gap-1">
-                  {cloudOn && e.verified && (
-                    <Button size="icon" variant="ghost" title="Copy to cloud storage" aria-label={`Copy ${e.name} to cloud storage`} onClick={() => upload(e)}><CloudUpload /></Button>
-                  )}
-                  <Button size="icon" variant="ghost" title="Download" aria-label={`Download ${e.name}`} onClick={() => download(e)}><Download /></Button>
-                  <Button size="icon" variant="ghost" title="Verify again" aria-label={`Verify ${e.name}`} disabled={busy === e.name} onClick={() => verify(e)}><ShieldCheck /></Button>
-                  <Button size="icon" variant="ghost" title="Restore" aria-label={`Restore ${e.name}`} disabled={busy === e.name} onClick={() => restore(e)}><RotateCcw /></Button>
-                  <Button size="icon" variant="ghost" title="Delete" aria-label={`Delete ${e.name}`} onClick={() => remove(e)}><Trash2 /></Button>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-        <p className="text-xs text-muted-foreground">
-          Every backup is read back and checked after it's written (checksum, file list and database integrity) before it appears here.
-          Download, restore and delete ask for your password. Rotation only removes scheduled backups (and pre-upgrade ones beyond their limit), never manual ones and never the newest good backup.
-        </p>
-      </CardContent>
+    <div className="grid gap-3 border-t pt-4">
+      <h3 className="font-medium">Saved backups</h3>
+      <ErrorBox error={err} />
+      {msg && <Notice>{msg}</Notice>}
+      {st.backups.length === 0 ? (
+        <p className="text-muted-foreground">No backups in the folder yet. Use <span className="font-medium">Back up now</span> or turn on the schedule below.</p>
+      ) : (
+        <ul className="divide-y rounded-lg border">
+          {st.backups.map((e) => (
+            <li key={e.name} className="flex flex-wrap items-center justify-between gap-2 p-2">
+              <div className="grid min-w-0 gap-1">
+                <span className="font-medium" title={e.name}>{dateTime(e.created_at_unix)}</span>
+                <span className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
+                  {kindBadge(e.kind)}
+                  {e.verified
+                    ? <Badge variant="success" title={e.sha256 ? `SHA-256 ${e.sha256}` : undefined}><ShieldCheck className="mr-1 size-3" />verified</Badge>
+                    : <Badge variant="warning">unverified</Badge>}
+                  {e.encrypted && <Badge variant="outline"><Lock className="mr-1 size-3" />encrypted</Badge>}
+                  <span className="ml-1">{bytes(e.size)}</span>
+                </span>
+              </div>
+              <div className="flex gap-1">
+                {cloudOn && e.verified && (
+                  <Button size="icon" variant="ghost" title="Copy to cloud storage" aria-label={`Copy ${e.name} to cloud storage`} onClick={() => upload(e)}><CloudUpload /></Button>
+                )}
+                <Button size="icon" variant="ghost" title="Download" aria-label={`Download ${e.name}`} onClick={() => download(e)}><Download /></Button>
+                <Button size="icon" variant="ghost" title="Verify again" aria-label={`Verify ${e.name}`} disabled={busy === e.name} onClick={() => verify(e)}><ShieldCheck /></Button>
+                <Button size="icon" variant="ghost" title="Restore" aria-label={`Restore ${e.name}`} disabled={busy === e.name} onClick={() => restore(e)}><RotateCcw /></Button>
+                <Button size="icon" variant="ghost" title="Delete" aria-label={`Delete ${e.name}`} onClick={() => remove(e)}><Trash2 /></Button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="text-xs text-muted-foreground">
+        Every backup is read back and checked after it's written (checksum, file list and database integrity) before it appears here.
+        Download, restore and delete ask for your password. Rotation only removes scheduled backups (and pre-upgrade ones beyond their limit), never manual ones and never the newest good backup.
+      </p>
       {ask && (
         <PassphraseDialog
           name={ask.entry.name}
@@ -643,7 +641,7 @@ function BackupListCard({ st }: { st: BackupState }) {
           onSubmit={(p) => (ask.action === "restore" ? restore(ask.entry, p, true) : verify(ask.entry, p))}
         />
       )}
-    </Card>
+    </div>
   );
 }
 
@@ -840,7 +838,7 @@ function CloudSettings({ st }: { st: CloudState }) {
   const [ok, setOk] = React.useState<string | null>(null);
   const [err, setErr] = React.useState<string | null>(null);
   const [testing, setTesting] = React.useState(false);
-  const { register, handleSubmit, formState, watch, getValues, setValue, setError, clearErrors } = useForm<CloudForm>({
+  const { register, handleSubmit, formState, watch, getValues, reset, setError, clearErrors } = useForm<CloudForm>({
     defaultValues: {
       enabled: s.enabled, endpoint: s.endpoint, region: s.region, bucket: s.bucket, prefix: s.prefix,
       keep_last: String(s.keep_last), keep_weekly: String(s.keep_weekly), keep_monthly: String(s.keep_monthly),
@@ -862,7 +860,9 @@ function CloudSettings({ st }: { st: CloudState }) {
     setOk(null); setErr(null);
     try {
       await put("api/admin/settings/backup-remote", body(v));
-      setValue("access_key", ""); setValue("secret_key", ""); setValue("passphrase", ""); setValue("passphrase_saved", false);
+      // What was just saved is the new starting point, so nothing counts as unsaved.
+      reset({ ...v, access_key: "", secret_key: "", passphrase: "", passphrase_saved: false });
+      setOpen(true);
       qc.invalidateQueries({ queryKey: ["admin", "cloud"] });
       qc.invalidateQueries({ queryKey: ["admin", "backups"] });
       setOk("Saved.");
@@ -880,13 +880,19 @@ function CloudSettings({ st }: { st: CloudState }) {
   };
   const fe = formState.errors;
   const x = st.status;
+  // Settings start hidden once set up. Until the admin chooses, they're open if
+  // there are no keys yet or the passphrase still needs confirming. Unsaved
+  // edits and field errors keep them open.
+  const [open, setOpen] = React.useState<boolean | null>(null);
+  const mustShow = formState.isDirty || Object.keys(fe).length > 0;
+  const shown = mustShow || (open ?? (!s.keys_set || (s.enabled && !s.passphrase_confirmed)));
   return (
     <Card>
       <CardHeader><CardTitle className="flex items-center gap-2"><Cloud className="size-5" /> Cloud copies</CardTitle></CardHeader>
       <CardContent className="grid gap-4 text-sm">
         <p className="text-muted-foreground">
           Copy each backup to S3-compatible storage (Backblaze B2, Wasabi, AWS S3) after it passes its check, so losing this server doesn't lose the backups.
-          Cloud copies are always encrypted. A failed upload is retried every hour and, if the failure emails above are on, sent to admins.
+          Cloud copies are always encrypted. A failed upload is retried every hour and, if the failure emails under Schedule and retention are on, sent to admins.
         </p>
         {s.enabled && (
           <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
@@ -896,7 +902,7 @@ function CloudSettings({ st }: { st: CloudState }) {
         )}
         {s.enabled && !s.passphrase_confirmed && (
           <Notice className="border-warning/50">
-            The backup passphrase changed, so uploads are stopped. Save it outside this server, tick the box below and save.
+            The backup passphrase changed, so uploads are stopped. Save it outside this server, tick the box in the settings below and save.
           </Notice>
         )}
         {x.last_error && (
@@ -911,7 +917,17 @@ function CloudSettings({ st }: { st: CloudState }) {
             With Object Lock this is expected; a lifecycle rule on the bucket can remove them once the lock ends.
           </Notice>
         )}
-        <form onSubmit={submit} className="grid gap-4" noValidate>
+        {!s.enabled && s.keys_set && <p className="text-muted-foreground">Copying to cloud storage is turned off.</p>}
+        {s.keys_set && <CloudCopies uploadedAt={x.last_upload_at} />}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-4">
+          <h3 className="font-medium">Connection settings</h3>
+          <Button type="button" variant="outline" size="sm" aria-expanded={shown} aria-controls="cl_settings"
+            disabled={mustShow} title={mustShow ? "Save your changes first" : undefined} onClick={() => setOpen(!shown)}>
+            {shown ? "Hide settings" : "Show settings"}
+          </Button>
+        </div>
+        {/* Hidden, not removed, so what was typed is kept. */}
+        <form id="cl_settings" hidden={!shown} onSubmit={submit} className="grid gap-4" noValidate>
           {err && <ErrorBox error={new Error(err)} />}
           {ok && <Notice>{ok}</Notice>}
           <Checkbox label="Copy backups to cloud storage" {...register("enabled")} />
@@ -971,7 +987,6 @@ function CloudSettings({ st }: { st: CloudState }) {
             </Button>
           </div>
         </form>
-        {s.keys_set && <CloudCopies uploadedAt={x.last_upload_at} />}
       </CardContent>
     </Card>
   );
