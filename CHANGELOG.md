@@ -8,6 +8,8 @@ First public release.
 
 ### Fixed
 
+- On the Vehicles page, tiles are now all the same size; the Archived and Shared badges sit on the photo instead of beside the name.
+- The list view shows photos in the same shape as the tiles, so a wide cover photo is no longer cut off at the sides.
 - Importing a newest-first file, such as Fuelly's, no longer swaps fill-ups that share a date, which could give wrong fuel economy around a partial fill.
 - Fuelly service exports can now be imported as service records; before, they were refused as not being a fuel-up export.
 - Logging an old service record no longer moves a scheduled service backwards or marks a later one as done.
