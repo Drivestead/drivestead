@@ -71,6 +71,26 @@ func (c *client) subscribe(endpoint string) int64 {
 	return c.mustID("POST", "/api/account/push/subscriptions", pushBody(endpoint))
 }
 
+// The app posts PushSubscription.toJSON() as it is, so the server must take
+// the browser's own shape, expirationTime included.
+func TestPushSubscribeBrowserShape(t *testing.T) {
+	h := newHarness(t)
+	amy := h.user("amy", RoleUser)
+	for name, expiration := range map[string]any{"none": nil, "set": 1893456000000.0} {
+		body := pushBody("https://web.push.apple.com/" + name)
+		body["expirationTime"] = expiration
+		if st, b := amy.do("POST", "/api/account/push/subscriptions", body); st != 201 {
+			t.Errorf("expirationTime %s: %d %s", name, st, b)
+		}
+	}
+	// Anything else is still refused.
+	body := pushBody("https://web.push.apple.com/extra")
+	body["extra"] = true
+	if st, _ := amy.do("POST", "/api/account/push/subscriptions", body); st != 400 {
+		t.Errorf("unknown field: %d, want 400", st)
+	}
+}
+
 func TestPushSubscriptions(t *testing.T) {
 	h := newHarness(t)
 	fp := h.fakePush()
