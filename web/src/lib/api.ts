@@ -162,7 +162,8 @@ async function request<T>(path: string, opts: Opts): Promise<T> {
   // A change whose reply never arrives may still have been saved. Say so,
   // because sending it again could create a second copy.
   const changes = method !== "GET" && method !== "HEAD" && savesData(path);
-  if (changes && globalThis.navigator?.onLine === false) throw new ApiError(0, "You're offline, so nothing was sent.");
+  // Always send it: a server on the local network can be reachable while the
+  // browser reports itself offline.
   let res: Response;
   let data;
   try {
