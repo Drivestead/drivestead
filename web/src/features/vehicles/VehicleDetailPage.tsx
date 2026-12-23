@@ -8,7 +8,7 @@ import {
   civilDate, date, dateTime, distanceLabel, economyLabel, money, moneyAmount, num, todayISO, vehicleTitle, volumeLabel,
 } from "@/lib/format";
 import type { Expense, ExpenseRecurrence, FuelLog, LoggedBy, Reminder, ServiceRecord, Upgrade, Vehicle } from "@/lib/types";
-import { loadFuelSort, nextSort, saveFuelSort, sortFuel, type FuelSort, type FuelSortKey } from "@/lib/fuelSort";
+import { loadFuelSort, nextSort, saveFuelSort, sortFuel, withTrip, type FuelSort, type FuelSortKey } from "@/lib/fuelSort";
 import { useUser } from "@/features/auth/auth";
 import { EstimateNote, StatusBadge, dueText } from "@/features/reminders/status";
 import { FuelForm } from "@/features/fuel/FillUpPage";
@@ -295,14 +295,15 @@ function FuelTab({ v }: { v: Vehicle }) {
   const [sort, setSort] = React.useState(loadFuelSort);
   if (fuel.isLoading) return <Loading />;
   if (fuel.error) return <ErrorBox error={fuel.error} />;
-  const logs = sortFuel(fuel.data?.logs ?? [], sort);
+  const logs = sortFuel(withTrip(fuel.data?.logs ?? []), sort);
   const onSort = (k: FuelSortKey) => {
     const next = nextSort(sort, k);
     setSort(next);
     saveFuelSort(next);
   };
   const econ = economyLabel(fuel.data!.economy_unit);
-  const dist = distanceLabel(user.distance_unit);
+  // Readings and trips are stored in the vehicle's unit.
+  const dist = distanceLabel(v.odometer_unit);
 
   return (
     <>
@@ -317,7 +318,8 @@ function FuelTab({ v }: { v: Vehicle }) {
             <thead className="bg-muted/50 text-left text-xs uppercase text-muted-foreground">
               <tr>
                 <SortTh col="date" sort={sort} onSort={onSort}>Date</SortTh>
-                <SortTh col="odometer" sort={sort} onSort={onSort} right>{v.odometer_unit === "km" ? "Odometer (km)" : "Odometer (mi)"}</SortTh>
+                <SortTh col="odometer" sort={sort} onSort={onSort} right>Odometer ({dist})</SortTh>
+                <SortTh col="trip" sort={sort} onSort={onSort} right className="hidden sm:table-cell">Trip ({dist})</SortTh>
                 <SortTh col="economy" sort={sort} onSort={onSort} right>{econ}</SortTh>
                 <SortTh col="total" sort={sort} onSort={onSort} right>Total</SortTh>
                 <SortTh col="volume" sort={sort} onSort={onSort} right className="hidden sm:table-cell">Volume</SortTh>
@@ -339,8 +341,11 @@ function FuelTab({ v }: { v: Vehicle }) {
                     <span className="block"><LoggedByNote r={l} /></span>
                   </td>
                   <td className="p-2 text-right tabular-nums">
-                    {l.odometer != null ? num(l.odometer) : l.trip_distance != null ? `trip ${num(l.trip_distance, 1)} ${dist}` : "—"}
+                    {/* A phone has one column for both, to keep the table narrow. */}
+                    <span className="max-sm:hidden">{l.odometer != null ? num(l.odometer) : "—"}</span>
+                    <span className="sm:hidden">{l.odometer != null ? num(l.odometer) : l.trip != null ? `trip ${num(l.trip, 1)}` : "—"}</span>
                   </td>
+                  <td className="hidden p-2 text-right tabular-nums sm:table-cell">{l.trip != null ? num(l.trip, 1) : "—"}</td>
                   <td className="p-2 text-right font-medium tabular-nums">
                     {num(l.economy, 1)}
                     {!l.is_full && <Badge variant="secondary" className="ml-1">partial</Badge>}
