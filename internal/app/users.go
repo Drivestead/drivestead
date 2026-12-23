@@ -85,6 +85,13 @@ func (s *Server) handlePutPrefs(w http.ResponseWriter, r *http.Request) {
 		s.dbErr(w, r, err)
 		return
 	}
+	// The older single email switch still works for the reminder kinds.
+	if u.NotifyEmail != principal(r).User.NotifyEmail {
+		if err := s.db.W.SetAllNotificationEmail(r.Context(), store.SetAllNotificationEmailParams{Email: u.NotifyEmail, UserID: u.ID}); err != nil {
+			s.dbErr(w, r, err)
+			return
+		}
+	}
 	if u.Timezone != principal(r).User.Timezone {
 		s.rescheduleUserReports(r.Context(), u) // send times follow the new time zone
 	}

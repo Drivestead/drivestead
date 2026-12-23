@@ -53,6 +53,7 @@ tags:
   - name: Expenses
   - name: Scheduled services
   - name: Documents
+  - name: Warranties
   - name: Reports
   - name: Import
 
@@ -516,9 +517,68 @@ paths:
       tags: [Reports]
       summary: CSV export of one record type
       parameters:
-        - { name: kind, in: path, required: true, schema: { type: string, enum: [vehicles, fuel, service, upgrades, expenses, reminders] } }
+        - { name: kind, in: path, required: true, schema: { type: string, enum: [vehicles, fuel, service, upgrades, expenses, reminders, warranties] } }
       responses:
         "200": { description: CSV file, content: { text/csv: { schema: { type: string } } } }
+
+  /api/warranties:
+    get:
+      tags: [Warranties]
+      summary: Warranties on every vehicle you can see
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { type: object } } } } }
+
+  /api/vehicles/{id}/warranties:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer } }
+    get:
+      tags: [Warranties]
+      summary: Warranties on one vehicle
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { type: object } } } } }
+    post:
+      tags: [Warranties]
+      summary: Add a warranty (whole vehicle, or on a service record or upgrade)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, maxLength: 120 }
+                service_record_id: { type: integer }
+                upgrade_id: { type: integer }
+                end_date: { type: string, format: date, description: Give an end date, an end odometer or both }
+                end_odometer: { type: integer }
+                notes: { type: string }
+      responses:
+        "201": { description: Created }
+
+  /api/warranties/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer } }
+    put:
+      tags: [Warranties]
+      summary: Change a warranty (same body as adding one)
+      responses:
+        "200": { description: OK }
+    delete:
+      tags: [Warranties]
+      summary: Delete a warranty
+      responses:
+        "204": { description: Deleted }
+
+  /api/search:
+    get:
+      tags: [Reports]
+      summary: Search every vehicle you can see (newest 50 matches)
+      parameters:
+        - { name: q, in: query, required: true, schema: { type: string, minLength: 2, maxLength: 100 }, description: "Up to 8 words; a record must contain all of them" }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: object } } } }
+        "400": { description: Search text too short, too long or too many words }
 
   /api/insights/fuel-prices:
     get:

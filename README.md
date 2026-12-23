@@ -32,6 +32,11 @@ A self-hosted web app for tracking what your vehicles cost to run: fuel, service
 - Service types you can extend, rename or hide.
 - A separate upgrades section for planned, installed and removed modifications, with cost, part numbers and photos.
 
+**Warranties and search**
+- Note the warranty on a part, repair, upgrade or the whole vehicle: an end date, an end mileage, or whichever comes first. See what's still covered and get told once when the end is near and once when it ends.
+- Search every vehicle you can see for a service, part, shop, upgrade, expense, station, document or note.
+- Choose email, push, both or neither for each kind of alert.
+
 **Scheduled maintenance**
 - Schedule services by mileage, by date, or by whichever comes first. Recurring schedules roll forward automatically.
 - Logging a service of the linked type completes the reminder.

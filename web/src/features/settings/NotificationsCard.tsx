@@ -2,7 +2,7 @@ import { APP_NAME } from "@/lib/brand";
 import * as React from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bell, BellOff, Smartphone, Trash2 } from "lucide-react";
-import { del, get, post } from "@/lib/api";
+import { del, get, post, put } from "@/lib/api";
 import { date, dateTime } from "@/lib/format";
 import { browserSubscription, confirmPush, enablePush, needsHomeScreen, pushSupported } from "@/lib/push";
 import { Button } from "@/components/ui/button";
@@ -12,6 +12,88 @@ import { Badge, ErrorBox, Loading, Notice } from "@/components/ui/misc";
 
 type Sub = { id: number; name: string; current: boolean; created_at: number; last_success_at: number | null };
 type Status = { public_key: string; subscriptions: Sub[] };
+
+type Kind = "service" | "document" | "warranty" | "backup";
+type Channels = { email: boolean; push: boolean };
+type Choices = {
+  alerts: Partial<Record<Kind, Channels>>;
+  email_ready: boolean;
+  push_devices: number;
+  backup_email_on: boolean;
+};
+
+const KINDS: { kind: Kind; label: string; hint: string }[] = [
+  { kind: "service", label: "Service due", hint: "Approaching, due or past due" },
+  { kind: "document", label: "Document expiry", hint: "Registration, insurance and the like" },
+  { kind: "warranty", label: "Warranty ending", hint: "Once when the end is near, once when it ends" },
+  { kind: "backup", label: "Backup failures", hint: "Admins: a backup failed or is overdue" },
+];
+
+/** Email and push for each kind of alert. Each tick is saved at once. */
+function AlertChoices() {
+  const qc = useQueryClient();
+  const choices = useQuery({ queryKey: ["notifications"], queryFn: () => get<Choices>("api/account/notifications"), staleTime: 0 });
+  const [err, setErr] = React.useState<unknown>(null);
+  const [busy, setBusy] = React.useState(false);
+  if (choices.isLoading) return <Loading />;
+  if (choices.error || !choices.data) return <ErrorBox error={choices.error} />;
+  const d = choices.data;
+  const set = async (kind: Kind, c: Channels) => {
+    setErr(null); setBusy(true);
+    try {
+      qc.setQueryData(["notifications"], await put<Choices>("api/account/notifications", { alerts: { [kind]: c } }));
+    } catch (e) {
+      setErr(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const box = "size-5 rounded border-input accent-[var(--primary)]";
+  return (
+    <div className="grid gap-2">
+      {err != null && <ErrorBox error={err} />}
+      {!d.email_ready && <Notice>Email can't reach you yet: add and verify an address on the Profile tab, and the server needs email set up by an administrator.</Notice>}
+      {d.push_devices === 0 && <Notice>Push isn't set up on any device yet. Turn it on below.</Notice>}
+      <table className="w-full">
+        <thead>
+          <tr className="text-left text-xs text-muted-foreground">
+            <th className="py-1 font-medium">Alert</th>
+            <th className="w-14 py-1 text-center font-medium">Email</th>
+            <th className="w-14 py-1 text-center font-medium">Push</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y">
+          {KINDS.map(({ kind, label, hint }) => {
+            const c = d.alerts[kind];
+            if (!c) return null;
+            return (
+              <tr key={kind}>
+                <th scope="row" className="py-2 pr-2 text-left font-medium">
+                  {label}
+                  <span className="block text-xs font-normal text-muted-foreground">{hint}</span>
+                  {kind === "backup" && !d.backup_email_on && (
+                    <span className="block text-xs font-normal text-muted-foreground">Backup alert email is off under Admin, Backup.</span>
+                  )}
+                </th>
+                <td className="text-center">
+                  <input type="checkbox" className={box} aria-label={`${label} by email`} disabled={busy}
+                    checked={c.email} onChange={(e) => void set(kind, { ...c, email: e.target.checked })} />
+                </td>
+                <td className="text-center">
+                  <input type="checkbox" className={box} aria-label={`${label} by push`} disabled={busy}
+                    checked={c.push} onChange={(e) => void set(kind, { ...c, push: e.target.checked })} />
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      <p className="text-xs text-muted-foreground">
+        Scheduled reports are set up on the Reports page. Sign-in codes and security emails are always sent.
+      </p>
+    </div>
+  );
+}
 
 export function NotificationsCard() {
   const qc = useQueryClient();
@@ -39,6 +121,7 @@ export function NotificationsCard() {
     } finally {
       setBusy(false);
       await qc.invalidateQueries({ queryKey: ["push"] });
+      await qc.invalidateQueries({ queryKey: ["notifications"] });
     }
   };
   const turnOn = () => run(async () => {
@@ -62,9 +145,10 @@ export function NotificationsCard() {
     <Card>
       <CardHeader><CardTitle>Notifications</CardTitle></CardHeader>
       <CardContent className="grid gap-3 text-sm">
+        <AlertChoices />
+        <h3 className="border-t pt-3 font-semibold">Push devices</h3>
         <p className="text-muted-foreground">
-          Get service and document reminders as notifications, alongside email or instead of it (untick the email box above).
-          Each device is turned on separately. Vehicle and item names can show on a locked screen.
+          Push goes to the devices listed here. Each one is turned on separately. Vehicle and item names can show on a locked screen.
         </p>
         {err != null && <ErrorBox error={err} />}
         {msg && <Notice>{msg}</Notice>}

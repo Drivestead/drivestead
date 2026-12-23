@@ -39,7 +39,7 @@ export function EntryViews({ view, entries }: { view: ViewMode; entries: Entry[]
                 <div className="text-sm font-semibold tabular-nums sm:hidden">{e.cost}</div>
               </div>
               <span className="hidden w-28 shrink-0 text-right font-semibold tabular-nums sm:block">{e.cost}</span>
-              <div className="flex w-22 shrink-0 justify-end">{e.actions}</div>
+              <div className="flex shrink-0 justify-end sm:w-32">{e.actions}</div>
             </li>
           ))}
         </ul>

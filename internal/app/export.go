@@ -175,6 +175,23 @@ func (s *Server) handleExportCSV(w http.ResponseWriter, r *http.Request) {
 				ip(m.DueOdometer), sp(m.DueDate), ip(m.IntervalDistance), ip(m.IntervalMonths),
 				fmt.Sprint(m.CompletedAt != nil), sp(m.Notes)})
 		}
+	case "warranties":
+		list, err := s.db.R.ListAccessibleWarranties(ctx, userID)
+		if err != nil {
+			s.dbErr(w, r, err)
+			return
+		}
+		rows = append(rows, []string{"id", "vehicle_id", "vehicle", "name", "covers", "record_date", "end_date",
+			"end_odometer", "notes"})
+		for _, x := range list {
+			m := x.Warranty
+			covers := x.RecordName
+			if m.ServiceRecordID == nil && m.UpgradeID == nil {
+				covers = "Whole vehicle"
+			}
+			rows = append(rows, []string{fmtInt(m.ID), fmtInt(m.VehicleID), vname[m.VehicleID], m.Name, covers,
+				x.RecordDate, sp(m.EndDate), ip(m.EndOdometer), sp(m.Notes)})
+		}
 	default:
 		notFound(w)
 		return

@@ -8,6 +8,9 @@ First public release.
 
 ### Added
 
+- Warranties on a vehicle, a service record or an upgrade, ending on a date, a mileage or whichever comes first, with notices by email and push. They are included in the maintenance history PDF and as a CSV export.
+- Search across all your vehicles.
+- Settings → Preferences: email and push switches for service reminders, document expiry, warranties and (for admins) backup failures. Upgrading changes nothing that was already sent or turned off; warranty alerts follow your existing email setting, and backup push starts off.
 - A list view for a vehicle's service history and upgrades, next to the cards. Each tab remembers its own choice in the browser.
 
 ### Fixed

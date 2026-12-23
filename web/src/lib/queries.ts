@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { get } from "./api";
 import type {
-  Attachment, Dashboard, ExpenseCategory, ExpenseList, FuelDefaults, FuelList, Reminder, ServiceRecord, ServiceType, Upgrade, Vehicle, VehicleDocument,
+  Attachment, Dashboard, ExpenseCategory, ExpenseList, FuelDefaults, FuelList, Reminder, ServiceRecord, ServiceType, Upgrade, Vehicle, VehicleDocument, Warranty,
 } from "./types";
 
 export const useVehicles = () => useQuery({ queryKey: ["vehicles"], queryFn: () => get<Vehicle[]>("api/vehicles") });
@@ -18,9 +18,9 @@ export const useServiceTypes = (vehicleId?: number) =>
     queryFn: () => get<ServiceType[]>(vehicleId ? `api/service-types?vehicle_id=${vehicleId}` : "api/service-types"),
   });
 export const useService = (id: number) =>
-  useQuery({ queryKey: ["service", id], queryFn: () => get<ServiceRecord[]>(`api/vehicles/${id}/service`) });
+  useQuery({ queryKey: ["service", id], queryFn: () => get<ServiceRecord[]>(`api/vehicles/${id}/service`), enabled: id > 0 });
 export const useUpgrades = (id: number) =>
-  useQuery({ queryKey: ["upgrades", id], queryFn: () => get<{ upgrades: Upgrade[]; categories: string[] }>(`api/vehicles/${id}/upgrades`) });
+  useQuery({ queryKey: ["upgrades", id], queryFn: () => get<{ upgrades: Upgrade[]; categories: string[] }>(`api/vehicles/${id}/upgrades`), enabled: id > 0 });
 export const useExpenses = (id: number) =>
   useQuery({ queryKey: ["expenses", id], queryFn: () => get<ExpenseList>(`api/vehicles/${id}/expenses`) });
 export const useExpenseCategories = () =>
@@ -40,6 +40,11 @@ export const useAttachments = (vehicleId: number, filter?: { service_record_id?:
     queryFn: () => get<Attachment[]>(`api/vehicles/${vehicleId}/attachments${qs}`),
   });
 };
+export const useWarranties = (vehicleId?: number) =>
+  useQuery({
+    queryKey: ["warranties", vehicleId ?? "all"],
+    queryFn: () => get<Warranty[]>(vehicleId ? `api/vehicles/${vehicleId}/warranties` : "api/warranties"),
+  });
 export const useVehicleDocuments = (vehicleId: number) =>
   useQuery({ queryKey: ["documents", vehicleId], queryFn: () => get<VehicleDocument[]>(`api/vehicles/${vehicleId}/documents`) });
 export const useDocuments = () =>
@@ -51,4 +56,4 @@ export const useDashboard = (vehicleId?: number) =>
   });
 
 /** Query keys to refresh after data changes. */
-export const dataKeys = ["vehicles", "fuel", "fuel-defaults", "service", "upgrades", "expenses", "reminders", "dashboard", "attachments", "documents"];
+export const dataKeys = ["vehicles", "fuel", "fuel-defaults", "service", "upgrades", "expenses", "reminders", "dashboard", "attachments", "documents", "warranties"];

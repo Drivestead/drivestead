@@ -38,6 +38,11 @@ func (s *Server) runReminderNotifications(ctx context.Context) {
 	}
 	// Grouped by the vehicle owner (reminders.user_id). Shared users are never
 	// emailed: reminder emails go to the owner only, by design.
+	warranties, err := s.db.R.ListAllWarranties(ctx)
+	if err != nil {
+		s.log.Error("reminder notifications: list warranties", "err", err)
+		return
+	}
 	byUser := map[int64][]store.Reminder{}
 	for _, r := range open {
 		byUser[r.UserID] = append(byUser[r.UserID], r)
@@ -46,7 +51,11 @@ func (s *Server) runReminderNotifications(ctx context.Context) {
 	for _, d := range docs {
 		docsByUser[d.UserID] = append(docsByUser[d.UserID], d)
 	}
-	userIDs := make([]int64, 0, len(byUser)+len(docsByUser))
+	warrantiesByUser := map[int64][]store.ListAllWarrantiesRow{}
+	for _, w := range warranties {
+		warrantiesByUser[w.Warranty.UserID] = append(warrantiesByUser[w.Warranty.UserID], w)
+	}
+	userIDs := make([]int64, 0, len(byUser)+len(docsByUser)+len(warrantiesByUser))
 	for id := range byUser {
 		userIDs = append(userIDs, id)
 	}
@@ -55,7 +64,11 @@ func (s *Server) runReminderNotifications(ctx context.Context) {
 			userIDs = append(userIDs, id)
 		}
 	}
+	for id := range warrantiesByUser {
+		userIDs = append(userIDs, id)
+	}
 	slices.Sort(userIDs)
+	userIDs = slices.Compact(userIDs)
 	for _, userID := range userIDs {
 		if ctx.Err() != nil {
 			return
@@ -82,47 +95,72 @@ func (s *Server) runReminderNotifications(ctx context.Context) {
 			s.log.Error("reminder notifications: evaluate documents", "user_id", userID, "err", err)
 			continue
 		}
-		if len(services)+len(documents) == 0 {
+		covered, err := s.warrantyNotices(ctx, u, warrantiesByUser[userID])
+		if err != nil {
+			s.log.Error("reminder notifications: evaluate warranties", "user_id", userID, "err", err)
 			continue
 		}
-		emailWanted := emailOn && u.NotifyEmail == 1 && u.Email != nil && u.EmailVerifiedAt != nil
-		pushWanted := len(subs) > 0
+		if len(services)+len(documents)+len(covered) == 0 {
+			continue
+		}
+		prefs, err := s.notificationPrefs(ctx, u)
+		if err != nil {
+			s.log.Error("reminder notifications: preferences", "user_id", userID, "err", err)
+			continue
+		}
+		// What the user wants, limited to what can reach them.
+		canEmail := emailOn && u.Email != nil && u.EmailVerifiedAt != nil
+		want := func(kind string) alertChannels {
+			p := prefs[kind]
+			return alertChannels{Email: p.Email && canEmail, Push: p.Push && len(subs) > 0}
+		}
+		wantService, wantDocument, wantWarranty := want(alertService), want(alertDocument), want(alertWarranty)
 
 		// Each channel sends what it still owes and is marked on its own, so
 		// one that fails is retried without repeating the other.
 		pushed, emailed := 0, false
-		if pushWanted {
+		{
 			var items []reminderDTO
-			var lines, docLines []string
+			var lines, docLines, warrantyLines []string
 			for _, n := range services {
-				if n.push {
+				if n.push && wantService.Push {
 					items, lines = append(items, n.item), append(lines, n.line)
 				}
 			}
 			for _, n := range documents {
-				if n.push {
+				if n.push && wantDocument.Push {
 					docLines = append(docLines, n.line)
 				}
 			}
-			if len(items)+len(docLines) > 0 {
-				pushed = s.sendPush(ctx, subs, pushNotice(items, lines, docLines))
+			for _, n := range covered {
+				if n.push && wantWarranty.Push {
+					warrantyLines = append(warrantyLines, n.line)
+				}
+			}
+			if len(items)+len(docLines)+len(warrantyLines) > 0 {
+				pushed = s.sendPush(ctx, subs, pushNotice(items, lines, docLines, warrantyLines))
 			}
 		}
-		if emailWanted {
+		{
 			var items []reminderDTO
-			var lines, docLines []string
+			var lines, docLines, warrantyLines []string
 			for _, n := range services {
-				if n.email {
+				if n.email && wantService.Email {
 					items, lines = append(items, n.item), append(lines, n.line)
 				}
 			}
 			for _, n := range documents {
-				if n.email {
+				if n.email && wantDocument.Email {
 					docLines = append(docLines, n.line)
 				}
 			}
-			if len(items)+len(docLines) > 0 {
-				if err := s.sendReminderEmail(ctx, u, items, lines, len(docLines), docLines); err != nil {
+			for _, n := range covered {
+				if n.email && wantWarranty.Email {
+					warrantyLines = append(warrantyLines, n.line)
+				}
+			}
+			if len(items)+len(docLines)+len(warrantyLines) > 0 {
+				if err := s.sendReminderEmail(ctx, u, items, lines, docLines, warrantyLines); err != nil {
 					s.log.Error("reminder notifications: send", "user_id", userID, "err", err)
 				} else {
 					emailed = true
@@ -130,23 +168,27 @@ func (s *Server) runReminderNotifications(ctx context.Context) {
 			}
 		}
 
-		// A channel the user doesn't use is marked too, so turning it on
-		// later doesn't send a burst of stale notices; but not while the
-		// other channel still owes the item.
-		mark := func(n channels) (push, email bool) {
-			owedPush := pushWanted && n.push && pushed == 0
-			owedEmail := emailWanted && n.email && !emailed
-			push = n.push && !owedPush && (pushWanted || !owedEmail)
-			email = n.email && !owedEmail && (emailWanted || !owedPush)
+		// A channel the user doesn't use for this kind is marked too, so
+		// turning it on later doesn't send a burst of stale notices; but not
+		// while the other channel still owes the item.
+		mark := func(n channels, w alertChannels) (push, email bool) {
+			owedPush := w.Push && n.push && pushed == 0
+			owedEmail := w.Email && n.email && !emailed
+			push = n.push && !owedPush && (w.Push || !owedEmail)
+			email = n.email && !owedEmail && (w.Email || !owedPush)
 			return push, email
 		}
 		for _, n := range services {
-			push, email := mark(n.channels)
+			push, email := mark(n.channels, wantService)
 			s.markNotified(ctx, n.item, push, email)
 		}
 		for _, n := range documents {
-			push, email := mark(n.channels)
+			push, email := mark(n.channels, wantDocument)
 			s.markDocumentNotified(ctx, n.id, n.status, push, email)
+		}
+		for _, n := range covered {
+			push, email := mark(n.channels, wantWarranty)
+			s.markWarrantyNotified(ctx, n.id, n.state, push, email)
 		}
 		if emailed || pushed > 0 {
 			s.log.Info("reminders sent", "user_id", userID, "email", emailed, "push", pushed)
@@ -159,8 +201,8 @@ type channels struct{ push, email bool }
 
 // pushNotice is the short form of a reminder digest. It names vehicles and
 // items only; it can show on a locked screen.
-func pushNotice(services []reminderDTO, serviceLines, docLines []string) push.Message {
-	items := make([]string, 0, len(services)+len(docLines))
+func pushNotice(services []reminderDTO, serviceLines, docLines, warrantyLines []string) push.Message {
+	items := make([]string, 0, len(services)+len(docLines)+len(warrantyLines))
 	for _, d := range services {
 		status := map[string]string{
 			reminders.StatusUpcoming: "coming up",
@@ -175,6 +217,9 @@ func pushNotice(services []reminderDTO, serviceLines, docLines []string) push.Me
 	for _, l := range docLines {
 		items = append(items, strings.TrimPrefix(l, "- "))
 	}
+	for _, l := range warrantyLines {
+		items = append(items, strings.TrimPrefix(l, "- "))
+	}
 	title := fmt.Sprintf("%d items need attention", len(items))
 	if len(items) == 1 {
 		title = "1 item needs attention"
@@ -183,13 +228,18 @@ func pushNotice(services []reminderDTO, serviceLines, docLines []string) push.Me
 		items = append(items[:4], fmt.Sprintf("and %d more", len(items)-4))
 	}
 	path := "service"
-	if len(serviceLines) == 0 {
+	switch {
+	case len(serviceLines) > 0:
+	case len(docLines) > 0:
 		path = "vehicles"
+	default:
+		path = "service?tab=warranties"
 	}
 	return push.Message{Title: title, Body: strings.Join(items, "\n"), Path: path, Tag: "reminders"}
 }
 
-func (s *Server) sendReminderEmail(ctx context.Context, u store.User, notify []reminderDTO, lines []string, docs int, docLines []string) error {
+func (s *Server) sendReminderEmail(ctx context.Context, u store.User, notify []reminderDTO, lines, docLines, warrantyLines []string) error {
+	docs, covers := len(docLines), len(warrantyLines)
 	estimated := ""
 	for _, d := range notify {
 		if d.StatusEstimated {
@@ -205,16 +255,24 @@ func (s *Server) sendReminderEmail(ctx context.Context, u store.User, notify []r
 	if len(docLines) > 0 {
 		body.WriteString("These vehicle documents are expiring or have expired:\n\n" + strings.Join(docLines, "\n") + "\n\n")
 	}
+	if covers > 0 {
+		body.WriteString("These warranties are ending or have ended:\n\n" + strings.Join(warrantyLines, "\n") + "\n\n")
+		if len(lines) == 0 && strings.Contains(strings.Join(warrantyLines, ""), "ESTIMATED") {
+			body.WriteString("Items marked ESTIMATED are projected from your recent driving.\n\n")
+		}
+	}
 	body.WriteString("Open " + brand.Name + " to log the service, renew the document or adjust the schedule: " + s.cfg.BaseURL.String() + "/\n" +
 		"\nYou can change reminder thresholds or turn off these emails in Settings.\n")
 	var subject string
 	switch {
-	case docs == 0:
+	case docs+covers == 0:
 		subject = fmt.Sprintf(brand.Name+": %d scheduled service(s) need attention", len(notify))
-	case len(notify) == 0:
+	case len(notify)+covers == 0:
 		subject = fmt.Sprintf(brand.Name+": %d vehicle document(s) expiring", docs)
+	case len(notify)+docs == 0:
+		subject = fmt.Sprintf(brand.Name+": %d warranty notice(s)", covers)
 	default:
-		subject = fmt.Sprintf(brand.Name+": %d item(s) need attention", len(notify)+docs)
+		subject = fmt.Sprintf(brand.Name+": %d item(s) need attention", len(notify)+docs+covers)
 	}
 	return s.sendMail(ctx, *u.Email, subject, body.String())
 }
