@@ -26,7 +26,7 @@ This guide covers deploying Drivestead with Docker. It includes deployment throu
 
 ## Deploy with Dockhand
 
-Dockhand manages Compose "stacks". Two routes work. Route A is simplest until a release image is published.
+Dockhand manages Compose "stacks". Two routes work. Route C, the published image, is the simplest.
 
 ### Route A: build the image on the host, then deploy a stack
 
@@ -111,19 +111,22 @@ Whether the build happens depends on how Dockhand runs Compose. If the deploy fa
 
 Under **Advanced Options** you can enable auto-update on a schedule, or add a GitHub webhook to redeploy on push.
 
-### Route C: published image (after the first release)
+### Route C: published image
 
-Pushing a tag such as `v0.1.0` runs the release workflow. After the CI checks and an image scan pass, it publishes `ghcr.io/drivestead/drivestead:<version>` and `:latest` for amd64 and arm64.
+Each release publishes `ghcr.io/drivestead/drivestead:<version>` and `:latest` for amd64 and arm64.
 
-Then use the repository's `compose.yaml` as is, with `DRIVESTEAD_IMAGE` unset.
+In Dockhand, use the compose file from Route A with `image: ghcr.io/drivestead/drivestead:latest` (or a version such as `:0.1.0`), and skip the build step. With plain Compose, use the repository's `compose.yaml` as is, with `DRIVESTEAD_IMAGE` unset.
 
 ## Deploy with plain Docker Compose
 
 ```sh
 cp .env.example .env    # edit DRIVESTEAD_BASE_URL and DRIVESTEAD_TRUSTED_PROXIES
-docker compose up -d --build
+docker compose pull
+docker compose up -d
 docker compose logs -f drivestead
 ```
+
+To build from a clone of the source instead, use `docker compose up -d --build`.
 
 ## First run
 

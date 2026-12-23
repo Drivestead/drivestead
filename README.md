@@ -97,17 +97,23 @@ A self-hosted web app for tracking what your vehicles cost to run: fuel, service
 
 ## Quick start
 
+The image is `ghcr.io/drivestead/drivestead` (amd64 and arm64).
+
 ```sh
-git clone https://github.com/Drivestead/drivestead.git
-cd drivestead
-cp .env.example .env          # set DRIVESTEAD_BASE_URL at minimum
-docker compose up -d --build
+mkdir drivestead && cd drivestead
+curl -fsSLO https://raw.githubusercontent.com/Drivestead/drivestead/v0.1.0/compose.yaml
+curl -fsSL -o .env https://raw.githubusercontent.com/Drivestead/drivestead/v0.1.0/.env.example
+# edit .env: set DRIVESTEAD_BASE_URL at minimum
+docker compose pull
+docker compose up -d
 docker compose logs drivestead | grep -i "setup"   # one-time setup token
 ```
 
 Open the URL you set as `DRIVESTEAD_BASE_URL`, paste the setup token and create the administrator account.
 
 To try it on your own machine without HTTPS, set `DRIVESTEAD_BASE_URL=http://localhost:8080` and `DRIVESTEAD_PUBLISH=127.0.0.1:8080`.
+
+To build from source instead, clone the repository, copy `.env.example` to `.env` and run `docker compose up -d --build`.
 
 See [docs/SETUP.md](docs/SETUP.md) for the full guide. It covers every setting, reverse proxy examples, SSO, email, backups, upgrades and the admin command line.
 
