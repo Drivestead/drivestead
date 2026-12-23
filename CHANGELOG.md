@@ -21,6 +21,7 @@ First public release.
 
 ### Changed
 
+- Admin → Backup: local backups and cloud copies are each one card with their saved copies, cloud connection settings can be hidden, and Schedule and retention comes after both.
 - Service history cards now have the same layout as upgrade cards, two across on wider screens.
 - The fuel log has separate Odometer and Trip columns. Trip is the distance recorded for the fill-up, or the difference from the previous odometer reading.
 - Internal names now say `drivestead`: settings start with `DRIVESTEAD_`, the program is `/drivestead`, and new backup files start with `drivestead-backup-`. `VET_` settings, `/vet` and old backups keep working.
