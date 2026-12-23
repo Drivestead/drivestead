@@ -55,7 +55,7 @@ A self-hosted web app for tracking what your vehicles cost to run: fuel, service
 - Scheduled reports you design yourself: pick the metrics, vehicles (including ones shared with you) and period (last week, month, quarter or year, month or year to date, or the last N days), compare with the period before, and break it down per vehicle. They're emailed weekly, monthly, quarterly or yearly, or on demand, with an optional CSV, and every report sent is kept in its history.
 
 **Bring your history**
-- Import from Fuelly (fuel-up CSV) and LubeLogger (Fuel, Service, Repairs and Upgrades CSV exports, or a zip of them), with a preview, unit and locale detection, duplicate skipping and one-click undo.
+- Import from Fuelly (fuel-up and service CSVs) and LubeLogger (Fuel, Service, Repairs and Upgrades CSV exports, or a zip of them), with a preview, unit and locale detection, duplicate skipping and one-click undo.
 
 **Accounts and security**
 - Optional passkeys: sign in and confirm admin actions with Face ID, a fingerprint or a device PIN. Password and two-factor stay as the fallback.

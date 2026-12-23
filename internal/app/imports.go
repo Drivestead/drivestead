@@ -281,8 +281,10 @@ func (s *Server) prepareImport(ctx context.Context, q *store.Queries, u store.Us
 		if err != nil {
 			return nil, err
 		}
+		onDay := map[string][]loggedRecord{}
 		for _, r := range svc {
 			keys[importer.RecordKey(importer.KindService, r.ServiceDate, r.Odometer, r.TypeName, r.CostCents)] = true
+			onDay[r.ServiceDate] = append(onDay[r.ServiceDate], loggedRecord{name: r.TypeName, odo: r.Odometer, cents: r.CostCents})
 		}
 		ups, err := q.ListUpgrades(ctx, store.ListUpgradesParams{VehicleID: vid, UserID: u.ID})
 		if err != nil {
@@ -295,16 +297,31 @@ func (s *Server) prepareImport(ctx context.Context, q *store.Queries, u store.Us
 					c = *up.CostCents
 				}
 				keys[importer.RecordKey(importer.KindUpgrade, *up.InstallDate, up.InstallOdometer, up.Name, c)] = true
+				onDay[*up.InstallDate] = append(onDay[*up.InstallDate], loggedRecord{name: up.Name, odo: up.InstallOdometer, cents: c})
 			}
 		}
 		var fresh []importer.PlannedRecord
+		possible := 0
 		for _, p := range planned {
 			row := importRow{File: p.File, Line: p.Line, Kind: string(p.Kind), VehicleID: vid, Date: p.Date,
 				Odometer: p.Odometer, Summary: p.Name, Amount: float64(p.CostCents) / 100, Status: "new"}
-			if keys[p.Key()] {
+			// Another app names the same visit differently, so also look at
+			// what is already logged on that day.
+			same, sameVisit := matchLogged(onDay[p.Date], p)
+			switch {
+			case keys[p.Key()]:
 				row.Status, row.Message = "duplicate", "already in "+brand.Name
 				pi.counts.Duplicates++
-			} else {
+			case sameVisit && parsed.Detected.Source == importer.SourceFuelly:
+				row.Status = "duplicate"
+				row.Message = fmt.Sprintf("already in %s as %q (same date, odometer and cost)", brand.Name, same.name)
+				same.matched = true
+				pi.counts.Duplicates++
+			default:
+				if same != nil {
+					row.Message = fmt.Sprintf("possible duplicate: %q is already logged on this date", same.name)
+					possible++
+				}
 				keys[p.Key()] = true
 				fresh = append(fresh, p)
 				if p.Kind == importer.KindUpgrade {
@@ -314,6 +331,10 @@ func (s *Server) prepareImport(ctx context.Context, q *store.Queries, u store.Us
 				}
 			}
 			pi.rows = append(pi.rows, row)
+		}
+		if possible > 0 {
+			parsed.Warnings = append(parsed.Warnings, fmt.Sprintf("%d new rows fall on a date that already has a record in %s. "+
+				"They are marked \"possible duplicate\" below and will be imported; check them first.", possible, brand.Name))
 		}
 		if len(fresh) > 0 {
 			pi.records[vid] = fresh
@@ -351,6 +372,30 @@ func (s *Server) prepareImport(ctx context.Context, q *store.Queries, u store.Us
 		return pi.rows[i].Line < pi.rows[j].Line
 	})
 	return pi, nil
+}
+
+// loggedRecord is a service record or upgrade already on the vehicle.
+type loggedRecord struct {
+	name    string
+	odo     *int64
+	cents   int64
+	matched bool // already claimed by one imported row
+}
+
+// matchLogged finds what an imported record may repeat among those logged on
+// its date. sameVisit means the odometer and a non-zero cost agree too, and
+// each logged record answers for only one row that way.
+func matchLogged(day []loggedRecord, p importer.PlannedRecord) (match *loggedRecord, sameVisit bool) {
+	for i := range day {
+		l := &day[i]
+		if !l.matched && p.Odometer != nil && l.odo != nil && *l.odo == *p.Odometer && p.CostCents > 0 && l.cents == p.CostCents {
+			return l, true
+		}
+		if match == nil {
+			match = l
+		}
+	}
+	return match, false
 }
 
 // markGaps flags an imported fill as "missed previous" when the fill just

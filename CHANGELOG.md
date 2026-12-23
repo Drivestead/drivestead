@@ -8,6 +8,7 @@ First public release.
 
 ### Fixed
 
+- Fuelly service exports can now be imported as service records; before, they were refused as not being a fuel-up export.
 - Logging an old service record no longer moves a scheduled service backwards or marks a later one as done.
 - When the connection drops during a save, the app now says it may have saved and reloads the list, instead of "Failed to fetch".
 

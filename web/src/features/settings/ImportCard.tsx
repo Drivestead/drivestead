@@ -157,7 +157,7 @@ export function ImportCard() {
       <CardHeader><CardTitle>Import from another app</CardTitle></CardHeader>
       <CardContent className="grid gap-4 text-sm">
         <p className="text-muted-foreground">
-          Bring in history from <strong>Fuelly</strong> (fuel-up CSV export) or <strong>LubeLogger</strong> (the CSV export of each tab:
+          Bring in history from <strong>Fuelly</strong> (the fuel-up and service CSV exports) or <strong>LubeLogger</strong> (the CSV export of each tab:
           Fuel, Service, Repairs, Upgrades; several CSVs can go in one zip). You see a preview first, and nothing is saved until you
           confirm. Rows already in {APP_NAME} are skipped, so importing the same file twice is safe.
         </p>
@@ -224,16 +224,12 @@ export function ImportCard() {
                 <option value="km">Kilometers</option>
               </Select>
             </Field>
-            {source === "lubelogger" && (
-              <>
-                <Field label="Service records were done by" htmlFor="imp-by">
-                  <Select id="imp-by" value={opts.performed_by} onChange={(e) => set("performed_by", e.target.value as Options["performed_by"])}>
-                    <option value="shop">A shop</option>
-                    <option value="diy">Me (DIY)</option>
-                  </Select>
-                </Field>
-              </>
-            )}
+            <Field label="Service records were done by" htmlFor="imp-by">
+              <Select id="imp-by" value={opts.performed_by} onChange={(e) => set("performed_by", e.target.value as Options["performed_by"])}>
+                <option value="shop">A shop</option>
+                <option value="diy">Me (DIY)</option>
+              </Select>
+            </Field>
           </div>
           <div className="mt-3">
             <Checkbox label={`Treat the join with fill-ups already in ${APP_NAME} as a gap (no MPG computed across it)`}
