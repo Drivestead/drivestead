@@ -3,6 +3,7 @@ package importer
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Drivestead/drivestead/internal/units"
 )
@@ -191,5 +192,24 @@ func TestUnknownDistanceUnitUsesVehicleUnit(t *testing.T) {
 	plan, _ = PlanFuel(p.Fuel, target(units.Kilometers))
 	if *plan[0].Odometer != 19328 {
 		t.Fatalf("explicit miles: %d", *plan[0].Odometer)
+	}
+}
+
+// A newest-first export: a partial fill and the full one after it share a date.
+func TestFuellySameDayOrder(t *testing.T) {
+	csv := "car_name,miles,gallons,price,fuelup_date,partial_fuelup\n" +
+		"Car,150,10,3,2024-03-09,0\n" +
+		"Car,7,11,3,2024-03-02,0\n" +
+		"Car,240,4,3,2024-03-02,1\n" +
+		"Car,220,12,3,2024-02-20,0\n"
+	p := parseFuelly(t, csv, Options{})
+	got, errs := PlanFuel(p.Fuel, Target{OdometerUnit: DistMi, Loc: time.UTC, Now: time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC)})
+	if len(errs) != 0 || len(got) != 4 {
+		t.Fatalf("%d rows, errors %v", len(got), errs)
+	}
+	for i, want := range []int64{2200, 2400, 70, 1500} {
+		if *got[i].TripTenths != want {
+			t.Errorf("row %d: trip %d, want %d", i, *got[i].TripTenths, want)
+		}
 	}
 }
