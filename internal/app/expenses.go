@@ -101,6 +101,7 @@ func (s *Server) handleCreateExpenseCategory(w http.ResponseWriter, r *http.Requ
 		s.dbErr(w, r, err)
 		return
 	}
+	s.activity(r, nil, "expense_category.create", "%q", c.Name)
 	httpx.JSON(w, http.StatusCreated, toExpenseCategoryDTO(c))
 }
 
@@ -143,6 +144,7 @@ func (s *Server) handleUpdateExpenseCategory(w http.ResponseWriter, r *http.Requ
 		s.dbErr(w, r, err)
 		return
 	}
+	s.activity(r, nil, "expense_category.update", "%q", c.Name)
 	httpx.JSON(w, http.StatusOK, toExpenseCategoryDTO(c))
 }
 
@@ -306,6 +308,7 @@ func (s *Server) handleCreateExpense(w http.ResponseWriter, r *http.Request) {
 		s.dbErr(w, r, err)
 		return
 	}
+	s.activity(r, &acc.Vehicle, "expense.create", "expense %d on %s, %s", id, onVehicle(acc.Vehicle), date)
 	e, err := s.db.R.GetExpense(ctx, id)
 	if err != nil {
 		s.dbErr(w, r, err)
@@ -359,6 +362,7 @@ func (s *Server) handleUpdateExpense(w http.ResponseWriter, r *http.Request) {
 		s.dbErr(w, r, err)
 		return
 	}
+	s.activity(r, &acc.Vehicle, "expense.update", "expense %d on %s, %s", e.ID, onVehicle(acc.Vehicle), date)
 	updated, err := s.db.R.GetExpense(ctx, e.ID)
 	if err != nil {
 		s.dbErr(w, r, err)
@@ -368,7 +372,7 @@ func (s *Server) handleUpdateExpense(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleDeleteExpense(w http.ResponseWriter, r *http.Request) {
-	e, _, ok := s.loadExpenseForChange(w, r)
+	e, acc, ok := s.loadExpenseForChange(w, r)
 	if !ok {
 		return
 	}
@@ -390,6 +394,7 @@ func (s *Server) handleDeleteExpense(w http.ResponseWriter, r *http.Request) {
 	for _, a := range atts {
 		s.removeFiles(a.StorageKey)
 	}
+	s.activity(r, &acc.Vehicle, "expense.delete", "expense %d (%s) on %s, %s", e.ID, e.CategoryName, onVehicle(acc.Vehicle), e.ExpenseDate)
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -486,6 +491,7 @@ func (s *Server) handleCreateRecurrence(w http.ResponseWriter, r *http.Request) 
 		s.dbErr(w, r, err)
 		return
 	}
+	s.activity(r, &acc.Vehicle, "recurring_expense.create", "recurring expense %d on %s", x.ID, onVehicle(acc.Vehicle))
 	// Create the occurrences already due (start date in the past) now.
 	if err := s.generateRecurringExpenses(ctx, x.ID); err != nil {
 		s.log.Error("generate recurring expenses", "recurrence_id", x.ID, "err", err)
@@ -547,6 +553,7 @@ func (s *Server) handleUpdateRecurrence(w http.ResponseWriter, r *http.Request) 
 		s.dbErr(w, r, err)
 		return
 	}
+	s.activity(r, &acc.Vehicle, "recurring_expense.update", "recurring expense %d on %s", id, onVehicle(acc.Vehicle))
 	// A later end date may make occurrences due again.
 	if err := s.generateRecurringExpenses(ctx, id); err != nil {
 		s.log.Error("generate recurring expenses", "recurrence_id", id, "err", err)
@@ -576,6 +583,7 @@ func (s *Server) handleDeleteRecurrence(w http.ResponseWriter, r *http.Request) 
 		notFound(w)
 		return
 	}
+	s.activity(r, &acc.Vehicle, "recurring_expense.delete", "recurring expense %d on %s", id, onVehicle(acc.Vehicle))
 	w.WriteHeader(http.StatusNoContent)
 }
 

@@ -55,6 +55,8 @@ type AuthEvent struct {
 	Ip                *string
 	UserAgent         *string
 	CreatedAt         int64
+	VehicleID         *int64
+	VehicleName       *string
 }
 
 type Document struct {

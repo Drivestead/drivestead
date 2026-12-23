@@ -216,27 +216,3 @@ func (s *Server) handlePutAPIEnabled(w http.ResponseWriter, r *http.Request) {
 	s.audit(r, &actor, "", "api_access_"+map[bool]string{true: "enabled", false: "disabled"}[in.Enabled], "")
 	httpx.JSON(w, http.StatusOK, map[string]bool{"api_enabled": in.Enabled})
 }
-
-func (s *Server) handleAuditLog(w http.ResponseWriter, r *http.Request) {
-	rows, err := s.db.R.ListAuthEvents(r.Context(), 500)
-	if err != nil {
-		s.dbErr(w, r, err)
-		return
-	}
-	type ev struct {
-		ID        int64   `json:"id"`
-		UserID    *int64  `json:"user_id"`
-		Username  *string `json:"username"`
-		Attempted *string `json:"username_attempted"`
-		Event     string  `json:"event"`
-		Detail    *string `json:"detail"`
-		IP        *string `json:"ip"`
-		UserAgent *string `json:"user_agent"`
-		CreatedAt int64   `json:"created_at"`
-	}
-	out := make([]ev, len(rows))
-	for i, e := range rows {
-		out[i] = ev{e.ID, e.UserID, e.Username, e.UsernameAttempted, e.Event, e.Detail, e.Ip, e.UserAgent, e.CreatedAt}
-	}
-	httpx.JSON(w, http.StatusOK, out)
-}

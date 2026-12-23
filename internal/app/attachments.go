@@ -239,6 +239,7 @@ func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
 		s.dbErr(w, r, err)
 		return
 	}
+	s.activity(r, &acc.Vehicle, a.Kind+".add", "%s %d on %s", a.Kind, a.ID, onVehicle(acc.Vehicle))
 	d := toAttachmentDTO(a)
 	d.loggedBy = s.newNameCache(r.Context()).loggedBy(acc, a.CreatedBy)
 	httpx.JSON(w, http.StatusCreated, d)
@@ -393,6 +394,7 @@ func (s *Server) handleDeleteAttachment(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	s.removeFiles(a.StorageKey)
+	s.activity(r, &acc.Vehicle, a.Kind+".delete", "%s %d on %s", a.Kind, a.ID, onVehicle(acc.Vehicle))
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -428,5 +430,6 @@ func (s *Server) handleSetCover(w http.ResponseWriter, r *http.Request) {
 		s.dbErr(w, r, err)
 		return
 	}
+	s.activity(r, &acc.Vehicle, "photo.cover", "photo %d is now the cover of %s", a.ID, onVehicle(acc.Vehicle))
 	w.WriteHeader(http.StatusNoContent)
 }

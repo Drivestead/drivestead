@@ -219,7 +219,7 @@ func (s *Server) Background(ctx context.Context) {
 			} else if n > 0 {
 				s.log.Debug("expired trusted devices removed", "count", n)
 			}
-			_ = s.db.W.PruneAuthEvents(ctx, now.AddDate(-1, 0, 0).Unix())
+			s.pruneAuditLog(ctx)
 		case <-notify.C:
 			s.runRecurringExpenses(ctx)
 			s.runReminderNotifications(ctx)
@@ -282,11 +282,29 @@ func (s *Server) unix() int64 { return s.now().Unix() }
 
 // audit records a security event. Failures are logged, never surfaced.
 func (s *Server) audit(r *http.Request, userID *int64, username, event, detail string) {
+	s.auditVehicle(r, userID, username, event, detail, nil)
+}
+
+// auditVehicle is audit for an entry about one vehicle, which the log can
+// then be filtered by. A vehicle with no ID (just deleted) keeps its name.
+func (s *Server) auditVehicle(r *http.Request, userID *int64, username, event, detail string, vehicle *store.Vehicle) {
 	ua := r.UserAgent()
 	if len(ua) > 300 {
 		ua = ua[:300]
 	}
 	ip := httpx.ClientIP(r)
+	// Keep the name on the entry, so it survives the account.
+	if p := principal(r); username == "" && p != nil && userID != nil && *userID == p.User.ID {
+		username = p.User.Username
+	}
+	var vehicleID *int64
+	var label *string
+	if vehicle != nil {
+		if vehicle.ID != 0 {
+			vehicleID = &vehicle.ID
+		}
+		label = strPtrOrNil(truncate(vehicleName(*vehicle), 200))
+	}
 	err := s.db.W.InsertAuthEvent(context.WithoutCancel(r.Context()), store.InsertAuthEventParams{
 		UserID:            userID,
 		UsernameAttempted: strPtrOrNil(truncate(username, 64)),
@@ -295,6 +313,8 @@ func (s *Server) audit(r *http.Request, userID *int64, username, event, detail s
 		Ip:                strPtrOrNil(ip),
 		UserAgent:         strPtrOrNil(ua),
 		CreatedAt:         s.unix(),
+		VehicleID:         vehicleID,
+		VehicleName:       label,
 	})
 	if err != nil {
 		s.log.Error("audit write failed", "event", event, "err", err)
