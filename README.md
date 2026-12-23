@@ -101,8 +101,9 @@ The image is `ghcr.io/drivestead/drivestead` (amd64 and arm64).
 
 ```sh
 mkdir drivestead && cd drivestead
-curl -fsSLO https://raw.githubusercontent.com/Drivestead/drivestead/v0.1.0/compose.yaml
-curl -fsSL -o .env https://raw.githubusercontent.com/Drivestead/drivestead/v0.1.0/.env.example
+R=https://raw.githubusercontent.com/Drivestead/drivestead/v0.1.0
+curl -fsSLO $R/compose.yaml
+curl -fsSL -o .env $R/.env.example
 # edit .env: set DRIVESTEAD_BASE_URL at minimum
 docker compose pull
 docker compose up -d
