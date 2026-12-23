@@ -139,6 +139,13 @@ describe("a save with no reply", () => {
     expect(reloads).toBe(2);
   });
 
+  it("still sends when the browser says it is offline", async () => {
+    vi.stubGlobal("navigator", { onLine: false });
+    vi.stubGlobal("fetch", vi.fn(async () => json(201, { id: 7 })));
+    const { post } = await import("./api");
+    await expect(post("api/vehicles", {})).resolves.toEqual({ id: 7 });
+  });
+
   it("treats a gateway timeout the same way", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response("<html>", { status: 504, headers: { "Content-Type": "text/html" } })));
     const { post } = await import("./api");
