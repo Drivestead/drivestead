@@ -7,13 +7,15 @@ import { dataKeys, useExpenses, useFuel, useReminders, useService, useUpgrades, 
 import {
   civilDate, date, dateTime, distanceLabel, economyLabel, money, moneyAmount, num, todayISO, vehicleTitle, volumeLabel,
 } from "@/lib/format";
-import type { Expense, ExpenseRecurrence, FuelLog, LoggedBy, Reminder, ServiceRecord, Upgrade, Vehicle } from "@/lib/types";
+import type { Expense, ExpenseRecurrence, FuelLog, LoggedBy, Part, Reminder, ServiceRecord, Upgrade, Vehicle } from "@/lib/types";
 import { loadFuelSort, nextSort, saveFuelSort, sortFuel, withTrip, type FuelSort, type FuelSortKey } from "@/lib/fuelSort";
 import { useUser } from "@/features/auth/auth";
 import { EstimateNote, StatusBadge, dueText } from "@/features/reminders/status";
 import { FuelForm } from "@/features/fuel/FillUpPage";
 import { ServiceForm } from "@/features/service/ServiceForm";
+import { EntryViews } from "./EntryViews";
 import { UpgradeForm } from "@/features/upgrades/UpgradeForm";
+import { useViewMode, ViewToggle } from "@/components/ui/view-toggle";
 import { ReminderForm } from "@/features/reminders/ReminderForm";
 import { ReminderCard } from "@/features/reminders/ReminderCard";
 import { byUrgency, groupByVehicle } from "@/features/reminders/schedule";
@@ -383,6 +385,11 @@ function FuelTab({ v }: { v: Vehicle }) {
   );
 }
 
+const partText = (p: Part, currency: string) =>
+  `${p.quantity > 1 ? `${p.quantity}× ` : ""}${p.name}` +
+  `${p.brand ? ` (${p.brand})` : ""}${p.part_number ? ` #${p.part_number}` : ""}` +
+  `${p.unit_cost_cents != null ? ` · ${money(p.unit_cost_cents, currency)}` : ""}`;
+
 function ServiceTab({ v }: { v: Vehicle }) {
   const user = useUser();
   const service = useService(v.id);
@@ -390,59 +397,60 @@ function ServiceTab({ v }: { v: Vehicle }) {
   const [viewing, setViewing] = React.useState<ServiceRecord | null>(null);
   const [err, setErr] = React.useState<unknown>(null);
   const remove = useDelete(setErr);
+  const [view, setView] = useViewMode("vet-service-view");
   if (service.isLoading) return <Loading />;
   if (service.error) return <ErrorBox error={service.error} />;
   const records = service.data ?? [];
   const rec = edit !== "new" ? edit : null;
 
+  // The same buttons in both layouts.
+  const actions = (r: ServiceRecord) =>
+    r.can_edit ? (
+      <span className="flex">
+        <Button variant="ghost" size="icon" aria-label="Edit service" onClick={() => setEdit(r)}><Pencil /></Button>
+        <Button variant="ghost" size="icon" aria-label="Delete service" onClick={() => remove(`api/service/${r.id}`, "service record", " Scheduled services it marked as done are not changed back.")}><Trash2 /></Button>
+      </span>
+    ) : (
+      <Button variant="ghost" size="icon" aria-label="View receipts" onClick={() => setViewing(r)}><Eye /></Button>
+    );
+  const entries = records.map((r) => ({
+    key: r.id,
+    title: r.type_name,
+    details: [
+      civilDate(r.service_date),
+      r.odometer != null && `${num(r.odometer)} ${distanceLabel(v.odometer_unit)}`,
+      r.performed_by === "diy" ? "DIY" : r.shop_name || "Shop",
+    ].filter(Boolean).join(" · "),
+    note: <LoggedByNote r={r} />,
+    body: (
+      <>
+        {r.parts.length > 0 && (
+          <ul className="mt-2 text-sm">
+            {r.parts.map((p, i) => (
+              <li key={i} className="text-muted-foreground">{partText(p, user.currency)}</li>
+            ))}
+          </ul>
+        )}
+        {r.notes && <p className="mt-2 whitespace-pre-wrap text-sm">{r.notes}</p>}
+      </>
+    ),
+    summary: [...r.parts.map((p) => p.name), r.notes].filter(Boolean).join(" · "),
+    cost: money(r.cost_cents, user.currency),
+    actions: actions(r),
+  }));
+
   return (
     <>
       <div className="mb-3 flex flex-wrap justify-end gap-2">
         <HistoryButton v={v} />
+        {records.length > 0 && <ViewToggle label="Service layout" view={view} onChange={setView} />}
         {canLog(v) && <Button onClick={() => setEdit("new")}><Plus /> Log service</Button>}
       </div>
       <ErrorBox error={err} />
       {records.length === 0 ? (
         <EmptyState icon={<Wrench className="size-8" />} title="No service records">Log oil changes, repairs and inspections here.</EmptyState>
       ) : (
-        <div className="grid gap-3">
-          {records.map((r) => (
-            <Card key={r.id}>
-              <CardContent className="pt-4">
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div>
-                    <div className="font-semibold">{r.type_name}</div>
-                    <div className="text-sm text-muted-foreground">
-                      {civilDate(r.service_date)}
-                      {r.odometer != null && ` · ${num(r.odometer)} ${distanceLabel(v.odometer_unit)}`}
-                      {" · "}{r.performed_by === "diy" ? "DIY" : r.shop_name || "Shop"}
-                    </div>
-                    <LoggedByNote r={r} />
-                  </div>
-                  <div className="flex items-center gap-1">
-                    <span className="mr-2 font-semibold tabular-nums">{money(r.cost_cents, user.currency)}</span>
-                    {r.can_edit ? <>
-                      <Button variant="ghost" size="icon" aria-label="Edit service" onClick={() => setEdit(r)}><Pencil /></Button>
-                      <Button variant="ghost" size="icon" aria-label="Delete service" onClick={() => remove(`api/service/${r.id}`, "service record", " Scheduled services it marked as done are not changed back.")}><Trash2 /></Button>
-                    </> : <Button variant="ghost" size="icon" aria-label="View receipts" onClick={() => setViewing(r)}><Eye /></Button>}
-                  </div>
-                </div>
-                {r.parts.length > 0 && (
-                  <ul className="mt-2 text-sm">
-                    {r.parts.map((p, i) => (
-                      <li key={i} className="text-muted-foreground">
-                        {p.quantity > 1 ? `${p.quantity}× ` : ""}{p.name}
-                        {p.brand ? ` (${p.brand})` : ""}{p.part_number ? ` #${p.part_number}` : ""}
-                        {p.unit_cost_cents != null ? ` · ${money(p.unit_cost_cents, user.currency)}` : ""}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                {r.notes && <p className="mt-2 whitespace-pre-wrap text-sm">{r.notes}</p>}
-              </CardContent>
-            </Card>
-          ))}
-        </div>
+        <EntryViews view={view} entries={entries} />
       )}
       <Dialog open={edit !== null} onClose={() => setEdit(null)} title={rec ? "Edit service" : "Log service"} wide>
         {edit !== null && (
@@ -466,12 +474,22 @@ function ServiceTab({ v }: { v: Vehicle }) {
 
 const upgradeBadge = { planned: "secondary", installed: "success", removed: "outline" } as const;
 
+const upgradeDetails = (u: Upgrade) =>
+  [u.category, u.brand, u.part_number && `#${u.part_number}`].filter(Boolean).join(" · ");
+
+const upgradeDates = (u: Upgrade) =>
+  [
+    u.install_date && `Installed ${civilDate(u.install_date)}${u.install_odometer != null ? ` at ${num(u.install_odometer)}` : ""}.`,
+    u.removed_date && `Removed ${civilDate(u.removed_date)}.`,
+  ].filter(Boolean).join(" ");
+
 function UpgradesTab({ v }: { v: Vehicle }) {
   const user = useUser();
   const upgrades = useUpgrades(v.id);
   const [edit, setEdit] = React.useState<Upgrade | "new" | null>(null);
   const [viewing, setViewing] = React.useState<Upgrade | null>(null);
   const [err, setErr] = React.useState<unknown>(null);
+  const [view, setView] = useViewMode("vet-upgrades-view");
   const remove = useDelete(setErr);
   if (upgrades.isLoading) return <Loading />;
   if (upgrades.error) return <ErrorBox error={upgrades.error} />;
@@ -479,42 +497,40 @@ function UpgradesTab({ v }: { v: Vehicle }) {
   const up = edit !== "new" ? edit : null;
   const installedCost = list.filter((u) => u.status === "installed").reduce((a, u) => a + (u.cost_cents ?? 0), 0);
 
+  // The same buttons in both layouts.
+  const actions = (u: Upgrade) =>
+    u.can_edit ? (
+      <span className="flex">
+        <Button variant="ghost" size="icon" aria-label="Edit upgrade" onClick={() => setEdit(u)}><Pencil /></Button>
+        <Button variant="ghost" size="icon" aria-label="Delete upgrade" onClick={() => remove(`api/upgrades/${u.id}`, "upgrade")}><Trash2 /></Button>
+      </span>
+    ) : (
+      <Button variant="ghost" size="icon" aria-label="View photos" onClick={() => setViewing(u)}><Eye /></Button>
+    );
+
+  const entries = list.map((u) => ({
+    key: u.id,
+    title: u.name,
+    badge: <Badge variant={upgradeBadge[u.status]}>{u.status}</Badge>,
+    details: [upgradeDetails(u), upgradeDates(u)].filter(Boolean).join(" · "),
+    cost: money(u.cost_cents, user.currency),
+    actions: actions(u),
+  }));
+
   return (
     <>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <span className="text-sm text-muted-foreground">Installed total: <strong className="text-foreground">{money(installedCost, user.currency)}</strong></span>
-        {v.access === "owner" && <Button onClick={() => setEdit("new")}><Plus /> Add upgrade</Button>}
+        <div className="ml-auto flex items-center gap-2">
+          {list.length > 0 && <ViewToggle label="Upgrade layout" view={view} onChange={setView} />}
+          {v.access === "owner" && <Button onClick={() => setEdit("new")}><Plus /> Add upgrade</Button>}
+        </div>
       </div>
       <ErrorBox error={err} />
       {list.length === 0 ? (
         <EmptyState icon={<Zap className="size-8" />} title="No upgrades yet">Track planned, installed and removed modifications.</EmptyState>
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2">
-          {list.map((u) => (
-            <Card key={u.id}>
-              <CardContent className="pt-4">
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <div className="font-semibold">{u.name}</div>
-                    <div className="text-sm text-muted-foreground">{[u.category, u.brand, u.part_number && `#${u.part_number}`].filter(Boolean).join(" · ")}</div>
-                  </div>
-                  <Badge variant={upgradeBadge[u.status]}>{u.status}</Badge>
-                </div>
-                <div className="mt-2 text-sm text-muted-foreground">
-                  {u.install_date && <>Installed {civilDate(u.install_date)}{u.install_odometer != null && ` at ${num(u.install_odometer)}`}. </>}
-                  {u.removed_date && <>Removed {civilDate(u.removed_date)}.</>}
-                </div>
-                <div className="mt-2 flex items-center justify-between">
-                  <span className="font-semibold tabular-nums">{money(u.cost_cents, user.currency)}</span>
-                  {u.can_edit ? <span>
-                    <Button variant="ghost" size="icon" aria-label="Edit upgrade" onClick={() => setEdit(u)}><Pencil /></Button>
-                    <Button variant="ghost" size="icon" aria-label="Delete upgrade" onClick={() => remove(`api/upgrades/${u.id}`, "upgrade")}><Trash2 /></Button>
-                  </span> : <Button variant="ghost" size="icon" aria-label="View photos" onClick={() => setViewing(u)}><Eye /></Button>}
-                </div>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
+        <EntryViews view={view} entries={entries} />
       )}
       <Dialog open={edit !== null} onClose={() => setEdit(null)} title={up ? "Edit upgrade" : "Add upgrade"} wide>
         {edit !== null && (

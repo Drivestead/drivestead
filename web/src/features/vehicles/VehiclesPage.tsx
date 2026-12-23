@@ -1,6 +1,6 @@
 import * as React from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
-import { Car, ChevronRight, LayoutGrid, List, Plus } from "lucide-react";
+import { Car, ChevronRight, Plus } from "lucide-react";
 import { useDashboard, useVehicles } from "@/lib/queries";
 import { apiUrl } from "@/lib/api";
 import { distanceLabel, economyLabel, num, vehicleTitle } from "@/lib/format";
@@ -10,33 +10,11 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Dialog } from "@/components/ui/dialog";
 import { Badge, EmptyState, ErrorBox, Loading, PageHeader } from "@/components/ui/misc";
+import { useViewMode, ViewToggle } from "@/components/ui/view-toggle";
 import { VehicleForm } from "./VehicleForm";
 import { SharedBadge } from "./VehicleDetailPage";
 
-type ViewMode = "grid" | "list";
 const VIEW_KEY = "vet-vehicles-view";
-
-/** The layout choice is a per-browser preference, like the theme. */
-function readView(): ViewMode {
-  try {
-    return localStorage.getItem(VIEW_KEY) === "list" ? "list" : "grid";
-  } catch {
-    return "grid"; // storage blocked (e.g. some private modes)
-  }
-}
-
-function useViewMode() {
-  const [view, setView] = React.useState<ViewMode>(readView);
-  const update = React.useCallback((v: ViewMode) => {
-    setView(v);
-    try {
-      localStorage.setItem(VIEW_KEY, v);
-    } catch {
-      /* not persisted; the choice still applies for this visit */
-    }
-  }, []);
-  return [view, update] as const;
-}
 
 function odometerText(v: Vehicle) {
   return v.current_odometer ? `${num(v.current_odometer)} ${distanceLabel(v.odometer_unit)}` : "No readings yet";
@@ -50,37 +28,6 @@ function Thumb({ v, className, iconClassName }: { v: Vehicle; className?: string
       ) : (
         <Car className={cn("text-muted-foreground", iconClassName)} aria-hidden="true" />
       )}
-    </div>
-  );
-}
-
-function ViewToggle({ view, onChange }: { view: ViewMode; onChange: (v: ViewMode) => void }) {
-  const opts = [
-    { value: "grid" as const, label: "Grid view", Icon: LayoutGrid },
-    { value: "list" as const, label: "List view", Icon: List },
-  ];
-  return (
-    // The outline is a ring (box-shadow), not a border, and the buttons fill the
-    // group edge to edge: on touch screens the global 44px min-height makes the
-    // buttons taller, and the group now grows with them instead of overflowing.
-    <div role="group" aria-label="Vehicle layout" className="inline-flex overflow-hidden rounded-md bg-card ring-1 ring-input ring-inset">
-      {opts.map(({ value, label, Icon }) => (
-        <button
-          key={value}
-          type="button"
-          aria-pressed={view === value}
-          aria-label={label}
-          title={label}
-          onClick={() => onChange(value)}
-          className={cn(
-            "inline-flex h-10 w-10 items-center justify-center text-muted-foreground transition-colors pointer-coarse:w-11",
-            "hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-            view === value && "bg-primary/15 text-primary hover:bg-primary/15 hover:text-primary",
-          )}
-        >
-          <Icon className="size-4" aria-hidden="true" />
-        </button>
-      ))}
     </div>
   );
 }
@@ -181,7 +128,7 @@ export function VehiclesPage() {
   const vehicles = useVehicles();
   const [params, setParams] = useSearchParams();
   const [open, setOpen] = React.useState(params.get("new") === "1");
-  const [view, setView] = useViewMode();
+  const [view, setView] = useViewMode(VIEW_KEY);
   const navigate = useNavigate();
   const close = () => { setOpen(false); if (params.has("new")) setParams({}, { replace: true }); };
   const hasVehicles = !!vehicles.data?.length;
@@ -192,7 +139,7 @@ export function VehiclesPage() {
         title="Vehicles"
         actions={
           <>
-            {hasVehicles && <ViewToggle view={view} onChange={setView} />}
+            {hasVehicles && <ViewToggle label="Vehicle layout" view={view} onChange={setView} />}
             <Button onClick={() => setOpen(true)}><Plus /> Add vehicle</Button>
           </>
         }
