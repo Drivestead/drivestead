@@ -125,9 +125,13 @@ func (s *Server) handlePushStatus(w http.ResponseWriter, r *http.Request) {
 	httpx.JSON(w, http.StatusOK, map[string]any{"public_key": keys.Public, "subscriptions": out})
 }
 
+// pushIn is what PushSubscription.toJSON() gives in a browser.
 type pushIn struct {
 	Endpoint string `json:"endpoint"`
-	Keys     struct {
+	// Sent by browsers, usually as null. Accepted and ignored: a dead
+	// subscription is removed when the push service says it is gone.
+	ExpirationTime *float64 `json:"expirationTime"`
+	Keys           struct {
 		P256dh string `json:"p256dh"`
 		Auth   string `json:"auth"`
 	} `json:"keys"`

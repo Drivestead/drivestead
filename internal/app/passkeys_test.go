@@ -29,6 +29,7 @@ type softKey struct {
 	count    uint32
 	origin   string
 	verified bool // user verification (PIN or biometric) performed
+	synced   bool // a passkey kept in a cloud keychain, as on an iPhone
 }
 
 func newSoftKey(t *testing.T) *softKey {
@@ -58,6 +59,9 @@ func (k *softKey) authData(flags byte, attested bool) []byte {
 	rp := sha256.Sum256([]byte("localhost"))
 	if k.verified {
 		flags |= 0x04
+	}
+	if k.synced {
+		flags |= 0x08 | 0x10 // backup eligible, backed up
 	}
 	out := append(rp[:], flags|0x01)
 	out = binary.BigEndian.AppendUint32(out, k.count)
@@ -101,6 +105,7 @@ func (k *softKey) register(options []byte) map[string]any {
 	att = append(append(att, cborText("authData")...), cborBytes(k.authData(0x40, true))...)
 	return map[string]any{"id": b64(k.id), "rawId": b64(k.id), "type": "public-key", "response": map[string]any{
 		"clientDataJSON": b64(k.clientData("webauthn.create", o.PublicKey.Challenge)), "attestationObject": b64(att),
+		"transports": []string{"hybrid", "internal"},
 	}}
 }
 
@@ -113,7 +118,9 @@ func (k *softKey) assert(options []byte) map[string]any {
 	if err := json.Unmarshal(options, &o); err != nil {
 		k.t.Fatal(err)
 	}
-	k.count++
+	if !k.synced { // synced passkeys always report a counter of zero
+		k.count++
+	}
 	cd := k.clientData("webauthn.get", o.PublicKey.Challenge)
 	ad := k.authData(0, false)
 	cdh := sha256.Sum256(cd)
@@ -261,6 +268,21 @@ func TestPasskeyStepUpAndAdminReset(t *testing.T) {
 	}
 	if st, _ := h.passkeyLogin(ak); st != 401 {
 		t.Errorf("passkey survived a two-factor reset: %d", st)
+	}
+}
+
+// An iPhone passkey is synced between devices and never counts its uses, so
+// it must register and then sign in more than once.
+func TestSyncedPasskey(t *testing.T) {
+	h := passkeyHarness(t)
+	amy := h.user("amy", RoleUser)
+	k := newSoftKey(t)
+	k.synced = true
+	amy.addPasskey(k)
+	for i := range 2 {
+		if st, _ := h.passkeyLogin(k); st != 200 {
+			t.Fatalf("sign-in %d: %d", i+1, st)
+		}
 	}
 }
 
