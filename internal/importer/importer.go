@@ -11,7 +11,9 @@
 package importer
 
 import (
+	"cmp"
 	"fmt"
+	"math"
 	"slices"
 	"sort"
 	"strings"
@@ -273,6 +275,12 @@ func Parse(files []File, opt Options, def Defaults) (*Parsed, error) {
 			}
 		}
 	}
+	if src == SourceFuelly {
+		if n, day := outOfSequence(p.Records); n > 0 {
+			p.Warnings = append(p.Warnings, fmt.Sprintf("%d service rows have odometer readings that don't follow their dates "+
+				"(for example on %s), as happens when history is typed in later. They are imported as written.", n, day))
+		}
+	}
 	for v := range vehicles {
 		p.Vehicles = append(p.Vehicles, v)
 	}
@@ -281,6 +289,46 @@ func Parse(files []File, opt Options, def Defaults) (*Parsed, error) {
 		p.Warnings = append(p.Warnings, "No importable rows were found.")
 	}
 	return p, nil
+}
+
+// outOfSequence counts records whose odometer is higher than one dated later,
+// or that share a date with a different reading, per vehicle. It also returns
+// the date with the most of them.
+func outOfSequence(rows []RecordRow) (n int, day string) {
+	sorted := make([]RecordRow, 0, len(rows))
+	for _, r := range rows {
+		if r.Odometer != nil {
+			sorted = append(sorted, r)
+		}
+	}
+	// Newest first, so the lowest reading dated later is known on the way.
+	slices.SortStableFunc(sorted, func(a, b RecordRow) int {
+		return cmp.Or(cmp.Compare(a.Vehicle, b.Vehicle), cmp.Compare(b.Date.String(), a.Date.String()))
+	})
+	perDay := map[string]int{}
+	var lowestLater float64
+	for i := 0; i < len(sorted); {
+		j, lo, hi := i, *sorted[i].Odometer, *sorted[i].Odometer
+		for ; j < len(sorted) && sorted[j].Vehicle == sorted[i].Vehicle && sorted[j].Date.String() == sorted[i].Date.String(); j++ {
+			lo, hi = min(lo, *sorted[j].Odometer), max(hi, *sorted[j].Odometer)
+		}
+		if i == 0 || sorted[i-1].Vehicle != sorted[i].Vehicle {
+			lowestLater = math.MaxFloat64
+		}
+		for _, r := range sorted[i:j] {
+			if lo != hi || *r.Odometer > lowestLater {
+				n++
+				d := r.Date.String()
+				perDay[d]++
+				if perDay[d] > perDay[day] {
+					day = d
+				}
+			}
+		}
+		lowestLater = min(lowestLater, lo)
+		i = j
+	}
+	return n, day
 }
 
 func (k Kind) importable() bool {

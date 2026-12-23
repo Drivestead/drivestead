@@ -4,6 +4,8 @@ import (
 	"errors"
 	"slices"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 // Fields the importer understands.
@@ -24,6 +26,7 @@ const (
 	fNotes       = "notes"
 	fTags        = "tags"
 	fDescription = "description"
+	fServiceType = "service_type"
 )
 
 // alias lists normalised header keys (see normKey) for each field, in
@@ -81,13 +84,76 @@ var lubeRecord = columnMap{
 	fTags:        {"tags"},
 }
 
+// Fuelly's service export: car_name, model, odometer, price (the total paid),
+// service_date, date_added, tags, service_type, sub_service_types, notes,
+// latitude, longitude. date_added is when the row was typed in, so it is
+// never used as the service date.
+var fuellyService = columnMap{
+	fDate:        {"servicedate"},
+	fVehicle:     {"carname", "vehiclename", "vehicle", "car"},
+	fOdometer:    {"odometer", "odo"},
+	fCost:        {"price", "totalcost", "cost"},
+	fDescription: {"subservicetypes"},
+	fServiceType: {"servicetype"},
+	fNotes:       {"notes", "note"},
+	fTags:        {"tags"},
+}
+
+// fuellyServiceNames turns Fuelly's codes into readable names, matching the
+// built-in service types where one means the same thing. Anything else is
+// either free text, kept as written, or an unlisted code, tidied up.
+var fuellyServiceNames = map[string]string{
+	"engine_oil":    "Engine oil",
+	"oil_filter":    "Oil filter",
+	"air_filter":    "Air filter",
+	"a/c_filter":    "Cabin air filter",
+	"a/c":           "A/C service",
+	"battery":       "Battery",
+	"spark_plugs":   "Spark plugs",
+	"inspection":    "Inspection",
+	"exhaust":       "Exhaust",
+	"tire_rotation": "Tire rotation",
+}
+
+// fuellyServiceName names one visit from its comma-separated list of codes.
+// Oil and filter changed together become the single built-in type.
+func fuellyServiceName(list string) string {
+	items := strings.Split(list, ",")
+	has := func(code string) bool {
+		return slices.ContainsFunc(items, func(s string) bool { return strings.TrimSpace(s) == code })
+	}
+	pair := has("engine_oil") && has("oil_filter")
+	var names []string
+	for _, item := range items {
+		item = strings.TrimSpace(item)
+		name := item
+		switch {
+		case pair && (item == "engine_oil" || item == "oil_filter"):
+			name = "Oil & filter change"
+		case fuellyServiceNames[item] != "":
+			name = fuellyServiceNames[item]
+		case strings.Contains(item, "_"):
+			name = strings.TrimSpace(strings.ReplaceAll(item, "_", " "))
+			if r, n := utf8.DecodeRuneInString(name); n > 0 {
+				name = string(unicode.ToUpper(r)) + name[n:]
+			}
+		}
+		if name != "" && !slices.Contains(names, name) {
+			names = append(names, name)
+		}
+	}
+	return strings.Join(names, ", ")
+}
+
 type mapping struct {
-	choosable bool // generic LubeLogger records: the user may pick the type
-	kind      Kind
-	cols      map[string]int
-	note      string
-	volUnit   string // unit implied by the headers, if any
-	distUnit  string
+	// fuellyCodes: the description column is a Fuelly service code list.
+	fuellyCodes bool
+	choosable   bool // generic LubeLogger records: the user may pick the type
+	kind        Kind
+	cols        map[string]int
+	note        string
+	volUnit     string // unit implied by the headers, if any
+	distUnit    string
 }
 
 func (m *mapping) get(r Row, field string) string {
@@ -144,7 +210,7 @@ func hasKey(t *Table, keys ...string) bool {
 func detectSource(tables []*Table) Source {
 	for _, t := range tables {
 		switch {
-		case hasKey(t, "fuelupdate", "carname", "citypercentage", "dateadded"):
+		case hasKey(t, "fuelupdate", "carname", "citypercentage", "dateadded", "servicedate", "subservicetypes"):
 			return SourceFuelly
 		case hasKey(t, "fuelconsumed", "isfilltofull", "fueleconomy", "extrafields", "description"):
 			return SourceLubeLogger
@@ -157,10 +223,18 @@ func detectSource(tables []*Table) Source {
 // file; want is the fallback type for files that don't say.
 func classify(src Source, t *Table, choice, want Kind) *mapping {
 	if src == SourceFuelly {
+		if hasKey(t, "servicedate", "subservicetypes") {
+			m := &mapping{kind: KindService, cols: mapColumns(t, fuellyService), fuellyCodes: true}
+			if !m.has(fDate) || !m.has(fDescription) {
+				m.kind = KindUnsupported
+				m.note = "Fuelly service file without a service_date or sub_service_types column."
+			}
+			return m
+		}
 		m := &mapping{kind: KindFuel, cols: mapColumns(t, fuellyFuel)}
 		if !m.has(fDate) || !m.has(fVolume) {
 			m.kind = KindUnsupported
-			m.note = "Not a Fuelly fuel-up export: it needs a date and a gallons or liters column."
+			m.note = "Not a Fuelly export: a fuel-up file needs a date and a gallons or liters column, a service file needs service_date and sub_service_types."
 			return m
 		}
 		m.volUnit = volumeFromHeader(t.Keys[m.cols[fVolume]])
@@ -359,6 +433,15 @@ func (m *mapping) recordRow(file string, r Row, d Detected) (RecordRow, error) {
 		return rr, err
 	}
 	rr.Description = m.get(r, fDescription)
+	if m.fuellyCodes {
+		if m.has(fVehicle) {
+			rr.Vehicle = truncate(sanitizeText(m.get(r, fVehicle)), 120)
+		}
+		rr.Description = fuellyServiceName(rr.Description)
+		if rr.Description == "" { // nothing was ticked: it is still a visit
+			rr.Description = "Imported service"
+		}
+	}
 	rr.Notes = joinNotes(m.get(r, fNotes), tagsNote(m.get(r, fTags)))
 	if strings.TrimSpace(rr.Description) == "" && strings.TrimSpace(rr.Notes) == "" {
 		return rr, errors.New("no description")
