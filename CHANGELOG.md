@@ -10,6 +10,7 @@ First public release.
 
 ### Added
 
+- Release images for amd64 and arm64, signed so you can check they were built by this repository. See [Verify an image](docs/SETUP.md#verify-an-image).
 - Admins need two-factor sign-in, a passkey sign-in or single sign-on to open the administration pages. `DRIVESTEAD_REQUIRE_ADMIN_2FA=false` turns this off.
 - New passwords are refused when they are common or easy to guess. Existing passwords keep working.
 - Warranties on a vehicle, a service record or an upgrade, ending on a date, a mileage or whichever comes first, with notices by email and push. They are included in the maintenance history PDF and as a CSV export.
