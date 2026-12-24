@@ -117,6 +117,18 @@ Pushing a tag such as `v0.1.0` runs the release workflow. After the CI checks an
 
 Then use the repository's `compose.yaml` as is, with `DRIVESTEAD_IMAGE` unset.
 
+### Verify an image
+
+Release images are signed with [Sigstore](https://docs.sigstore.dev/) by this repository's release workflow. With [cosign](https://docs.sigstore.dev/cosign/system_config/installation/) 3 or newer, check a version before you run it (change both version numbers to match):
+
+```sh
+cosign verify ghcr.io/drivestead/drivestead:0.1.0 \
+  --certificate-identity=https://github.com/Drivestead/drivestead/.github/workflows/release.yml@refs/tags/v0.1.0 \
+  --certificate-oidc-issuer=https://token.actions.githubusercontent.com
+```
+
+It prints the verified claims and exits 0. The `sha256` digest it reports is the image that was checked. To run exactly that one, set `DRIVESTEAD_IMAGE=ghcr.io/drivestead/drivestead@sha256:<digest>`.
+
 ## Deploy with plain Docker Compose
 
 ```sh
