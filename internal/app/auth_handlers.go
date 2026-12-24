@@ -294,6 +294,9 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	ok, err = auth.VerifyPassword(r.Context(), u.PasswordHash, in.Password)
 	if err != nil || !ok {
 		failed(&u.ID, "bad password")
+		if lockedPair || lockedUser {
+			s.passwordLockNotice(r, u, lockedUser)
+		}
 		return
 	}
 	if u.DisabledAt != nil {
@@ -460,6 +463,7 @@ func (s *Server) handleLoginMFA(w http.ResponseWriter, r *http.Request) {
 		s.audit(r, &u.ID, u.Username, "mfa_fail", detail)
 		if locked {
 			s.audit(r, &u.ID, u.Username, "locked", "second-factor failures")
+			s.secondFactorLockNotice(r, u)
 		}
 		if last {
 			s.challenges.del(in.Challenge)
@@ -534,6 +538,7 @@ func (s *Server) reauth(w http.ResponseWriter, r *http.Request, password, field 
 	if err != nil || !ok {
 		if locked {
 			s.audit(r, &p.User.ID, p.User.Username, "locked", "re-authentication failures")
+			s.confirmLockNotice(r, p.User)
 		}
 		s.audit(r, &p.User.ID, p.User.Username, "reauth_fail", "")
 		httpx.FieldErrors(w, map[string]string{field: "incorrect password"})
@@ -579,6 +584,7 @@ func (s *Server) handleChangePassword(w http.ResponseWriter, r *http.Request) {
 	// this one.
 	_, _, signOutErr := s.signOutOthers(r.Context(), p)
 	s.audit(r, &p.User.ID, p.User.Username, "password_change", "")
+	s.passwordChangedNotice(r, p.User, "")
 	if in.RemovePasskeys == nil || *in.RemovePasskeys {
 		if _, err := s.removeOwnPasskeys(r, p); err != nil {
 			s.dbErr(w, r, err)
@@ -668,6 +674,7 @@ func (s *Server) handleChangeEmail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.audit(r, &p.User.ID, p.User.Username, "email_change", "")
+	s.addressChangedNotice(r, p.User)
 	// A code sent to the old address must not verify the new one.
 	s.challenges.delUserKind(p.User.ID, "verify_email")
 	out := verificationDTO{}

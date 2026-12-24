@@ -247,7 +247,7 @@ func (s *Server) handlePasskeyRegisterFinish(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	s.audit(r, &p.User.ID, p.User.Username, "passkey_added", name)
-	s.securityEmail(r, p.User, "A passkey was added to your "+brand.Name+" account",
+	s.securityEmail(r.Context(), p.User, "A passkey was added to your "+brand.Name+" account",
 		fmt.Sprintf("A passkey can now sign in to your account.\n\nName: %s\nIP address: %s\nTime: %s\n\nIf this was not you, change your password and remove it under Settings > Security > Passkeys.\n",
 			name, httpx.ClientIP(r), s.now().UTC().Format(time.RFC1123)))
 	httpx.JSON(w, http.StatusCreated, map[string]int64{"id": id})
