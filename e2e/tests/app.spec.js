@@ -242,6 +242,11 @@ test("the second user sees only the shared vehicle and no admin pages", async ({
 test("create a report", async () => {
   await page.goto("/reports/new");
   await page.getByLabel("Name").fill("E2E monthly");
+  // The preview is laid out like the email. Phones open it in a dialog.
+  if (phone) await page.getByRole("button", { name: "Preview" }).click();
+  await expect(page.getByText("E2E monthly").last()).toBeVisible();
+  await expect(page.getByText("Total spend").filter({ visible: true }).first()).toBeVisible();
+  if (phone) await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Create report" }).click();
   await page.goto("/reports");
   await expect(page.getByText("E2E monthly").first()).toBeVisible();

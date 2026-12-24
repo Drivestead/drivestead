@@ -11,7 +11,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ### Changed
 
-- Report emails lead with headline figures and charts: where the money went, the last six periods and a bar per vehicle. They follow your mail app's dark mode where it allows.
+- Report emails lead with headline figures and charts: where the money went, the last six periods and a bar per vehicle. They follow your mail app's dark mode where it allows. The report preview and history in the app show the same layout.
 - Insights has charts: spending by month against the year before, spending by kind and by vehicle, how each station compares, and the price you paid over twelve months.
 - A fill-up whose total doesn't match volume x price now asks you to check it, with **Save anyway**, instead of refusing it. Differences that rounding explains, such as a price typed to two decimals, save without asking.
 - When you correct the volume or total of a saved fill-up, the price is worked out again.

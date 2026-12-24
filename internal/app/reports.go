@@ -856,7 +856,10 @@ func (s *Server) handlePreviewReport(w http.ResponseWriter, r *http.Request) {
 		badRequest(w, err.Error())
 		return
 	}
-	httpx.JSON(w, http.StatusOK, res)
+	httpx.JSON(w, http.StatusOK, struct {
+		report.Result
+		View report.View `json:"view"`
+	}{res, res.View("")})
 }
 
 // handleSendReport generates a report now and emails it (if email is set up).
@@ -896,6 +899,7 @@ type runDTO struct {
 	Error       *string         `json:"error"`
 	CreatedAt   int64           `json:"created_at"`
 	Result      json.RawMessage `json:"result,omitempty"`
+	View        *report.View    `json:"view,omitempty"` // as the email lays it out
 }
 
 func toRunDTO(r store.ReportRun) runDTO {
@@ -966,6 +970,13 @@ func (s *Server) handleGetReportRun(w http.ResponseWriter, r *http.Request) {
 	}
 	dto := toRunDTO(run)
 	dto.Result = json.RawMessage(run.ResultJson)
+	var res report.Result
+	if err := json.Unmarshal([]byte(run.ResultJson), &res); err != nil {
+		s.dbErr(w, r, err)
+		return
+	}
+	view := res.View("")
+	dto.View = &view
 	httpx.JSON(w, http.StatusOK, dto)
 }
 
