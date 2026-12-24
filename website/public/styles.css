@@ -62,7 +62,10 @@ p { margin: 0 0 1rem; }
 /* Asphalt areas are dark in both themes, teal and lane yellow mark the bands. */
 .dark, .site-footer { --card: #1a212d; --text: #f4f6fa; --muted: #b3bdcc; --border: #313a49; --button-text: #14181f; background: var(--asphalt); color: var(--text); }
 .teal { --card: #0b4a46; --text: #f4f6fa; --muted: #d5ebe8; --border: #2b7a73; background: #0d5752; color: var(--text); }
-.yellow { --card: #fff8e2; --text: #14181f; --muted: #3d3420; --border: #d9a81c; background: var(--lane-yellow); color: var(--text); }
+.yellow { --card: #fffaea; --text: #14181f; --muted: #4a4128; --border: #ead58f; --accent: #d99a00; background: #fbefc6; color: var(--text); }
+@media (prefers-color-scheme: dark) {
+  .yellow { --card: #2c2714; --text: #f4f6fa; --muted: #cfc7a8; --border: #4a4120; --accent: var(--lane-yellow); background: #1f1c10; }
+}
 .sand { background: var(--sand); }
 
 /* The road between sections. */
@@ -71,6 +74,8 @@ p { margin: 0 0 1rem; }
 .label { display: flex; align-items: center; gap: 0.6rem; margin: 0 0 0.7rem; color: var(--muted); font-size: 0.8rem; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; }
 .label::before { content: ""; width: 2.5rem; height: 4px; background: repeating-linear-gradient(90deg, currentColor 0 0.7rem, transparent 0.7rem 0.95rem); }
 .teal .label { color: #ffd766; }
+.yellow .label::before { background: repeating-linear-gradient(90deg, var(--accent) 0 0.7rem, transparent 0.7rem 0.95rem); }
+.yellow .grid li { border-top: 3px solid var(--accent); }
 
 .skip { position: absolute; left: -999rem; }
 .skip:focus { left: 1rem; top: 1rem; z-index: 1; background: var(--card); padding: 0.5rem 1rem; }
@@ -274,3 +279,27 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
   nav { width: 100%; justify-content: space-between; gap: 0; }
   nav a { padding-inline: 0.15rem; font-size: 0.9rem; }
 }
+
+/* Scroll effects on the home page. Visitors who ask for reduced motion, and
+   browsers without scroll-driven animations, get the still page. */
+.car { display: none; }
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) and (view-timeline-name: --road) {
+    /* The lane markings slide past as the page scrolls. */
+    main .lane { background-position: left center; background-size: 5rem 6px; background-repeat: repeat-x; animation: lane-slide linear both; animation-timeline: view(); }
+
+    /* A car crosses the last stretch of road on the way to the end. */
+    .lane.finish { position: relative; view-timeline: --road block; }
+    .car { display: block; position: absolute; bottom: 0.25rem; left: -5rem; width: 4.25rem; height: auto; animation: car-drive linear both; animation-timeline: --road; animation-range: entry 0% cover 55%; }
+
+    /* The first screenshot rises once as the page opens, the others as they
+       scroll into view. */
+    .hero .screen { animation: rise 0.7s ease-out both; }
+    .row .screen { animation: rise linear both; animation-timeline: view(); animation-range: entry 0% entry 45%; }
+  }
+}
+
+@keyframes lane-slide { to { background-position-x: -25rem; } }
+@keyframes car-drive { to { left: calc(100% - 6rem); } }
+@keyframes rise { from { opacity: 0; transform: translateY(2.5rem); } }
