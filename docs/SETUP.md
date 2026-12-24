@@ -88,7 +88,7 @@ Dockhand manages Compose "stacks". Two routes work. Route C, the published image
    | Variable | Value |
    |---|---|
    | `DRIVESTEAD_BASE_URL` | `https://drivestead.yourdomain` |
-   | `DRIVESTEAD_TRUSTED_PROXIES` | Your Nginx Proxy Manager network, for example `172.18.0.0/16` |
+   | `DRIVESTEAD_TRUSTED_PROXIES` | The subnet of the Docker network that Nginx Proxy Manager is on, for example `172.18.0.0/16`. See [Trusted proxies](#reverse-proxy-nginx-proxy-manager) |
    | `DRIVESTEAD_PUBLISH` | `127.0.0.1:8080`, or remove the `ports:` block if the proxy reaches the container over a shared Docker network |
 
 4. **Click Create.** Dockhand deploys the stack. Open the container's logs in Dockhand and find the line containing `FIRST-RUN SETUP`. It holds the one-time `setup_token`.
@@ -182,9 +182,13 @@ For Caddy, nginx, SWAG, Traefik and Cloudflare, see [REVERSE-PROXY.md](REVERSE-P
    | Websockets | Not needed |
    | SSL tab | Request or choose a certificate. Turn on **Force SSL** and **HTTP/2**. Drivestead sends HSTS itself |
 
-3. **Trusted proxies.** Set `DRIVESTEAD_TRUSTED_PROXIES` to the proxy's address range, for example `172.18.0.0/16`. Find it with `docker network inspect <network>`.
+3. **Trusted proxies.** Set `DRIVESTEAD_TRUSTED_PROXIES` to the proxy's address range, for example `172.18.0.0/16`. Find it with `docker network inspect <network> --format '{{(index .IPAM.Config 0).Subnet}}'`. If the proxy reaches the app through a published port instead, look up the address under **Admin → Reverse Proxy**.
 
    The app honors `X-Forwarded-For` only from these addresses. Rate limiting and the audit log then see real client IPs, and clients can't spoof them.
+
+   - **Don't leave it empty behind a proxy.** Every visitor then seems to come from the proxy, so one person's failed sign-ins can block everyone.
+   - **Don't list a whole private range** such as `172.16.0.0/12`. Any container or device on a listed address can pretend to be any visitor. Best is a Docker network that only the proxy and Drivestead share.
+   - **Version 0.1.0's `.env.example` had `172.16.0.0/12`.** If you copied it, replace it with your proxy's network. A proxy outside the new range stops being trusted, so check **Admin → Reverse Proxy** afterwards: "Your IP" should be your own.
 
 4. **Advanced tab.** Paste [`deploy/reverse-proxy/nginx-proxy-manager/advanced.conf`](../deploy/reverse-proxy/nginx-proxy-manager/advanced.conf). It allows large restores and, importantly, stops devices on your LAN from choosing the IP address Drivestead records.
 

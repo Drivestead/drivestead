@@ -14,7 +14,9 @@ Drivestead never reads `X-Forwarded-Proto` or `X-Forwarded-Host`, so a proxy doe
 
 **Find your proxy's network:** `docker network inspect <network> --format '{{(index .IPAM.Config 0).Subnet}}'`. If the proxy runs on the host and Drivestead publishes `127.0.0.1:8080`, the app usually sees the Docker bridge gateway, so open **Admin → Reverse Proxy** to see the address.
 
-Never publish port 8080 to the internet, and only list addresses you control. Anyone who can reach the app from a trusted address can claim to be any visitor.
+Never publish port 8080 to the internet, and only list addresses you control. Anyone who can reach the app from a trusted address can claim to be any visitor, so list one network or address rather than a whole private range. Best is a Docker network that only the proxy and Drivestead share.
+
+Don't leave the list empty behind a proxy either: every visitor then seems to come from the proxy, and one person's failed sign-ins can block everyone.
 
 ### Check your setup
 
