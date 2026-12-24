@@ -134,7 +134,7 @@ func TestPushSubscriptions(t *testing.T) {
 	// "Sign out other devices" keeps the caller's and drops the rest.
 	bob3 := h.login("bob")
 	bob3.subscribe("https://web.push.apple.com/bob3")
-	if st, _ := bob3.do("POST", "/api/account/sessions/revoke-others", map[string]any{}); st != 200 {
+	if st, _ := bob3.do("POST", "/api/account/sessions/revoke-others", map[string]string{"password": testPassword}); st != 200 {
 		t.Fatal("revoke others")
 	}
 	if n := bob3.pushCount(); n != 1 {

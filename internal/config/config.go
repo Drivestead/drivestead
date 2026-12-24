@@ -72,6 +72,10 @@ type Config struct {
 	// CLI reset-password command still works for recovery.
 	DisablePasswordLogin bool
 
+	// RequireAdmin2FA keeps the administration pages closed to an admin whose
+	// session rests on a password alone.
+	RequireAdmin2FA bool
+
 	// First-run bootstrap admin (optional). Only used when no users exist.
 	AdminUsername string
 	AdminPassword string
@@ -184,6 +188,7 @@ func (c *Config) LogValue() slog.Value {
 		slog.Duration("session_idle_timeout", c.SessionIdleTimeout),
 		slog.Duration("session_max_lifetime", c.SessionMaxLifetime),
 		slog.Bool("remember_device", c.RememberDevice),
+		slog.Bool("require_admin_2fa", c.RequireAdmin2FA),
 		slog.Duration("device_idle_timeout", c.DeviceIdleTimeout),
 		slog.Duration("device_max_lifetime", c.DeviceMaxLifetime),
 		slog.Int64("max_upload_bytes", c.MaxUploadBytes),
@@ -258,6 +263,7 @@ func LoadFrom(lookup Getenv) (*Config, error) {
 		MinFreeBytes:       int64(l.integer("DRIVESTEAD_MIN_FREE_MB", 512)) << 20,
 
 		RememberDevice:    l.boolean("DRIVESTEAD_REMEMBER_DEVICE", true),
+		RequireAdmin2FA:   l.boolean("DRIVESTEAD_REQUIRE_ADMIN_2FA", true),
 		DeviceIdleTimeout: l.duration("DRIVESTEAD_DEVICE_IDLE_TIMEOUT", 90*24*time.Hour),
 		DeviceMaxLifetime: l.duration("DRIVESTEAD_DEVICE_MAX_LIFETIME", 365*24*time.Hour),
 

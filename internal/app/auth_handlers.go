@@ -102,6 +102,8 @@ func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
 		"version":     Version,
 		"auth_method": p.Session.AuthMethod,
 		"email_ready": s.emailConfigured(r.Context()),
+		// The administration pages are closed until the admin adds a second factor.
+		"admin_needs_2fa": s.adminNeeds2FA(p),
 	})
 }
 
@@ -127,8 +129,8 @@ func (s *Server) handleSetup(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, http.StatusForbidden, "cross-origin request refused")
 		return
 	}
-	ip := httpx.ClientIP(r)
-	if ok, _ := s.loginIPLimiter.Allowed(ip); !ok || !s.sensitiveLimiter.Allow("setup:"+ip) {
+	from := httpx.ClientNetwork(r)
+	if ok, _ := s.loginIPLimiter.Allowed(from); !ok || !s.sensitiveLimiter.Allow("setup:"+from) {
 		httpx.Error(w, http.StatusTooManyRequests, "too many attempts; try again later")
 		return
 	}
@@ -149,7 +151,7 @@ func (s *Server) handleSetup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !auth.EqualTokens(strings.TrimSpace(in.Token), s.setupToken) {
-		s.loginIPLimiter.Fail(ip)
+		s.loginIPLimiter.Fail(from)
 		s.audit(r, nil, in.Username, "setup_token_invalid", "")
 		httpx.FieldErrors(w, map[string]string{"token": "setup token is wrong; copy it from the container log"}) // #nosec G101 -- user-facing message, not a credential
 		return
@@ -237,26 +239,45 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		badRequest(w, err.Error())
 		return
 	}
-	ip := httpx.ClientIP(r)
+	from := httpx.ClientNetwork(r)
 	userKey := strings.ToLower(strings.TrimSpace(in.Username))
 	if len(in.Username) > 254 || len(in.Password) > auth.MaxPasswordLen {
 		httpx.Error(w, http.StatusUnauthorized, "incorrect username or password")
 		return
 	}
-	// Both attempts are counted now, before the slow password check.
-	ok, lockedIP, wait := s.loginIPLimiter.Take(ip)
+	// Every attempt is counted now, before the slow password check.
+	ok, lockedIP, wait := s.loginIPLimiter.Take(from)
 	if !ok {
 		tooMany(w, wait)
 		return
 	}
-	ok, lockedUser, wait := s.loginUserLimiter.Take(userKey)
+	// Failures against one account block only the network they came from, so
+	// a stranger who knows a username can't keep its owner out.
+	pairKey := userKey + "|" + from
+	ok, lockedPair, wait := s.loginPairLimiter.Take(pairKey)
 	if !ok {
-		s.loginIPLimiter.Release(ip)
+		s.loginIPLimiter.Release(from)
 		tooMany(w, wait)
 		return
+	}
+	// Guesses spread over many networks do block the account, except for
+	// networks its owner has signed in from.
+	counted, lockedUser, wait := s.loginUserLimiter.Take(userKey)
+	if !counted && !s.knownNetwork(r.Context(), in.Username, from) {
+		s.loginIPLimiter.Release(from)
+		s.loginPairLimiter.Release(pairKey)
+		tooMany(w, wait)
+		return
+	}
+	giveBack := func() {
+		s.loginIPLimiter.Release(from)
+		s.loginPairLimiter.Release(pairKey)
+		if counted {
+			s.loginUserLimiter.Release(userKey)
+		}
 	}
 	failed := func(userID *int64, why string) {
-		s.loginFailed(w, r, userID, in.Username, why, lockedIP, lockedUser)
+		s.loginFailed(w, r, userID, in.Username, why, lockedIP, lockedPair || lockedUser)
 	}
 
 	u, err := s.db.R.GetUserByUsername(r.Context(), strings.TrimSpace(in.Username))
@@ -266,8 +287,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		s.loginIPLimiter.Release(ip)
-		s.loginUserLimiter.Release(userKey)
+		giveBack()
 		s.dbErr(w, r, err)
 		return
 	}
@@ -280,10 +300,11 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		failed(&u.ID, "account disabled")
 		return
 	}
-	// The address gets back only this attempt: signing in to one account must
-	// not clear the failures made against others from the same place.
-	s.loginIPLimiter.Release(ip)
-	s.loginUserLimiter.Reset(userKey)
+	// Only this attempt is given back: signing in to one account must not
+	// clear the failures made against others from the same place, nor those
+	// others made against this account.
+	giveBack()
+	s.loginPairLimiter.Reset(pairKey)
 
 	if auth.NeedsRehash(u.PasswordHash) {
 		if h, err := auth.HashPassword(r.Context(), in.Password); err == nil {
@@ -291,6 +312,29 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	s.completeFirstFactor(w, r, u, "password", in.Remember)
+}
+
+// knownNetworkWindow is how long a sign-in makes a network known.
+const knownNetworkWindow = 90 * 24 * time.Hour
+
+// knownNetwork reports whether username has completed a sign-in from the
+// network in the last 90 days, going by the audit log.
+func (s *Server) knownNetwork(ctx context.Context, username, network string) bool {
+	u, err := s.db.R.GetUserByUsername(ctx, strings.TrimSpace(username))
+	if err != nil {
+		return false
+	}
+	ips, err := s.db.R.ListSignInIPs(ctx, store.ListSignInIPsParams{UserID: &u.ID, Since: s.now().Add(-knownNetworkWindow).Unix()})
+	if err != nil {
+		s.log.Error("list sign-in addresses", "err", err)
+		return false
+	}
+	for _, ip := range ips {
+		if ip != nil && httpx.Network(*ip) == network {
+			return true
+		}
+	}
+	return false
 }
 
 func tooMany(w http.ResponseWriter, wait time.Duration) {
@@ -783,13 +827,19 @@ func (s *Server) handleVerifyEmail(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleRevokeOtherSessions(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		RemovePasskeys *bool `json:"remove_passkeys"` // absent means yes
+		Password       string `json:"password"`
+		RemovePasskeys *bool  `json:"remove_passkeys"` // absent means yes
 	}
 	if r.ContentLength != 0 {
 		if err := httpx.Decode(w, r, &in); err != nil {
 			badRequest(w, err.Error())
 			return
 		}
+	}
+	// Without this, whoever finds an open session could sign the owner out
+	// everywhere else.
+	if !s.reauth(w, r, in.Password, "password") {
+		return
 	}
 	p := principal(r)
 	n, devices, err := s.signOutOthers(r.Context(), p)
@@ -807,6 +857,21 @@ func (s *Server) handleRevokeOtherSessions(w http.ResponseWriter, r *http.Reques
 		}
 	}
 	httpx.JSON(w, http.StatusOK, map[string]int64{"revoked": n, "devices_revoked": devices, "passkeys_removed": passkeys})
+}
+
+// reauthBody is reauth for requests whose body holds only the password. A
+// missing body counts as an empty password.
+func (s *Server) reauthBody(w http.ResponseWriter, r *http.Request) bool {
+	var in struct {
+		Password string `json:"password"`
+	}
+	if r.ContentLength != 0 {
+		if err := httpx.Decode(w, r, &in); err != nil {
+			badRequest(w, err.Error())
+			return false
+		}
+	}
+	return s.reauth(w, r, in.Password, "password")
 }
 
 func (s *Server) handleListSessions(w http.ResponseWriter, r *http.Request) {

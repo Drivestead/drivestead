@@ -36,6 +36,8 @@ func newHarness(t *testing.T, extraEnv ...map[string]string) *harness {
 	t.Cleanup(ts.Close)
 	env := map[string]string{
 		"DRIVESTEAD_BASE_URL": ts.URL, "DRIVESTEAD_DATA_DIR": dir, "DRIVESTEAD_COOKIE_SECURE": "false", "DRIVESTEAD_LOG_LEVEL": "error",
+		// Most tests use a password-only admin; admin_2fa_test.go covers the default.
+		"DRIVESTEAD_REQUIRE_ADMIN_2FA": "false",
 	}
 	for _, extra := range extraEnv {
 		for k, v := range extra {

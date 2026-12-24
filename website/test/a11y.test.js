@@ -116,3 +116,25 @@ test("the logo stays visible in forced colors", async (t) => {
     }
   }
 });
+
+const sceneState = (page) => page.evaluate(() => ({
+  car: getComputedStyle(document.querySelector(".car")).display,
+  moving: document.getAnimations().length,
+  faded: [...document.querySelectorAll(".screen")].filter((e) => getComputedStyle(e).opacity !== "1").length,
+}));
+
+test("with reduced motion the home page is still and nothing is faded", async (t) => {
+  const page = await open(t, "/");
+  assert.deepEqual(await sceneState(page), { car: "none", moving: 0, faded: 0 });
+});
+
+test("screenshots are fully visible once scrolled into view", async (t) => {
+  const page = await open(t, "/", { reducedMotion: "no-preference", bypassCSP: true });
+  await dismiss(page);
+  await page.addStyleTag({ content: "html { scroll-behavior: auto !important }" });
+  assert.equal((await sceneState(page)).car, "block");
+  for (const screen of await page.locator(".screen").all()) {
+    await screen.evaluate((e) => e.scrollIntoView({ block: "center" }));
+    await page.waitForFunction((e) => getComputedStyle(e).opacity === "1", await screen.elementHandle());
+  }
+});

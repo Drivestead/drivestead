@@ -117,6 +117,18 @@ Each release publishes `ghcr.io/drivestead/drivestead:<version>` and `:latest` f
 
 In Dockhand, use the compose file from Route A with `image: ghcr.io/drivestead/drivestead:latest` (or a version such as `:0.1.0`), and skip the build step. With plain Compose, use the repository's `compose.yaml` as is, with `DRIVESTEAD_IMAGE` unset.
 
+### Verify an image
+
+Release images are signed with [Sigstore](https://docs.sigstore.dev/) by this repository's release workflow. With [cosign](https://docs.sigstore.dev/cosign/system_config/installation/) 3 or newer, check a version before you run it (change both version numbers to match):
+
+```sh
+cosign verify ghcr.io/drivestead/drivestead:0.1.0 \
+  --certificate-identity=https://github.com/Drivestead/drivestead/.github/workflows/release.yml@refs/tags/v0.1.0 \
+  --certificate-oidc-issuer=https://token.actions.githubusercontent.com
+```
+
+It prints the verified claims and exits 0. The `sha256` digest it reports is the image that was checked. To run exactly that one, set `DRIVESTEAD_IMAGE=ghcr.io/drivestead/drivestead@sha256:<digest>`.
+
 ## Deploy with plain Docker Compose
 
 ```sh
@@ -135,7 +147,7 @@ To build from a clone of the source instead, use `docker compose up -d --build`.
 
    The token proves you control the server. It stops whoever reaches the page first from claiming the admin account. It is printed once per start until an account exists.
 3. To skip the token, set `DRIVESTEAD_ADMIN_USERNAME` and `DRIVESTEAD_ADMIN_PASSWORD_FILE` (a Docker secret) for the first start. Remove them afterwards; the app logs a reminder.
-4. In **Settings → Security**, turn on two-factor sign-in and save your recovery codes.
+4. In **Settings → Security**, turn on two-factor sign-in and save your recovery codes. The **Admin** pages stay closed until you do, or until you sign in with a passkey.
 5. In **Admin**:
    - Configure email under **Email (SMTP)** if you want email codes or reminders.
    - Create accounts for other people under **Users**.
@@ -203,6 +215,7 @@ All settings are environment variables. Every one also accepts a `_FILE` variant
 | `DRIVESTEAD_SESSION_IDLE_TIMEOUT` | `168h` | Sign out after this long without activity. |
 | `DRIVESTEAD_SESSION_MAX_LIFETIME` | `720h` | Absolute session lifetime. |
 | `DRIVESTEAD_REMEMBER_DEVICE` | `true` | Offer "Keep me signed in on this device" at sign-in. `false` hides it and refuses remembered devices. |
+| `DRIVESTEAD_REQUIRE_ADMIN_2FA` | `true` | Admins need two-factor sign-in, a passkey sign-in or single sign-on to open the administration pages. `false` lets a password alone in, which is not recommended. |
 | `DRIVESTEAD_DEVICE_IDLE_TIMEOUT` | `2160h` | A remembered device is forgotten after this long unused (90 days). |
 | `DRIVESTEAD_DEVICE_MAX_LIFETIME` | `8760h` | A remembered device is forgotten this long after it was added, however often it is used (365 days). |
 | `DRIVESTEAD_MAX_UPLOAD_MB` | `25` | Maximum photo or receipt size. |

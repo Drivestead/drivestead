@@ -82,8 +82,33 @@ func (s *Server) authed(level access, h http.HandlerFunc) http.HandlerFunc {
 			httpx.Error(w, http.StatusForbidden, "admin only")
 			return
 		}
+		if level == accessAdmin && s.adminNeeds2FA(p) {
+			httpx.ErrorCode(w, http.StatusForbidden, codeAdmin2FARequired, "administration needs two-factor sign-in; turn it on in Settings > Security, or sign in with a passkey")
+			return
+		}
 		h(w, r.WithContext(context.WithValue(r.Context(), principalKey{}, p)))
 	}
+}
+
+// codeAdmin2FARequired is the error code for an admin held back by
+// adminNeeds2FA.
+const codeAdmin2FARequired = "admin_2fa_required"
+
+// adminNeeds2FA reports whether p is an admin whose session rests on a
+// password alone, which DRIVESTEAD_REQUIRE_ADMIN_2FA keeps out of the
+// administration pages. Two-factor on the account settles it: turning it on
+// ends every other session. A passkey sign-in counts by itself, and after
+// single sign-on the second factor is the identity provider's job. A session
+// resumed on a remembered device proves neither.
+func (s *Server) adminNeeds2FA(p *Principal) bool {
+	if !s.cfg.RequireAdmin2FA || !p.IsAdmin() || p.User.MfaMethod != "none" {
+		return false
+	}
+	switch p.Session.AuthMethod {
+	case authMethodPasskey, "oidc", "saml":
+		return false
+	}
+	return true
 }
 
 // sessionCookie reads the session token from the cookie.
@@ -171,11 +196,11 @@ func (s *Server) authenticateAPIKey(w http.ResponseWriter, r *http.Request, auth
 		httpx.Error(w, status, msg)
 		return nil
 	}
-	ip := httpx.ClientIP(r)
-	if ok, _ := s.loginIPLimiter.Allowed("api:" + ip); !ok {
+	ip, from := httpx.ClientIP(r), httpx.ClientNetwork(r)
+	if ok, _ := s.loginIPLimiter.Allowed("api:" + from); !ok {
 		return fail(http.StatusTooManyRequests, "too many failed attempts")
 	}
-	if !s.apiLimiter.Allow(ip) {
+	if !s.apiLimiter.Allow(from) {
 		return fail(http.StatusTooManyRequests, "rate limit exceeded")
 	}
 	enabled, err := s.apiEnabled(r.Context())
@@ -189,12 +214,12 @@ func (s *Server) authenticateAPIKey(w http.ResponseWriter, r *http.Request, auth
 	rest, ok := strings.CutPrefix(strings.TrimSpace(token), apiKeyPrefix)
 	prefix, secret, ok2 := strings.Cut(rest, "_")
 	if !ok || !ok2 || len(prefix) != 8 || len(secret) < 32 {
-		s.loginIPLimiter.Fail("api:" + ip)
+		s.loginIPLimiter.Fail("api:" + from)
 		return fail(http.StatusUnauthorized, "invalid API key")
 	}
 	row, err := s.db.R.GetAPIKeyByPrefix(r.Context(), prefix)
 	if err != nil || !auth.EqualTokens(string(row.ApiKey.KeyHash), string(auth.HashToken(secret))) {
-		s.loginIPLimiter.Fail("api:" + ip)
+		s.loginIPLimiter.Fail("api:" + from)
 		return fail(http.StatusUnauthorized, "invalid API key")
 	}
 	now := s.unix()
@@ -255,8 +280,31 @@ func (s *Server) startSession(w http.ResponseWriter, r *http.Request, u store.Us
 		// lapsed, it would resume as that account.
 		s.clearDeviceCookie(w)
 	}
-	_, err := s.createSession(w, r, u, method, deviceID)
-	return err
+	if _, err := s.createSession(w, r, u, method, deviceID); err != nil {
+		return err
+	}
+	s.endReplacedSession(r, u.ID)
+	return nil
+}
+
+// endReplacedSession ends the session the browser held before it signed in
+// again. Its cookie has just been overwritten, so nobody could sign it out.
+func (s *Server) endReplacedSession(r *http.Request, userID int64) {
+	tok := s.sessionCookie(r)
+	if tok == "" {
+		return
+	}
+	hash := auth.HashToken(tok)
+	// Another account's notifications stop, as when it signs out. The same
+	// account keeps them: the app ties them to the new session when it loads.
+	if row, err := s.db.R.GetSessionWithUser(r.Context(), hash); err == nil && row.User.ID != userID {
+		if err := s.db.W.DeleteSessionPush(r.Context(), hash); err != nil {
+			s.log.Error("remove push subscription", "err", err)
+		}
+	}
+	if err := s.db.W.DeleteSession(r.Context(), hash); err != nil {
+		s.log.Error("end replaced session", "user_id", userID, "err", err)
+	}
 }
 
 // createSession stores a new session, sets its cookie and returns its CSRF

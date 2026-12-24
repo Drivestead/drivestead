@@ -4,12 +4,15 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ## [Unreleased]
 
-## [0.1.0] - 2026-12-23
+## [0.1.0] - 2026-12-24
 
 First public release.
 
 ### Added
 
+- Release images for amd64 and arm64, signed so you can check they were built by this repository. See [Verify an image](docs/SETUP.md#verify-an-image).
+- Admins need two-factor sign-in, a passkey sign-in or single sign-on to open the administration pages. `DRIVESTEAD_REQUIRE_ADMIN_2FA=false` turns this off.
+- New passwords are refused when they are common or easy to guess. Existing passwords keep working.
 - Warranties on a vehicle, a service record or an upgrade, ending on a date, a mileage or whichever comes first, with notices by email and push. They are included in the maintenance history PDF and as a CSV export.
 - Search across all your vehicles.
 - Settings → Preferences: email and push switches for service reminders, document expiry, warranties and (for admins) backup failures. Upgrading changes nothing that was already sent or turned off; warranty alerts follow your existing email setting, and backup push starts off.
@@ -17,6 +20,9 @@ First public release.
 
 ### Fixed
 
+- Signing in again in the same browser now ends the session it replaces.
+- After a gap in odometer readings, yearly and report mileage count only the period's share of the distance, marked as an estimate.
+- Repeated wrong passwords from one network no longer lock an account for everyone else. Attempts over IPv6 are counted per network rather than per address.
 - On the Vehicles page, tiles are now all the same size; the Archived and Shared badges sit on the photo instead of beside the name.
 - The list view shows photos in the same shape as the tiles, so a wide cover photo is no longer cut off at the sides.
 - Importing a newest-first file, such as Fuelly's, no longer swaps fill-ups that share a date, which could give wrong fuel economy around a partial fill.
@@ -26,6 +32,7 @@ First public release.
 
 ### Changed
 
+- Signing out other devices, forgetting another trusted device and removing a passkey now ask for your password.
 - Admin → Backup: local backups and cloud copies are each one card with their saved copies, cloud connection settings can be hidden, and Schedule and retention comes after both.
 - Service history cards now have the same layout as upgrade cards, two across on wider screens.
 - The fuel log has separate Odometer and Trip columns. Trip is the distance recorded for the fill-up, or the difference from the previous odometer reading.

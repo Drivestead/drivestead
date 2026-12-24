@@ -3,6 +3,7 @@ import { APP_NAME } from "@/lib/brand";
 import * as React from "react";
 import { useForm } from "react-hook-form";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useSearchParams } from "react-router";
 import QRCode from "qrcode";
 import { Check, Download, KeyRound, Link2, LogOut, Pencil, ShieldCheck, Smartphone, Trash2, X } from "lucide-react";
 import { ApiError, apiUrl, applyFieldErrors, del, get, patch, post, put } from "@/lib/api";
@@ -18,11 +19,13 @@ import { Badge, ErrorBox, Field, Loading, Notice, PageHeader, Spinner, Tabs } fr
 import { ImportCard } from "./ImportCard";
 import { NotificationsCard } from "./NotificationsCard";
 import { PasskeysCard } from "./PasskeysCard";
+import { PasswordPrompt } from "./PasswordPrompt";
 
 type Tab = "profile" | "security" | "preferences" | "data";
 
 export function SettingsPage() {
-  const [tab, setTab] = React.useState<Tab>("profile");
+  const [params] = useSearchParams();
+  const [tab, setTab] = React.useState<Tab>(params.get("tab") === "security" ? "security" : "profile");
   return (
     <>
       <PageHeader title="Settings" />
@@ -327,35 +330,6 @@ function RecoveryCodes({ codes, onClose }: { codes: string[]; onClose: () => voi
   );
 }
 
-function PasswordPrompt({ label, onSubmit, needsPassword, danger }: {
-  label: string; onSubmit: (pw: string) => Promise<void>; needsPassword: boolean; danger?: boolean;
-}) {
-  const [pw, setPw] = React.useState("");
-  const [err, setErr] = React.useState<string | null>(null);
-  const [busy, setBusy] = React.useState(false);
-  return (
-    <form
-      className="grid gap-3"
-      onSubmit={async (e) => {
-        e.preventDefault(); setBusy(true); setErr(null);
-        try { await onSubmit(pw); }
-        catch (x) { setErr(x instanceof ApiError ? (Object.values(x.fields)[0] ?? x.message) : String(x)); }
-        finally { setBusy(false); }
-      }}
-    >
-      {err && <ErrorBox error={new Error(err)} />}
-      {needsPassword ? (
-        <Field label="Confirm with your password" htmlFor="pp_pw">
-          <Input id="pp_pw" type="password" autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} autoFocus />
-        </Field>
-      ) : (
-        <p className="text-sm text-muted-foreground">Your account has no password; this works within 10 minutes of signing in. Sign out and in again if it's refused.</p>
-      )}
-      <Button type="submit" variant={danger ? "destructive" : "default"} disabled={busy}>{label}</Button>
-    </form>
-  );
-}
-
 function MFACard() {
   const user = useUser();
   const cfg = useAuthConfig();
@@ -540,6 +514,7 @@ type TrustedDevice = {
 function TrustedDevicesCard() {
   const qc = useQueryClient();
   const confirm = useConfirm();
+  const user = useUser();
   const devices = useQuery({
     queryKey: ["devices"],
     queryFn: () => get<{ enabled: boolean; idle_days: number; max_days: number; devices: TrustedDevice[] }>("api/account/devices"),
@@ -550,24 +525,19 @@ function TrustedDevicesCard() {
     qc.invalidateQueries({ queryKey: ["devices"] });
     qc.invalidateQueries({ queryKey: ["sessions"] });
   };
+  // Signing out other devices needs the password; forgetting this one doesn't.
+  const [asking, setAsking] = React.useState<TrustedDevice | "all" | null>(null);
+  const forget = async (password: string) => {
+    if (asking === "all") await post("api/account/devices/revoke-all", { password });
+    else if (asking) await del(`api/account/devices/${asking.id}`, { password });
+    setAsking(null); setErr(null); refresh();
+  };
   const revoke = async (d: TrustedDevice) => {
-    const msg = d.current
-      ? "Forget this device? You stay signed in for now, but will need to sign in again when this session ends."
-      : `Forget "${d.name}"? It is signed out immediately.`;
-    if (!confirm(msg)) return;
+    if (!d.current) { setAsking(d); return; }
+    if (!confirm("Forget this device? You stay signed in for now, but will need to sign in again when this session ends.")) return;
     setErr(null);
     try {
       await del(`api/account/devices/${d.id}`);
-      refresh();
-    } catch (e) {
-      setErr(e);
-    }
-  };
-  const revokeAll = async () => {
-    if (!confirm("Forget every trusted device, including this one? Other devices are signed out immediately.")) return;
-    setErr(null);
-    try {
-      await post("api/account/devices/revoke-all");
       refresh();
     } catch (e) {
       setErr(e);
@@ -579,7 +549,7 @@ function TrustedDevicesCard() {
     <Card>
       <CardHeader className="flex flex-row items-center justify-between">
         <CardTitle>Trusted devices</CardTitle>
-        {list.length > 0 && <Button variant="outline" size="sm" onClick={revokeAll}><Trash2 /> Forget all</Button>}
+        {list.length > 0 && <Button variant="outline" size="sm" onClick={() => setAsking("all")}><Trash2 /> Forget all</Button>}
       </CardHeader>
       <CardContent className="grid gap-3 text-sm">
         <p className="text-muted-foreground">
@@ -620,6 +590,15 @@ function TrustedDevicesCard() {
           </ul>
         )}
       </CardContent>
+      <Dialog open={asking !== null} onClose={() => setAsking(null)} title={asking === "all" ? "Forget all trusted devices" : "Forget this trusted device"}>
+        <div className="grid gap-3">
+          <p className="text-sm">
+            {asking === "all" ? "Every trusted device is forgotten, including this one. Other devices are signed out immediately."
+              : <><strong>{asking?.name}</strong> is forgotten and signed out immediately.</>}
+          </p>
+          <PasswordPrompt label="Forget" danger needsPassword={user.has_password} onSubmit={forget} />
+        </div>
+      </Dialog>
     </Card>
   );
 }
@@ -656,13 +635,12 @@ function SessionsCard() {
   const sessions = useQuery({ queryKey: ["sessions"], queryFn: () => get<Session[]>("api/account/sessions") });
   const [msg, setMsg] = React.useState<string | null>(null);
   const passkeys = useRemovePasskeys();
-  const [err, setErr] = React.useState<unknown>(null);
-  const revoke = async () => {
-    setMsg(null); setErr(null);
-    let r: { revoked: number; devices_revoked: number; passkeys_removed: number };
-    try {
-      r = await post("api/account/sessions/revoke-others", passkeys.body);
-    } catch (e) { setErr(e); return; }
+  const user = useUser();
+  const [asking, setAsking] = React.useState(false);
+  const revoke = async (password: string) => {
+    const r = await post<{ revoked: number; devices_revoked: number; passkeys_removed: number }>(
+      "api/account/sessions/revoke-others", { password, ...passkeys.body });
+    setAsking(false);
     const devices = r.devices_revoked ? ` and forgot ${r.devices_revoked} trusted device${r.devices_revoked === 1 ? "" : "s"}` : "";
     const removed = r.passkeys_removed ? ` Removed ${r.passkeys_removed} passkey${r.passkeys_removed === 1 ? "" : "s"}.` : "";
     setMsg(`Signed out ${r.revoked} other session${r.revoked === 1 ? "" : "s"}${devices}.${removed}`);
@@ -675,12 +653,10 @@ function SessionsCard() {
     <Card>
       <CardHeader className="flex flex-row items-center justify-between">
         <CardTitle>Active sessions</CardTitle>
-        <Button variant="outline" size="sm" onClick={revoke}><LogOut /> Sign out other devices</Button>
+        <Button variant="outline" size="sm" onClick={() => { setMsg(null); setAsking(true); }}><LogOut /> Sign out other devices</Button>
       </CardHeader>
       <CardContent className="text-sm">
-        {passkeys.checkbox && <div className="mb-3">{passkeys.checkbox}</div>}
         {msg && <Notice className="mb-3">{msg}</Notice>}
-        <ErrorBox error={err} />
         {sessions.isLoading ? <Loading /> : (
           <ul className="divide-y">
             {sessions.data?.map((s, i) => (
@@ -697,6 +673,13 @@ function SessionsCard() {
           </ul>
         )}
       </CardContent>
+      <Dialog open={asking} onClose={() => { setAsking(false); passkeys.reset(); }} title="Sign out other devices">
+        <div className="grid gap-3">
+          <p className="text-sm">Every other device is signed out, and other trusted devices are forgotten.</p>
+          {passkeys.checkbox}
+          <PasswordPrompt label="Sign out other devices" danger needsPassword={user.has_password} onSubmit={revoke} />
+        </div>
+      </Dialog>
     </Card>
   );
 }

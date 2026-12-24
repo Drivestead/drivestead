@@ -7,15 +7,15 @@ import { date, dateTime } from "@/lib/format";
 import { passkeysSupported, registerPasskey } from "@/lib/passkey";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { useConfirm } from "@/components/ui/dialog";
+import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { ErrorBox, Field, Loading, Notice } from "@/components/ui/misc";
+import { PasswordPrompt } from "./PasswordPrompt";
 
 type Passkey = { id: number; name: string; created_at: number; last_used_at: number | null };
 
 export function PasskeysCard() {
   const qc = useQueryClient();
-  const confirm = useConfirm();
   const q = useQuery({ queryKey: ["passkeys"], queryFn: () => get<{ available: boolean; passkeys: Passkey[] }>("api/account/passkeys") });
   const [editing, setEditing] = React.useState<number | null>(null);
   const [err, setErr] = React.useState<unknown>(null);
@@ -34,15 +34,11 @@ export function PasskeysCard() {
       if (m) setErr(new Error(m));
     }
   });
-  const remove = async (p: Passkey) => {
-    if (!confirm(`Remove the passkey "${p.name}"? It can no longer sign in. You may also want to delete it from that device's password manager.`)) return;
-    setErr(null);
-    try {
-      await del(`api/account/passkeys/${p.id}`);
-      void refresh();
-    } catch (e) {
-      setErr(e);
-    }
+  const [removing, setRemoving] = React.useState<Passkey | null>(null);
+  const remove = async (password: string) => {
+    if (!removing) return;
+    await del(`api/account/passkeys/${removing.id}`, { password });
+    setRemoving(null); setErr(null); setAdded(false); void refresh();
   };
 
   // Nothing to offer (single sign-on account, or this address can't use them).
@@ -72,7 +68,7 @@ export function PasskeysCard() {
                 {editing !== p.id && (
                   <div className="flex shrink-0 gap-1">
                     <Button variant="ghost" size="icon" aria-label={`Rename ${p.name}`} onClick={() => setEditing(p.id)}><Pencil /></Button>
-                    <Button variant="ghost" size="icon" aria-label={`Remove ${p.name}`} onClick={() => remove(p)}><Trash2 /></Button>
+                    <Button variant="ghost" size="icon" aria-label={`Remove ${p.name}`} onClick={() => setRemoving(p)}><Trash2 /></Button>
                   </div>
                 )}
               </li>
@@ -91,6 +87,13 @@ export function PasskeysCard() {
           </form>
         ) : <Notice>This browser doesn't support passkeys.</Notice>)}
       </CardContent>
+      <Dialog open={removing !== null} onClose={() => setRemoving(null)} title="Remove passkey">
+        <div className="grid gap-3">
+          <p className="text-sm"><strong>{removing?.name}</strong> can no longer sign in. You may also want to delete it from that device's password manager.</p>
+          {/* Passkeys are only for accounts with a password. */}
+          <PasswordPrompt label="Remove passkey" danger needsPassword onSubmit={remove} />
+        </div>
+      </Dialog>
     </Card>
   );
 }

@@ -43,8 +43,9 @@ type Server struct {
 	mail mailer
 
 	// Brute-force protection (in memory).
-	loginIPLimiter   *auth.Limiter // failed logins per client IP
-	loginUserLimiter *auth.Limiter // failed logins per username
+	loginIPLimiter   *auth.Limiter // failed logins per client network
+	loginPairLimiter *auth.Limiter // failed logins per username from one network
+	loginUserLimiter *auth.Limiter // failed logins per username from everywhere; see handleLogin
 	mfaLimiter       *auth.Limiter // failed MFA codes per user
 	reauthLimiter    *auth.Limiter // failed password re-entry (sensitive changes) per user
 	apiLimiter       *auth.RateLimiter
@@ -105,7 +106,8 @@ func New(ctx context.Context, o Options) (*Server, error) {
 		now:              time.Now,
 		mail:             o.Mailer,
 		loginIPLimiter:   auth.NewLimiter(20, 15*time.Minute, 15*time.Minute),
-		loginUserLimiter: auth.NewLimiter(8, 15*time.Minute, 15*time.Minute),
+		loginPairLimiter: auth.NewLimiter(8, 15*time.Minute, 15*time.Minute),
+		loginUserLimiter: auth.NewLimiter(30, 15*time.Minute, 15*time.Minute),
 		mfaLimiter:       auth.NewLimiter(6, 15*time.Minute, 15*time.Minute),
 		reauthLimiter:    auth.NewLimiter(6, 15*time.Minute, 15*time.Minute),
 		apiLimiter:       auth.NewRateLimiter(600, 120),
@@ -189,6 +191,7 @@ func (s *Server) Background(ctx context.Context) {
 			return
 		case <-tick.C:
 			s.loginIPLimiter.Sweep()
+			s.loginPairLimiter.Sweep()
 			s.loginUserLimiter.Sweep()
 			s.mfaLimiter.Sweep()
 			s.reauthLimiter.Sweep()

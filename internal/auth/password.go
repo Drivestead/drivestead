@@ -48,11 +48,11 @@ func ValidatePassword(pw, username string) error {
 	if len(pw) > MaxPasswordLen {
 		return fmt.Errorf("password must be at most %d bytes", MaxPasswordLen)
 	}
-	if username != "" && strings.EqualFold(pw, username) {
-		return errors.New("password must not equal the username")
-	}
 	if isCommonPassword(pw) {
-		return errors.New("password is too common")
+		return errors.New("password is too common; try four or more unrelated words")
+	}
+	if isPredictable(pw, username) {
+		return errors.New("password is too easy to guess; avoid repeated characters, sequences, your username and the app's name")
 	}
 	return nil
 }
@@ -158,19 +158,4 @@ func NeedsRehash(encoded string) bool {
 		return encoded != NoPassword
 	}
 	return h.m < argonMemory || h.t < argonTime || h.p < argonThreads || len(h.key) < argonKeyLen
-}
-
-// A short deny-list of the most common passwords that pass the length check.
-// The full breached-password check (HIBP k-anonymity) is intentionally not
-// used: it would make the server call out to the internet.
-var commonPasswords = map[string]struct{}{
-	"123456789012": {}, "password1234": {}, "qwertyuiopas": {}, "passwordpassword": {},
-	"111111111111": {}, "000000000000": {}, "iloveyou1234": {}, "administrator": {},
-	"letmein12345": {}, "welcome12345": {}, "changeme1234": {}, "password123!": {},
-	"qwerty123456": {}, "1q2w3e4r5t6y": {}, "abcdefghijkl": {}, "abc123456789": {},
-}
-
-func isCommonPassword(pw string) bool {
-	_, ok := commonPasswords[strings.ToLower(pw)]
-	return ok
 }
