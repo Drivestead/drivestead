@@ -1,0 +1,5 @@
+# Reviewed false alarms, as commit:file:rule:line.
+# The website's analytics token, which is public by design.
+a725304c25d0b95d0c1f1860e97f5007191fe7f0:website/public/consent.js:generic-api-key:8
+# A made-up placeholder key in the API guide.
+461783dc2023d855e98ffffaab540ffc5c7f0730:docs/API.md:generic-api-key:21
