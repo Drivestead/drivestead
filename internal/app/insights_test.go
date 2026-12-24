@@ -111,3 +111,11 @@ func TestHistoryPDFLeavesPeopleOut(t *testing.T) {
 		}
 	}
 }
+
+func TestMonthlyPrices(t *testing.T) {
+	at := func(m time.Month, y int) time.Time { return time.Date(y, m, 15, 12, 0, 0, 0, time.UTC) }
+	got := monthlyPrices([]priced{{at: at(1, 2025), price: 9}, {at: at(12, 2026), price: 3}, {at: at(12, 2026), price: 4}}, at(12, 2026))
+	if len(got) != 12 || got[0].Month != "2026-01" || got[0].Price != nil || got[11].Month != "2026-12" || *got[11].Price != 3.5 {
+		t.Errorf("monthly = %+v", got)
+	}
+}

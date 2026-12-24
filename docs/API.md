@@ -39,7 +39,7 @@ A fill-up is refused with `422` and `warnings` when something looks wrong: `code
 - `GET /api/documents` lists vehicle documents (registration, insurance, inspection) with `status` and `days_remaining` until expiry. Document files can hold personal data, so give a key only to clients you trust with it.
 - Other ownership costs (insurance, registration, tolls, loan payments) are under `/api/vehicles/{id}/expenses`; their categories come from `/api/expense-categories`. Dashboard cost per distance includes them.
 - For figures over a period, `GET /api/reports` lists saved reports, and `GET /api/reports/{id}/runs` and `GET /api/report-runs/{id}` return generated ones.
-- `GET /api/insights/year` and `GET /api/insights/fuel-prices` give a year summary and prices by station. `GET /api/vehicles/{id}/history.pdf` returns a maintenance history.
+- `GET /api/insights/year` and `GET /api/insights/fuel-prices` give a year summary (with spending by month) and prices by station (with the average price by month). `GET /api/vehicles/{id}/history.pdf` returns a maintenance history.
 - Values ending in `_cents` are integer cents. `economy` is in the user's `economy_unit`.
 - Give assistants **read-only** keys unless they must log entries.
 - Keys can't reach account, session or admin endpoints.

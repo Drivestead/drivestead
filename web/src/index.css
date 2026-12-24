@@ -56,6 +56,8 @@
   --chart-2: #f47230;
   --chart-3: #00b894;
   --chart-4: #f2a600;
+  /* The period being compared against: recedes next to chart-1. */
+  --chart-previous: #c5c9d1;
   color-scheme: light;
 }
 
@@ -83,6 +85,7 @@
   --chart-2: #e76624;
   --chart-3: #00a888;
   --chart-4: #d28e05;
+  --chart-previous: #4a4d55;
   color-scheme: dark;
 }
 

@@ -287,6 +287,8 @@ test("insights: year in review and fuel prices", async () => {
   await expect(page).toHaveURL(new RegExp(`/vehicles/${sharedId}`));
 
   await page.goto("/insights");
+  await expect(page.getByText("Spending by month")).toBeVisible();
+  await expect(page.getByText("Where the money went")).toBeVisible();
   await expect(page.getByText("Biggest service costs")).toBeVisible();
   await tab("Fuel prices").click();
   await page.getByRole("button", { name: /E2E Fuel Stop/ }).click();
