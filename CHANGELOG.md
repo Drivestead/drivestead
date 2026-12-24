@@ -6,6 +6,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ### Added
 
+- The import preview warns when fill-ups have an unrealistic price per gallon or liter, such as when volume and total are swapped. It never blocks the import.
 - Emails to the account's owner when wrong passwords or codes lock the account, and when its password, two-factor method or email address changes. They go to verified addresses, need email to be set up and can't be turned off.
 
 ### Changed

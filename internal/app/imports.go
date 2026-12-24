@@ -223,6 +223,7 @@ func (s *Server) prepareImport(ctx context.Context, q *store.Queries, u store.Us
 	}
 
 	markGap := req.MarkGap == nil || *req.MarkGap
+	prices := importer.NewPriceCheck(u.Currency)
 	for vid, rows := range fuelBy {
 		veh := vehicles[vid]
 		planned, errs := importer.PlanFuel(rows, importer.Target{OdometerUnit: veh.OdometerUnit, Loc: loc, Now: s.now()})
@@ -235,7 +236,9 @@ func (s *Server) prepareImport(ctx context.Context, q *store.Queries, u store.Us
 		}
 		keys := map[string]bool{}
 		odos := map[int64]bool{}
+		var paid []float64
 		for _, l := range existing {
+			paid = append(paid, importer.PricePerLiter(l.PricePerUnitMills, l.VolumeUnit))
 			keys[importer.FuelKey(time.Unix(l.FilledAt, 0).In(loc).Format(time.DateOnly), l.Odometer, l.TripDistanceTenths, l.TotalCostCents)] = true
 			if l.Odometer != nil {
 				odos[*l.Odometer] = true
@@ -262,12 +265,17 @@ func (s *Server) prepareImport(ctx context.Context, q *store.Queries, u store.Us
 			}
 			pi.rows = append(pi.rows, row)
 		}
+		prices.Add(fresh, paid)
 		if markGap {
 			fresh = markGaps(fresh, existing, pi.rows)
 		}
 		if len(fresh) > 0 {
 			pi.fuel[vid] = fresh
 		}
+	}
+
+	if w := prices.Warning(); w != "" {
+		parsed.Warnings = append(parsed.Warnings, w)
 	}
 
 	for vid, rows := range recBy {
