@@ -827,13 +827,19 @@ func (s *Server) handleVerifyEmail(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleRevokeOtherSessions(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		RemovePasskeys *bool `json:"remove_passkeys"` // absent means yes
+		Password       string `json:"password"`
+		RemovePasskeys *bool  `json:"remove_passkeys"` // absent means yes
 	}
 	if r.ContentLength != 0 {
 		if err := httpx.Decode(w, r, &in); err != nil {
 			badRequest(w, err.Error())
 			return
 		}
+	}
+	// Without this, whoever finds an open session could sign the owner out
+	// everywhere else.
+	if !s.reauth(w, r, in.Password, "password") {
+		return
 	}
 	p := principal(r)
 	n, devices, err := s.signOutOthers(r.Context(), p)
@@ -851,6 +857,21 @@ func (s *Server) handleRevokeOtherSessions(w http.ResponseWriter, r *http.Reques
 		}
 	}
 	httpx.JSON(w, http.StatusOK, map[string]int64{"revoked": n, "devices_revoked": devices, "passkeys_removed": passkeys})
+}
+
+// reauthBody is reauth for requests whose body holds only the password. A
+// missing body counts as an empty password.
+func (s *Server) reauthBody(w http.ResponseWriter, r *http.Request) bool {
+	var in struct {
+		Password string `json:"password"`
+	}
+	if r.ContentLength != 0 {
+		if err := httpx.Decode(w, r, &in); err != nil {
+			badRequest(w, err.Error())
+			return false
+		}
+	}
+	return s.reauth(w, r, in.Password, "password")
 }
 
 func (s *Server) handleListSessions(w http.ResponseWriter, r *http.Request) {

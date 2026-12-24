@@ -384,6 +384,10 @@ func (s *Server) handleRevokeDevice(w http.ResponseWriter, r *http.Request) {
 	}
 	p := principal(r)
 	current := p.Session.DeviceID != nil && *p.Session.DeviceID == id
+	// Forgetting another device signs it out, so that needs the password.
+	if !current && !s.reauthBody(w, r) {
+		return
+	}
 	if current {
 		if err := s.db.W.UnlinkPushDevice(r.Context(), p.Session.TokenHash); err != nil {
 			s.dbErr(w, r, err)
@@ -413,6 +417,9 @@ func (s *Server) handleRevokeDevice(w http.ResponseWriter, r *http.Request) {
 // handleRevokeAllDevices forgets every trusted device, this one included,
 // while keeping the current session.
 func (s *Server) handleRevokeAllDevices(w http.ResponseWriter, r *http.Request) {
+	if !s.reauthBody(w, r) {
+		return
+	}
 	p := principal(r)
 	if p.Session.DeviceID != nil {
 		if err := s.db.W.UnlinkPushDevice(r.Context(), p.Session.TokenHash); err != nil {
