@@ -4,8 +4,10 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"math"
 	"net/http"
+	"strconv"
 
 	"github.com/Drivestead/drivestead/internal/db/store"
 	"github.com/Drivestead/drivestead/internal/economy"
@@ -88,12 +90,16 @@ type fuelIn struct {
 	Notes          *string  `json:"notes"`
 	// ConfirmOdometer saves despite odometer sanity warnings (see odocheck.go).
 	ConfirmOdometer bool `json:"confirm_odometer"`
+	// ConfirmTotal saves a total that doesn't match volume x price.
+	ConfirmTotal bool `json:"confirm_total"`
 }
 
 type fuelValues struct {
 	odometer, tripTenths           *int64
 	volumeMilli, priceMills, cents int64
 	station, grade, notes          *string
+	// mismatch is set when the total doesn't match volume x price.
+	mismatch bool
 }
 
 func scaled(f *float64, factor float64) (int64, bool) {
@@ -143,7 +149,9 @@ func (s *Server) validateFuel(in *fuelIn, defaultUnit string) (fuelValues, valid
 		return out, v
 	}
 	vol, price, cents, err := units.ResolveFuel(vol, price, cents)
-	if err != nil {
+	if errors.Is(err, units.ErrFuelMismatch) {
+		out.mismatch = true // a warning, not an error: see confirmGate
+	} else if err != nil {
 		v["total_cost"] = err.Error()
 	}
 	out.volumeMilli, out.priceMills, out.cents = vol, price, cents
@@ -153,27 +161,52 @@ func (s *Server) validateFuel(in *fuelIn, defaultUnit string) (fuelValues, valid
 	return out, v
 }
 
-// odometerGate runs the sanity checks and, unless the client confirmed,
-// answers 422 with code "odometer_confirm" and the findings. It returns the
-// warnings that were confirmed (for the success response) and whether the
-// handler should continue.
-func odometerGate(w http.ResponseWriter, veh store.Vehicle, logs []store.FuelLog, cand odoCandidate, confirmed bool) ([]string, bool) {
-	ws := checkOdometer(veh, logs, cand)
-	if len(ws) == 0 {
-		return []string{}, true
+// totalWarning describes a total that doesn't match volume x price.
+func totalWarning(fv fuelValues, unit string) odoWarning {
+	decimal := func(n int64, places int) string {
+		return strconv.FormatFloat(float64(n)/math.Pow10(places), 'f', places, 64)
 	}
-	if !confirmed {
+	volume := strconv.FormatFloat(float64(fv.volumeMilli)/1000, 'f', -1, 64)
+	name := "gal"
+	if unit == units.Liters {
+		name = "L"
+	}
+	return odoWarning{Field: "total_cost", Code: "total_mismatch", Message: fmt.Sprintf(
+		"Total %s doesn't match %s %s x %s = %s. For this total the price would be %s.",
+		decimal(fv.cents, 2), volume, name, decimal(fv.priceMills, 3),
+		decimal(units.FuelTotalCents(fv.volumeMilli, fv.priceMills), 2),
+		decimal(units.FuelPriceMills(fv.cents, fv.volumeMilli), 3))}
+}
+
+// confirmGate answers 422 with the findings unless the client confirmed them:
+// confirm_odometer covers the odometer checks, confirm_total a total that
+// doesn't match. The code is "odometer_confirm" when any odometer check fired,
+// else "total_confirm". It returns the confirmed warnings (for the success
+// response) and whether the handler should continue.
+func confirmGate(w http.ResponseWriter, ws []odoWarning, in *fuelIn) ([]string, bool) {
+	code, pending := "total_confirm", false
+	msgs := make([]string, len(ws))
+	for i, x := range ws {
+		msgs[i] = x.Message
+		if x.Field == "total_cost" {
+			pending = pending || !in.ConfirmTotal
+		} else {
+			code = "odometer_confirm"
+			pending = pending || !in.ConfirmOdometer
+		}
+	}
+	if pending {
+		message := "check the total, or confirm to save anyway"
+		if code == "odometer_confirm" {
+			message = "check the odometer reading, or confirm to save anyway"
+		}
 		httpx.JSON(w, http.StatusUnprocessableEntity, map[string]any{
-			"error":    "check the odometer reading, or confirm to save anyway",
-			"code":     "odometer_confirm",
+			"error":    message,
+			"code":     code,
 			"fields":   odoWarningFields(ws),
 			"warnings": ws,
 		})
 		return nil, false
-	}
-	msgs := make([]string, len(ws))
-	for i, x := range ws {
-		msgs[i] = x.Message
 	}
 	return msgs, true
 }
@@ -280,10 +313,14 @@ func (s *Server) handleCreateFuel(w http.ResponseWriter, r *http.Request) {
 		s.dbErr(w, r, err)
 		return
 	}
-	warnings, proceed := odometerGate(w, acc.Vehicle, logs, odoCandidate{
+	found := checkOdometer(acc.Vehicle, logs, odoCandidate{
 		FilledAt: in.FilledAt, Odometer: fv.odometer, TripTenths: fv.tripTenths, VolumeMilli: fv.volumeMilli,
 		VolumeUnit: in.VolumeUnit, IsFull: in.IsFull, MissedPrevious: in.MissedPrevious,
-	}, in.ConfirmOdometer)
+	})
+	if fv.mismatch {
+		found = append(found, totalWarning(fv, in.VolumeUnit))
+	}
+	warnings, proceed := confirmGate(w, found, &in)
 	if !proceed {
 		return
 	}
@@ -346,7 +383,7 @@ func (s *Server) handleUpdateFuel(w http.ResponseWriter, r *http.Request) {
 		httpx.FieldErrors(w, v)
 		return
 	}
-	warnings := []string{}
+	var found []odoWarning
 	// Re-check only when something the checks look at changed, so fixing a
 	// note on an old, already-confirmed record doesn't nag again.
 	if in.FilledAt != cur.FilledAt || !eqPtr(fv.odometer, cur.Odometer) || !eqPtr(fv.tripTenths, cur.TripDistanceTenths) ||
@@ -357,14 +394,18 @@ func (s *Server) handleUpdateFuel(w http.ResponseWriter, r *http.Request) {
 			s.dbErr(w, r, err)
 			return
 		}
-		var proceed bool
-		warnings, proceed = odometerGate(w, acc.Vehicle, logs, odoCandidate{
+		found = checkOdometer(acc.Vehicle, logs, odoCandidate{
 			ID: cur.ID, FilledAt: in.FilledAt, Odometer: fv.odometer, TripTenths: fv.tripTenths, VolumeMilli: fv.volumeMilli,
 			VolumeUnit: in.VolumeUnit, IsFull: in.IsFull, MissedPrevious: in.MissedPrevious,
-		}, in.ConfirmOdometer)
-		if !proceed {
-			return
-		}
+		})
+	}
+	// Likewise an already-confirmed total only asks again once an amount changes.
+	if fv.mismatch && (fv.volumeMilli != cur.VolumeMilli || fv.priceMills != cur.PricePerUnitMills || fv.cents != cur.TotalCostCents) {
+		found = append(found, totalWarning(fv, in.VolumeUnit))
+	}
+	warnings, proceed := confirmGate(w, found, &in)
+	if !proceed {
+		return
 	}
 	var updated store.FuelLog
 	err = s.db.Tx(r.Context(), func(q *store.Queries) error {

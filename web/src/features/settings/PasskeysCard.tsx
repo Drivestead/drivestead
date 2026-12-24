@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { ErrorBox, Field, Loading, Notice } from "@/components/ui/misc";
+import { ALIGNED_FIELD_SM, ErrorBox, Field, Loading, Notice } from "@/components/ui/misc";
 import { PasswordPrompt } from "./PasswordPrompt";
 
 type Passkey = { id: number; name: string; created_at: number; last_used_at: number | null };
@@ -76,14 +76,14 @@ export function PasskeysCard() {
           </ul>
         )}
         {q.data?.available && (passkeysSupported() ? (
-          <form onSubmit={add} className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end" noValidate>
-            <Field label="Name (optional)" htmlFor="pk_name" error={formState.errors.name?.message}>
+          <form onSubmit={add} className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:gap-y-1.5" noValidate>
+            <Field label="Name (optional)" htmlFor="pk_name" className={ALIGNED_FIELD_SM} error={formState.errors.name?.message}>
               <Input id="pk_name" maxLength={80} placeholder="My phone" {...register("name")} />
             </Field>
-            <Field label="Current password" htmlFor="pk_pw" error={formState.errors.password?.message}>
+            <Field label="Current password" htmlFor="pk_pw" className={ALIGNED_FIELD_SM} error={formState.errors.password?.message}>
               <Input id="pk_pw" type="password" autoComplete="current-password" {...register("password", { required: "Enter your password" })} />
             </Field>
-            <Button type="submit" disabled={formState.isSubmitting}><KeyRound /> Add passkey</Button>
+            <Button type="submit" disabled={formState.isSubmitting} className="sm:col-start-3 sm:row-start-2"><KeyRound /> Add passkey</Button>
           </form>
         ) : <Notice>This browser doesn't support passkeys.</Notice>)}
       </CardContent>

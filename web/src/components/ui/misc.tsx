@@ -22,6 +22,15 @@ export function Badge({ className, variant, ...props }: React.HTMLAttributes<HTM
   return <span className={cn(badgeVariants({ variant }), className)} {...props} />;
 }
 
+/**
+ * For fields side by side in one row: they share the row's label, control and
+ * message lines, so a wrapped label or an error under one field doesn't move
+ * the others out of line. Give anything else in the row (a button) row-start-2.
+ */
+export const ALIGNED_FIELD = "row-span-3 grid-rows-subgrid [&>label]:self-end";
+/** The same, for rows that only sit side by side from the sm breakpoint up. */
+export const ALIGNED_FIELD_SM = "sm:row-span-3 sm:grid-rows-subgrid sm:[&>label]:self-end";
+
 /** Form field: label, control, hint and error message, wired for a11y. */
 export function Field({
   label, htmlFor, error, hint, children, className,

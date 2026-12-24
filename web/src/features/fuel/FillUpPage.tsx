@@ -13,7 +13,7 @@ import { distanceLabel, fromLocalInput, moneyAmount, num, parseDecimal, toLocalI
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox, Input, Select, Textarea } from "@/components/ui/input";
-import { EmptyState, ErrorBox, Field, Loading, PageHeader } from "@/components/ui/misc";
+import { ALIGNED_FIELD, EmptyState, ErrorBox, Field, Loading, PageHeader } from "@/components/ui/misc";
 import { useUser } from "@/features/auth/auth";
 
 type Values = {
@@ -32,10 +32,10 @@ type Values = {
   notes: string;
 };
 
-/** One odometer sanity warning from the server (422, code "odometer_confirm"). */
-type OdoWarning = { field: "odometer" | "trip_distance"; code: string; message: string };
+/** One warning from the server (422, code "odometer_confirm" or "total_confirm"). */
+type Warning = { field: "odometer" | "trip_distance" | "total_cost"; code: string; message: string };
 
-/** The values the odometer checks look at; a confirm only covers the values it was shown for. */
+/** The values the server checks look at; a confirm only covers the values it was shown for. */
 function checkKey(v: Partial<Values>) {
   return [v.vehicle_id, v.filled_at, v.odometer, v.trip_distance, v.volume, v.price_per_unit, v.total_cost, v.volume_unit, v.is_full, v.missed_previous].join("|");
 }
@@ -178,11 +178,11 @@ export function FuelForm({ vehicleId, existing, onSaved }: { vehicleId: number; 
   const qc = useQueryClient();
   const navigate = useNavigate();
   const [err, setErr] = React.useState<string | null>(null);
-  const [odoWarnings, setOdoWarnings] = React.useState<{ key: string; list: OdoWarning[] } | null>(null);
+  const [warnings, setWarnings] = React.useState<{ key: string; list: Warning[] } | null>(null);
   const [receipt, setReceipt] = React.useState<File | null>(null);
   const trip = user.fuel_tracking === "trip";
 
-  const { register, handleSubmit, setValue, setError, clearErrors, getFieldState, control, formState } = useForm<Values>({
+  const { register, handleSubmit, getValues, setValue, setError, clearErrors, getFieldState, control, formState } = useForm<Values>({
     defaultValues: existing
       ? {
           vehicle_id: String(existing.vehicle_id),
@@ -210,6 +210,19 @@ export function FuelForm({ vehicleId, existing, onSaved }: { vehicleId: number; 
         },
   });
 
+  // When an existing fill-up's volume or total is corrected, the stored price
+  // is stale: work it out again, unless the price was typed in this edit.
+  const priceTyped = React.useRef(false);
+  const [repriced, setRepriced] = React.useState(false);
+  const reprice = () => {
+    if (!existing || priceTyped.current) return;
+    const volume = parseDecimal(getValues("volume")), total = parseDecimal(getValues("total_cost"));
+    if (!volume || !total || volume < 0 || total < 0) return;
+    const unchanged = volume === existing.volume && total === existing.total_cost;
+    setValue("price_per_unit", unchanged ? existing.price_per_unit.toString() : String(Number((total / volume).toFixed(3))));
+    setRepriced(!unchanged);
+  };
+
   const w = useWatch({ control });
   const activeVehicles = vehicles.data?.filter((v) => !v.archived && v.access !== "view") ?? [];
   const vid = Number(w.vehicle_id);
@@ -234,15 +247,15 @@ export function FuelForm({ vehicleId, existing, onSaved }: { vehicleId: number; 
 
   // Warnings apply to the values they were raised for; editing those hides "Save anyway".
   const key = checkKey(w);
-  const showConfirm = odoWarnings !== null && odoWarnings.key === key;
+  const showConfirm = warnings !== null && warnings.key === key;
   React.useEffect(() => {
-    if (odoWarnings && odoWarnings.key !== key) {
-      setOdoWarnings(null);
+    if (warnings && warnings.key !== key) {
+      setWarnings(null);
       clearErrors(["odometer", "trip_distance"]);
     }
-  }, [key, odoWarnings, clearErrors]);
+  }, [key, warnings, clearErrors]);
 
-  const save = async (v: Values, confirm: boolean) => {
+  const save = async (v: Values, confirmed: Warning[]) => {
     setErr(null);
     const body = {
       filled_at: fromLocalInput(v.filled_at),
@@ -257,7 +270,8 @@ export function FuelForm({ vehicleId, existing, onSaved }: { vehicleId: number; 
       station: v.station || null,
       fuel_grade: v.fuel_grade || null,
       notes: v.notes || null,
-      ...(confirm ? { confirm_odometer: true } : {}),
+      ...(confirmed.some((x) => x.field !== "total_cost") ? { confirm_odometer: true } : {}),
+      ...(confirmed.some((x) => x.field === "total_cost") ? { confirm_total: true } : {}),
     };
     try {
       let receiptFailed = false;
@@ -279,23 +293,23 @@ export function FuelForm({ vehicleId, existing, onSaved }: { vehicleId: number; 
           }
         }
       }
-      setOdoWarnings(null);
+      setWarnings(null);
       dataKeys.forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
       if (onSaved) onSaved();
       else navigate(`/vehicles/${v.vehicle_id}?tab=fuel&saved=1${receiptFailed ? "&receipt=failed" : ""}`);
     } catch (e) {
-      if (e instanceof ApiError && e.code === "odometer_confirm" && Array.isArray(e.data?.warnings)) {
-        const list = e.data.warnings as OdoWarning[];
-        setOdoWarnings({ key: checkKey(v), list });
-        for (const f of new Set(list.map((x) => x.field))) setError(f, { message: "Check this reading" });
+      if (e instanceof ApiError && (e.code === "odometer_confirm" || e.code === "total_confirm") && Array.isArray(e.data?.warnings)) {
+        const list = e.data.warnings as Warning[];
+        setWarnings({ key: checkKey(v), list });
+        for (const f of new Set(list.map((x) => x.field))) setError(f, { message: f === "total_cost" ? "Check the total" : "Check this reading" });
         return;
       }
       const m = applyFieldErrors(e, setError);
       if (m) setErr(m);
     }
   };
-  const submit = handleSubmit((v) => save(v, false));
-  const confirmSave = handleSubmit((v) => save(v, true));
+  const submit = handleSubmit((v) => save(v, []));
+  const confirmSave = handleSubmit((v) => save(v, warnings?.list ?? []));
 
   const e = formState.errors;
   const numeric = { inputMode: "decimal" as const, autoComplete: "off", enterKeyHint: "next" as const };
@@ -328,18 +342,18 @@ export function FuelForm({ vehicleId, existing, onSaved }: { vehicleId: number; 
         )}
       </div>
 
-      <div className="grid grid-cols-3 items-end gap-3">
-        <Field label={`Volume (${volumeLabel(w.volume_unit ?? "gal_us")})`} htmlFor="volume" error={e.volume?.message}>
-          <Input id="volume" {...numeric} {...register("volume")} />
+      <div className="grid grid-cols-3 gap-3">
+        <Field label={`Volume (${volumeLabel(w.volume_unit ?? "gal_us")})`} htmlFor="volume" error={e.volume?.message} className={ALIGNED_FIELD}>
+          <Input id="volume" {...numeric} {...register("volume", { onChange: reprice })} />
         </Field>
-        <Field label={`Price per ${w.volume_unit === "l" ? "liter" : "gallon"}`} htmlFor="price_per_unit" error={e.price_per_unit?.message}>
-          <Input id="price_per_unit" {...numeric} placeholder={prev?.last_price_per_unit?.toFixed(3)} {...register("price_per_unit")} />
+        <Field label={`Price per ${w.volume_unit === "l" ? "liter" : "gallon"}`} htmlFor="price_per_unit" error={e.price_per_unit?.message} className={ALIGNED_FIELD}>
+          <Input id="price_per_unit" {...numeric} placeholder={prev?.last_price_per_unit?.toFixed(3)} {...register("price_per_unit", { onChange: () => { priceTyped.current = true; setRepriced(false); } })} />
         </Field>
-        <Field label="Total" htmlFor="total_cost" error={e.total_cost?.message}>
-          <Input id="total_cost" {...numeric} {...register("total_cost")} />
+        <Field label="Total" htmlFor="total_cost" error={e.total_cost?.message} className={ALIGNED_FIELD}>
+          <Input id="total_cost" {...numeric} {...register("total_cost", { onChange: reprice })} />
         </Field>
       </div>
-      <p className="-mt-2 text-xs text-muted-foreground">Enter any two; the third is calculated. {preview && <strong className="text-foreground">{preview}</strong>}</p>
+      <p className="-mt-2 text-xs text-muted-foreground">{repriced ? "Price worked out from volume and total." : "Enter any two; the third is calculated."} {preview && <strong className="text-foreground">{preview}</strong>}</p>
 
       <div className="grid gap-3 rounded-md border p-3">
         <Checkbox label="Filled the tank completely" {...register("is_full")} />
@@ -384,11 +398,11 @@ export function FuelForm({ vehicleId, existing, onSaved }: { vehicleId: number; 
             <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
             <div className="grid gap-1.5">
               <p className="font-medium">Double-check this fill-up</p>
-              {odoWarnings!.list.map((x) => <p key={x.code}>{x.message}</p>)}
+              {warnings!.list.map((x) => <p key={x.code}>{x.message}</p>)}
             </div>
           </div>
           <div className="grid grid-cols-2 gap-2">
-            <Button type="button" variant="outline" size="lg" onClick={() => document.getElementById(odoWarnings!.list[0].field)?.focus()}>Fix it</Button>
+            <Button type="button" variant="outline" size="lg" onClick={() => document.getElementById(warnings!.list[0].field)?.focus()}>Fix it</Button>
             <Button type="button" size="lg" disabled={formState.isSubmitting} onClick={confirmSave}>Save anyway</Button>
           </div>
         </div>

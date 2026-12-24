@@ -8,7 +8,6 @@ package units
 
 import (
 	"errors"
-	"fmt"
 	"math"
 )
 
@@ -121,9 +120,18 @@ func FuelVolumeMilli(totalCents, priceMills int64) int64 {
 }
 
 // FuelTolerance is how far (in cents) an entered total may differ from
-// volume x price before it is rejected. Pumps compute the total from an
-// unrounded volume, so a small difference is normal.
+// volume x price and still be kept as entered. Pumps compute the total from
+// an unrounded volume, so a small difference is normal.
 const FuelTolerance = 2
+
+// priceWasShortened reports whether a price typed to whole cents can stand for
+// implied, the price that volume and total work out to (both in mills). Pumps
+// price to a tenth of a cent, so "3.47" covers a price rounded or cut to two
+// decimals: 3.465 up to 3.480.
+func priceWasShortened(priceMills, implied int64) bool {
+	d := implied - priceMills
+	return priceMills%10 == 0 && d >= -5 && d <= 10
+}
 
 // Upper bounds keep integer math far away from overflow and catch typos.
 const (
@@ -132,11 +140,15 @@ const (
 	MaxCostCents   = 10_000_000_00 // 10 million
 )
 
-// ErrFuelMismatch is returned when all three values are given and disagree.
+// ErrFuelMismatch is returned, together with the values as given, when all
+// three are present and rounding can't explain the difference. The caller may
+// ask for confirmation and save them anyway.
 var ErrFuelMismatch = errors.New("total cost does not match volume x price")
 
 // ResolveFuel takes any two (or all three) of volume, price and total and
-// returns all three. Zero means "not provided".
+// returns all three. Zero means "not provided". The total is never changed
+// once given. When all three differ only by rounding, the price is worked out
+// again from the total.
 func ResolveFuel(volumeMilli, priceMills, totalCents int64) (int64, int64, int64, error) {
 	if volumeMilli < 0 || priceMills < 0 || totalCents < 0 {
 		return 0, 0, 0, errors.New("values must not be negative")
@@ -156,9 +168,16 @@ func ResolveFuel(volumeMilli, priceMills, totalCents int64) (int64, int64, int64
 	switch {
 	case n == 3:
 		calc := FuelTotalCents(volumeMilli, priceMills)
-		if d := calc - totalCents; d > FuelTolerance || d < -FuelTolerance {
-			return 0, 0, 0, fmt.Errorf("%w (expected about %d.%02d)", ErrFuelMismatch, calc/100, calc%100)
+		if d := calc - totalCents; d <= FuelTolerance && d >= -FuelTolerance {
+			break
 		}
+		// A price that was itself worked out from this total and volume
+		// (large fills can then be several cents off) or typed short.
+		implied := FuelPriceMills(totalCents, volumeMilli)
+		if implied != priceMills && !priceWasShortened(priceMills, implied) {
+			return volumeMilli, priceMills, totalCents, ErrFuelMismatch
+		}
+		priceMills = implied
 	case totalCents == 0:
 		totalCents = FuelTotalCents(volumeMilli, priceMills)
 	case priceMills == 0:

@@ -70,3 +70,34 @@ func TestEconomyConversions(t *testing.T) {
 		t.Fatalf("gal->l = %v", got)
 	}
 }
+
+func TestResolveFuelRounding(t *testing.T) {
+	for _, tc := range []struct {
+		name              string
+		vol, price, total int64
+		wantPrice         int64
+		mismatch          bool
+	}{
+		{"pump rounding keeps the price", 10_000, 3_499, 3_500, 3_499, false},
+		{"price typed to cents, rounded up price", 20_000, 3_470, 6_958, 3_479, false},
+		{"price typed to cents, rounded down total", 20_000, 3_500, 6_990, 3_495, false},
+		{"price derived from total on a large fill", 150_337, 1_334, 20_050, 1_334, false},
+		{"beyond a cent", 20_000, 3_470, 6_962, 3_470, true},
+		{"three decimals are exact", 20_000, 3_471, 6_958, 3_471, true},
+		{"typo", 10_000, 3_500, 35_000, 3_500, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			v, p, tot, err := ResolveFuel(tc.vol, tc.price, tc.total)
+			if errors.Is(err, ErrFuelMismatch) != tc.mismatch || (err != nil && !tc.mismatch) {
+				t.Fatalf("err = %v", err)
+			}
+			want := tc.wantPrice
+			if tc.mismatch {
+				want = tc.price
+			}
+			if v != tc.vol || p != want || tot != tc.total {
+				t.Fatalf("got %d %d %d, want price %d", v, p, tot, want)
+			}
+		})
+	}
+}
