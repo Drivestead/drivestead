@@ -381,13 +381,42 @@ test("add a passkey and sign in with it", async () => {
   await page.goto("/settings");
   await tab("Security").click();
   // Signing out other devices offers to remove passkeys; unticked, they stay.
-  await page.getByLabel(/Also remove my passkeys \(1\)/).uncheck();
   await page.getByRole("button", { name: "Sign out other devices" }).click();
+  await dialog().getByLabel(/Also remove my passkeys \(1\)/).uncheck();
+  await dialog().getByLabel("Confirm with your password").fill(admin.password);
+  await dialog().getByRole("button", { name: "Sign out other devices" }).click();
   await expect(page.getByText(/Signed out \d+ other session/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Remove E2E key" })).toBeVisible();
-  await page.getByRole("button", { name: "Remove E2E key" }).click();
-  await expect(page.getByRole("button", { name: "Remove E2E key" })).toHaveCount(0);
   await cdp.detach();
+});
+
+test("sign out other devices and remove a passkey, with the password", async ({ browser }, info) => {
+  const other = await browser.newContext(info.project.use);
+  try {
+    const p = await other.newPage();
+    watch(p);
+    await signIn(p, bob);
+    await page.goto("/settings?tab=security");
+    await page.getByRole("button", { name: "Remove E2E key" }).click();
+    await dialog().getByLabel("Confirm with your password").fill("not the right passphrase");
+    await dialog().getByRole("button", { name: "Remove passkey" }).click();
+    await expect(dialog().getByText("incorrect password")).toBeVisible();
+    await dialog().getByLabel("Confirm with your password").fill(admin.password);
+    await dialog().getByRole("button", { name: "Remove passkey" }).click();
+    await expect(dialog()).toBeHidden();
+    await expect(page.getByRole("button", { name: "Remove E2E key" })).toHaveCount(0);
+
+    await page.getByRole("button", { name: "Sign out other devices" }).click();
+    await dialog().getByLabel("Confirm with your password").fill(admin.password);
+    await dialog().getByRole("button", { name: "Sign out other devices" }).click();
+    await expect(dialog()).toBeHidden();
+    await expect(page.getByText(/^Signed out \d+ other session/)).toBeVisible();
+    // Only the admin's own sessions end.
+    await p.reload();
+    await expect(p.getByRole("button", { name: "Sign out" })).toBeVisible();
+  } finally {
+    await other.close();
+  }
 });
 
 test("the main pages load", async () => {

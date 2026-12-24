@@ -280,8 +280,31 @@ func (s *Server) startSession(w http.ResponseWriter, r *http.Request, u store.Us
 		// lapsed, it would resume as that account.
 		s.clearDeviceCookie(w)
 	}
-	_, err := s.createSession(w, r, u, method, deviceID)
-	return err
+	if _, err := s.createSession(w, r, u, method, deviceID); err != nil {
+		return err
+	}
+	s.endReplacedSession(r, u.ID)
+	return nil
+}
+
+// endReplacedSession ends the session the browser held before it signed in
+// again. Its cookie has just been overwritten, so nobody could sign it out.
+func (s *Server) endReplacedSession(r *http.Request, userID int64) {
+	tok := s.sessionCookie(r)
+	if tok == "" {
+		return
+	}
+	hash := auth.HashToken(tok)
+	// Another account's notifications stop, as when it signs out. The same
+	// account keeps them: the app ties them to the new session when it loads.
+	if row, err := s.db.R.GetSessionWithUser(r.Context(), hash); err == nil && row.User.ID != userID {
+		if err := s.db.W.DeleteSessionPush(r.Context(), hash); err != nil {
+			s.log.Error("remove push subscription", "err", err)
+		}
+	}
+	if err := s.db.W.DeleteSession(r.Context(), hash); err != nil {
+		s.log.Error("end replaced session", "user_id", userID, "err", err)
+	}
 }
 
 // createSession stores a new session, sets its cookie and returns its CSRF

@@ -164,7 +164,7 @@ func TestFailedSignOutIsReported(t *testing.T) {
 	if _, err := h.srv.db.Write.Exec(`CREATE TRIGGER no_delete BEFORE DELETE ON sessions BEGIN SELECT RAISE(ABORT, 'disk'); END`); err != nil {
 		t.Fatal(err)
 	}
-	if st, b := a.do("POST", "/api/account/sessions/revoke-others", nil); st != 500 {
+	if st, b := a.do("POST", "/api/account/sessions/revoke-others", map[string]string{"password": testPassword}); st != 500 {
 		t.Errorf("sign out others: %d %s", st, b)
 	}
 }

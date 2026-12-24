@@ -283,11 +283,15 @@ func (s *Server) handleRenamePasskey(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// handleDeletePasskey isn't gated: removing a lost passkey should be quick.
+// handleDeletePasskey asks for the password: a passkey may be the owner's way
+// back in.
 func (s *Server) handleDeletePasskey(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(r, "id")
 	if !ok {
 		notFound(w)
+		return
+	}
+	if !s.reauthBody(w, r) {
 		return
 	}
 	p := principal(r)

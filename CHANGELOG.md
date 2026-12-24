@@ -17,6 +17,7 @@ First public release.
 
 ### Fixed
 
+- Signing in again in the same browser now ends the session it replaces.
 - Repeated wrong passwords from one network no longer lock an account for everyone else. Attempts over IPv6 are counted per network rather than per address.
 - On the Vehicles page, tiles are now all the same size; the Archived and Shared badges sit on the photo instead of beside the name.
 - The list view shows photos in the same shape as the tiles, so a wide cover photo is no longer cut off at the sides.
@@ -27,6 +28,7 @@ First public release.
 
 ### Changed
 
+- Signing out other devices, forgetting another trusted device and removing a passkey now ask for your password.
 - Admin → Backup: local backups and cloud copies are each one card with their saved copies, cloud connection settings can be hidden, and Schedule and retention comes after both.
 - Service history cards now have the same layout as upgrade cards, two across on wider screens.
 - The fuel log has separate Odometer and Trip columns. Trip is the distance recorded for the fill-up, or the difference from the previous odometer reading.

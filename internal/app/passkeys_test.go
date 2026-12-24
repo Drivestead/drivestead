@@ -224,10 +224,10 @@ func TestPasskeys(t *testing.T) {
 	}
 
 	// Only the owner can remove it, and then it stops working.
-	if st, _ := bob.do("DELETE", fmt.Sprintf("/api/account/passkeys/%d", id), nil); st != 404 {
+	if st, _ := bob.do("DELETE", fmt.Sprintf("/api/account/passkeys/%d", id), map[string]string{"password": testPassword}); st != 404 {
 		t.Errorf("bob removed amy's passkey: %d", st)
 	}
-	if st, _ := amy.do("DELETE", fmt.Sprintf("/api/account/passkeys/%d", id), nil); st != 204 {
+	if st, _ := amy.do("DELETE", fmt.Sprintf("/api/account/passkeys/%d", id), map[string]string{"password": testPassword}); st != 204 {
 		t.Fatal("delete")
 	}
 	if st, _ := h.passkeyLogin(k); st != 401 {
