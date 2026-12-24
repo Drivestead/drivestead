@@ -93,7 +93,7 @@ A self-hosted web app for tracking what your vehicles cost to run: fuel, service
 | Images | Magic-byte type checks, EXIF stripping and auto-rotation, thumbnails ([x/image](https://pkg.go.dev/golang.org/x/image), [gen2brain/heic](https://github.com/gen2brain/heic)) |
 | Frontend | TypeScript, React, Vite, Tailwind CSS, TanStack Query, React Hook Form + Zod, Recharts, lucide icons. Compiled and embedded in the Go binary |
 | Container | Multi-stage build on a distroless, non-root base image (about 35 MB) |
-| CI | Race-enabled tests, staticcheck, gosec, govulncheck, npm audit and Trivy image and filesystem scans |
+| CI | Race-enabled tests, staticcheck, gosec, govulncheck, npm audit, Semgrep, Gitleaks and Trivy image and filesystem scans |
 
 ## Quick start
 
@@ -102,7 +102,7 @@ mkdir drivestead && cd drivestead
 R=https://raw.githubusercontent.com/Drivestead/drivestead/v0.1.0
 curl -fsSLO $R/compose.yaml
 curl -fsSL -o .env $R/.env.example
-# edit .env: set DRIVESTEAD_BASE_URL at minimum
+# edit .env: set DRIVESTEAD_BASE_URL and DRIVESTEAD_TRUSTED_PROXIES
 docker compose pull
 docker compose up -d
 docker compose logs drivestead | grep -i "setup"   # one-time setup token
@@ -111,6 +111,8 @@ docker compose logs drivestead | grep -i "setup"   # one-time setup token
 These download the published image, `ghcr.io/drivestead/drivestead` (amd64 and arm64). [Verify its signature](docs/SETUP.md#verify-an-image) if you like.
 
 Open the URL you set as `DRIVESTEAD_BASE_URL`, paste the setup token and create the administrator account.
+
+Set `DRIVESTEAD_TRUSTED_PROXIES` to your reverse proxy's [address or Docker network](docs/REVERSE-PROXY.md#the-three-settings-that-matter), or leave it empty if there is no proxy. The value in the 0.1.0 file is wider than it should be.
 
 To try it on your own machine without HTTPS, set `DRIVESTEAD_BASE_URL=http://localhost:8080` and `DRIVESTEAD_PUBLISH=127.0.0.1:8080`.
 

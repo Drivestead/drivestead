@@ -169,12 +169,12 @@
 R=https://raw.githubusercontent.com/Drivestead/drivestead/v0.1.0
 curl -fsSLO $R/compose.yaml
 curl -fsSL -o .env $R/.env.example
-<span class="comment"># edit .env: set DRIVESTEAD_BASE_URL at minimum</span>
+<span class="comment"># edit .env: set DRIVESTEAD_BASE_URL and DRIVESTEAD_TRUSTED_PROXIES</span>
 docker compose pull
 docker compose up -d
 docker compose logs drivestead | grep -i "setup"   <span class="comment"># one-time setup token</span></code></pre>
       </div>
-      <p>Set <code>DRIVESTEAD_BASE_URL</code> to the HTTPS address you will open, or to <code>http://localhost:8080</code> to try it on the same machine. Open it, paste the setup token and create the administrator account. The <a href="https://github.com/Drivestead/drivestead/blob/main/docs/SETUP.md">setup guide</a> covers reverse proxies, email, backups and upgrades.</p>
+      <p>Set <code>DRIVESTEAD_BASE_URL</code> to the HTTPS address you will open, or to <code>http://localhost:8080</code> to try it on the same machine. Set <code>DRIVESTEAD_TRUSTED_PROXIES</code> to your reverse proxy’s address or Docker network, or leave it empty without a proxy. Then open the address, paste the setup token and create the administrator account. The <a href="https://github.com/Drivestead/drivestead/blob/main/docs/SETUP.md">setup guide</a> covers reverse proxies, email, backups and upgrades.</p>
     </section>
 
     <section class="full slim block" id="faq" aria-labelledby="faq-title">

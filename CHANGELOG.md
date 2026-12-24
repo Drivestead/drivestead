@@ -4,6 +4,10 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ## [Unreleased]
 
+### Changed
+
+- `.env.example` no longer trusts all of `172.16.0.0/12` as proxies. If you copied that value, set `DRIVESTEAD_TRUSTED_PROXIES` to your proxy's own network and check **Admin → Reverse Proxy** afterwards.
+
 ## [0.1.0] - 2026-12-24
 
 First public release.
