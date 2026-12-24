@@ -162,13 +162,16 @@
     <section class="full slim block" id="quick-start" aria-labelledby="qs">
       <p class="label">Get started</p>
       <h2 id="qs">Quick start</h2>
-      <p>You need Docker with the Compose plugin. There is no prebuilt image yet, so this builds Drivestead from source.</p>
+      <p>You need Docker with the Compose plugin. These commands download the published image.</p>
       <div class="terminal">
         <div class="terminal-bar"><span>Terminal</span></div>
-        <pre tabindex="0" role="group" aria-label="Quick start commands"><code>git clone https://github.com/Drivestead/drivestead.git
-cd drivestead
-cp .env.example .env          <span class="comment"># set DRIVESTEAD_BASE_URL at minimum</span>
-docker compose up -d --build
+        <pre tabindex="0" role="group" aria-label="Quick start commands"><code>mkdir drivestead && cd drivestead
+R=https://raw.githubusercontent.com/Drivestead/drivestead/v0.1.0
+curl -fsSLO $R/compose.yaml
+curl -fsSL -o .env $R/.env.example
+<span class="comment"># edit .env: set DRIVESTEAD_BASE_URL at minimum</span>
+docker compose pull
+docker compose up -d
 docker compose logs drivestead | grep -i "setup"   <span class="comment"># one-time setup token</span></code></pre>
       </div>
       <p>Set <code>DRIVESTEAD_BASE_URL</code> to the HTTPS address you will open, or to <code>http://localhost:8080</code> to try it on the same machine. Open it, paste the setup token and create the administrator account. The <a href="https://github.com/Drivestead/drivestead/blob/main/docs/SETUP.md">setup guide</a> covers reverse proxies, email, backups and upgrades.</p>
@@ -191,7 +194,7 @@ docker compose logs drivestead | grep -i "setup"   <span class="comment"># one-t
       </details>
       <details>
         <summary>What do I need to run it?</summary>
-        <p>An amd64 or arm64 machine with Docker Engine 24 or newer and the Compose plugin. It uses about 64&nbsp;MB of memory when idle; building it takes more, and needs internet access. For everyday use, put it behind a reverse proxy that provides HTTPS.</p>
+        <p>An amd64 or arm64 machine with Docker Engine 24 or newer and the Compose plugin. It uses about 64&nbsp;MB of memory when idle. For everyday use, put it behind a reverse proxy that provides HTTPS.</p>
       </details>
       <details>
         <summary>Is there support?</summary>
