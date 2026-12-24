@@ -4,7 +4,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ## [Unreleased]
 
-## [0.1.0] - 2026-12-23
+## [0.1.0] - 2026-12-24
 
 First public release.
 
@@ -20,6 +20,7 @@ First public release.
 ### Fixed
 
 - Signing in again in the same browser now ends the session it replaces.
+- After a gap in odometer readings, yearly and report mileage count only the period's share of the distance, marked as an estimate.
 - Repeated wrong passwords from one network no longer lock an account for everyone else. Attempts over IPv6 are counted per network rather than per address.
 - On the Vehicles page, tiles are now all the same size; the Archived and Shared badges sit on the photo instead of beside the name.
 - The list view shows photos in the same shape as the tiles, so a wide cover photo is no longer cut off at the sides.
