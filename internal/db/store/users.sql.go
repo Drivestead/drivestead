@@ -554,6 +554,39 @@ func (q *Queries) ListAuditVehicles(ctx context.Context) ([]ListAuditVehiclesRow
 	return items, nil
 }
 
+const listSignInIPs = `-- name: ListSignInIPs :many
+SELECT DISTINCT ip FROM auth_events
+WHERE user_id = ?1 AND event = 'login_ok' AND created_at > ?2 AND ip IS NOT NULL
+`
+
+type ListSignInIPsParams struct {
+	UserID *int64
+	Since  int64
+}
+
+func (q *Queries) ListSignInIPs(ctx context.Context, arg ListSignInIPsParams) ([]*string, error) {
+	rows, err := q.db.QueryContext(ctx, listSignInIPs, arg.UserID, arg.Since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []*string{}
+	for rows.Next() {
+		var ip *string
+		if err := rows.Scan(&ip); err != nil {
+			return nil, err
+		}
+		items = append(items, ip)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listUserIdentities = `-- name: ListUserIdentities :many
 SELECT id, user_id, provider, issuer, subject, created_at FROM user_identities WHERE user_id = ? ORDER BY id
 `

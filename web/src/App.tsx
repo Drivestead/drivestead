@@ -1,5 +1,6 @@
 import { APP_NAME } from "@/lib/brand";
 import * as React from "react";
+import { AdminNeeds2FA } from "@/features/admin/AdminNeeds2FA";
 import { createBrowserRouter, Navigate, Outlet, RouterProvider } from "react-router";
 import { Loading, ErrorBox } from "@/components/ui/misc";
 import { Button } from "@/components/ui/button";
@@ -48,6 +49,7 @@ function RequireAuth() {
 function RequireAdmin() {
   const me = useMe();
   if (me.data?.user.role !== "admin") return <Navigate to="/" replace />;
+  if (me.data.admin_needs_2fa) return <AdminNeeds2FA />;
   return <Outlet />;
 }
 

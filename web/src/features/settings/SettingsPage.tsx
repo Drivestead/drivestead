@@ -3,6 +3,7 @@ import { APP_NAME } from "@/lib/brand";
 import * as React from "react";
 import { useForm } from "react-hook-form";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useSearchParams } from "react-router";
 import QRCode from "qrcode";
 import { Check, Download, KeyRound, Link2, LogOut, Pencil, ShieldCheck, Smartphone, Trash2, X } from "lucide-react";
 import { ApiError, apiUrl, applyFieldErrors, del, get, patch, post, put } from "@/lib/api";
@@ -22,7 +23,8 @@ import { PasskeysCard } from "./PasskeysCard";
 type Tab = "profile" | "security" | "preferences" | "data";
 
 export function SettingsPage() {
-  const [tab, setTab] = React.useState<Tab>("profile");
+  const [params] = useSearchParams();
+  const [tab, setTab] = React.useState<Tab>(params.get("tab") === "security" ? "security" : "profile");
   return (
     <>
       <PageHeader title="Settings" />

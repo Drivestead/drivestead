@@ -64,6 +64,8 @@ export interface Me {
   csrf_token: string;
   auth_method: string;
   email_ready: boolean;
+  /** An admin on a password-only session: the server refuses the admin pages. */
+  admin_needs_2fa: boolean;
   version: string;
 }
 

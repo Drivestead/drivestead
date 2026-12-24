@@ -264,7 +264,7 @@ func (s *Server) handleOIDCLogin(w http.ResponseWriter, r *http.Request) {
 		notFound(w)
 		return
 	}
-	if !s.ssoLimiter.Allow(httpx.ClientIP(r)) {
+	if !s.ssoLimiter.Allow(httpx.ClientNetwork(r)) {
 		s.ssoRedirectError(w, r, "Too many sign-in attempts. Wait a minute and try again.")
 		return
 	}
@@ -500,7 +500,7 @@ func (s *Server) handleSAMLLogin(w http.ResponseWriter, r *http.Request) {
 		notFound(w)
 		return
 	}
-	if !s.ssoLimiter.Allow(httpx.ClientIP(r)) {
+	if !s.ssoLimiter.Allow(httpx.ClientNetwork(r)) {
 		s.ssoRedirectError(w, r, "Too many sign-in attempts. Wait a minute and try again.")
 		return
 	}

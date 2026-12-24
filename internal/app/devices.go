@@ -178,7 +178,7 @@ func (s *Server) handleDeviceResume(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ip := httpx.ClientIP(r)
-	if ok, wait := s.loginIPLimiter.Allowed(ip); !ok {
+	if ok, wait := s.loginIPLimiter.Allowed(httpx.Network(ip)); !ok {
 		tooMany(w, wait)
 		return
 	}
@@ -209,7 +209,7 @@ func (s *Server) handleDeviceResume(w http.ResponseWriter, r *http.Request) {
 				s.dbErr(w, r, rerr)
 				return
 			}
-			s.loginIPLimiter.Fail(ip)
+			s.loginIPLimiter.Fail(httpx.Network(ip))
 			fail()
 			return
 		}

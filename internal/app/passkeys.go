@@ -315,12 +315,12 @@ func (s *Server) handlePasskeyLoginBegin(w http.ResponseWriter, r *http.Request)
 		notFound(w)
 		return
 	}
-	ip := httpx.ClientIP(r)
-	if ok, wait := s.loginIPLimiter.Allowed(ip); !ok {
+	from := httpx.ClientNetwork(r)
+	if ok, wait := s.loginIPLimiter.Allowed(from); !ok {
 		tooMany(w, wait)
 		return
 	}
-	if !s.passkeys.limiter.Allow(ip) {
+	if !s.passkeys.limiter.Allow(from) {
 		httpx.Error(w, http.StatusTooManyRequests, "too many attempts; try again shortly")
 		return
 	}
@@ -357,8 +357,8 @@ func (s *Server) handlePasskeyLoginFinish(w http.ResponseWriter, r *http.Request
 		notFound(w)
 		return
 	}
-	ip := httpx.ClientIP(r)
-	if ok, _, wait := s.loginIPLimiter.Take(ip); !ok {
+	from := httpx.ClientNetwork(r)
+	if ok, _, wait := s.loginIPLimiter.Take(from); !ok {
 		tooMany(w, wait)
 		return
 	}
@@ -370,7 +370,7 @@ func (s *Server) handlePasskeyLoginFinish(w http.ResponseWriter, r *http.Request
 	}
 	c := s.passkeys.logins.take(in.Challenge, challengeLogin)
 	if c == nil {
-		s.loginIPLimiter.Release(ip)
+		s.loginIPLimiter.Release(from)
 		httpx.Error(w, http.StatusUnauthorized, "that took too long; try again")
 		return
 	}
@@ -412,12 +412,12 @@ func (s *Server) handlePasskeyLoginFinish(w http.ResponseWriter, r *http.Request
 		return
 	}
 	// As with a password: only this attempt comes off the address's count.
-	s.loginIPLimiter.Release(ip)
+	s.loginIPLimiter.Release(from)
 	if err := s.savePasskeyUse(ctx, pu.user.ID, cred); err != nil {
 		s.dbErr(w, r, err)
 		return
 	}
-	s.loginUserLimiter.Reset(strings.ToLower(pu.user.Username))
+	s.loginPairLimiter.Reset(strings.ToLower(pu.user.Username) + "|" + from)
 	if err := s.startSession(w, r, pu.user, authMethodPasskey, in.Remember); err != nil {
 		s.dbErr(w, r, err)
 		return
