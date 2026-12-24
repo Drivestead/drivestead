@@ -19,46 +19,75 @@ const (
 	columnHeight = 84 // px, of the tallest column
 )
 
-type htmlTile struct{ Label, Value, Note string }
-
-type htmlBar struct {
-	Label, Value, Sub string
-	Percent           int
+// View is what the email shows, already chosen and formatted. The template
+// draws it, and so does the preview in the app, so that the two agree.
+type View struct {
+	Name       string      `json:"name"`
+	Period     string      `json:"period"`
+	Previous   string      `json:"previous"`
+	URL        string      `json:"-"` // the email's link back to the app
+	Compare    bool        `json:"compare"`
+	NoVehicles bool        `json:"no_vehicles"`
+	NothingDue bool        `json:"nothing_due"`
+	Tiles      [][]Tile    `json:"tiles"` // two to a row
+	Due        []Due       `json:"due"`
+	Money      []Bar       `json:"money"`
+	Vehicles   []Bar       `json:"vehicles"`
+	Charts     []Chart     `json:"charts"`
+	Sections   []ViewTable `json:"sections"`
+	Estimate   string      `json:"estimate"`
 }
 
-type htmlColumn struct {
-	Name, Label, Full string // Label is the short form above the column
-	Height            int
-	Current           bool
+// Tile is one headline figure.
+type Tile struct {
+	Label string `json:"label"`
+	Value string `json:"value"`
+	Note  string `json:"note"`
 }
 
-type htmlChart struct {
-	Title   string
-	Columns []htmlColumn
-	Sparse  bool // fewer than two periods have figures
+// Bar is a figure with a bar under it.
+type Bar struct {
+	Label   string `json:"label"`
+	Value   string `json:"value"`
+	Sub     string `json:"sub"`
+	Percent int    `json:"percent"`
 }
 
-type htmlRow struct{ Label, Value, Previous, Change string }
-
-type htmlSection struct {
-	Name string
-	Rows []htmlRow
+// Column is one period of a Chart.
+type Column struct {
+	Name    string `json:"name"`
+	Label   string `json:"label"` // the short figure above the column
+	Full    string `json:"full"`
+	Height  int    `json:"height"` // px
+	Current bool   `json:"current"`
 }
 
-type htmlDue struct {
-	Badge, Text string
-	Late        bool
+// Chart is a trend drawn as columns.
+type Chart struct {
+	Title   string   `json:"title"`
+	Columns []Column `json:"columns"`
+	Sparse  bool     `json:"sparse"` // fewer than two periods have figures
 }
 
-type htmlData struct {
-	Name, Period, Previous, URL     string
-	Compare, NoVehicles, NothingDue bool
-	Tiles                           [][]htmlTile // two to a row
-	Due                             []htmlDue
-	Money, Vehicles                 []htmlBar
-	Charts                          []htmlChart
-	Sections                        []htmlSection
-	Estimate                        string
+// Row is one metric in a ViewTable.
+type Row struct {
+	Label    string `json:"label"`
+	Value    string `json:"value"`
+	Previous string `json:"previous"`
+	Change   string `json:"change"`
+}
+
+// ViewTable lists the metrics that aren't drawn.
+type ViewTable struct {
+	Name string `json:"name"`
+	Rows []Row  `json:"rows"`
+}
+
+// Due is a scheduled service needing attention.
+type Due struct {
+	Badge string `json:"badge"`
+	Text  string `json:"text"`
+	Late  bool   `json:"late"`
 }
 
 // tileOrder puts the figures most people look for first; any other metric the
@@ -113,13 +142,13 @@ func percent(v, top float64) int {
 	return max(2, int(math.Round(v/top*100)))
 }
 
-func (r Result) trendCharts() []htmlChart {
+func (r Result) trendCharts() []Chart {
 	_, _, econ := UnitLabels(r.Units)
 	per := map[string]string{"previous_week": "weeks", "previous_quarter": "quarters", "previous_year": "years"}[r.periodKind()]
 	if per == "" {
 		per = "months"
 	}
-	var out []htmlChart
+	var out []Chart
 	build := func(title string, value func(Point) *float64, short, full func(float64) string) {
 		top, n := 0.0, 0
 		for _, p := range r.Trend {
@@ -130,9 +159,9 @@ func (r Result) trendCharts() []htmlChart {
 		if n == 0 {
 			return
 		}
-		c := htmlChart{Title: title + ", last 6 " + per, Sparse: n < 2}
+		c := Chart{Title: title + ", last 6 " + per, Sparse: n < 2}
 		for i, p := range r.Trend {
-			col := htmlColumn{Name: p.Label, Label: "–", Full: "nothing recorded", Current: i == len(r.Trend)-1}
+			col := Column{Name: p.Label, Label: "–", Full: "nothing recorded", Current: i == len(r.Trend)-1}
 			if v := value(p); v != nil {
 				col.Label, col.Full = short(*v), full(*v)
 				if top > 0 {
@@ -167,14 +196,14 @@ func (r Result) periodKind() string {
 	return PeriodPrevMonth
 }
 
-func (r Result) rows(s Section, skip []string) []htmlRow {
-	var out []htmlRow
+func (r Result) rows(s Section, skip []string) []Row {
+	var out []Row
 	for _, m := range r.Metrics {
 		v, ok := s.Values[m.Key]
 		if !ok || m.Key == MRemindersDue || slices.Contains(skip, m.Key) {
 			continue
 		}
-		row := htmlRow{Label: m.Label, Value: display(m, v, s.Estimated, s.NoFuel, r.Units)}
+		row := Row{Label: m.Label, Value: display(m, v, s.Estimated, s.NoFuel, r.Units)}
 		if s.Previous != nil && !m.Snapshot {
 			p := s.Previous[m.Key]
 			row.Previous = display(m, p, s.PreviousEstimated, false, r.Units)
@@ -185,8 +214,11 @@ func (r Result) rows(s Section, skip []string) []htmlRow {
 	return out
 }
 
-func (r Result) htmlData(appURL string) htmlData {
-	d := htmlData{Name: r.Name, Period: r.PeriodLabel + " (" + RangeLabel(mustDate(r.PeriodStart), mustDate(r.PeriodEnd)) + ")",
+// View lays the report out. The lists are never null, so that the app can
+// walk them.
+func (r Result) View(appURL string) View {
+	d := View{Tiles: [][]Tile{}, Due: []Due{}, Money: []Bar{}, Vehicles: []Bar{}, Charts: []Chart{}, Sections: []ViewTable{},
+		Name: r.Name, Period: r.PeriodLabel + " (" + RangeLabel(mustDate(r.PeriodStart), mustDate(r.PeriodEnd)) + ")",
 		Previous: r.PreviousLabel, Compare: r.PreviousLabel != "", NoVehicles: r.VehicleCount == 0}
 	if strings.HasPrefix(appURL, "https://") || strings.HasPrefix(appURL, "http://") {
 		d.URL = appURL
@@ -199,13 +231,13 @@ func (r Result) htmlData(appURL string) htmlData {
 	// Headline figures. Whatever isn't drawn somewhere is listed in a table,
 	// so that every metric the report asks for is in the email.
 	var shown []string
-	var tiles []htmlTile
+	var tiles []Tile
 	for _, m := range r.tileMetrics() {
 		v, ok := r.Total.Values[m.Key]
 		if !ok {
 			continue
 		}
-		tiles = append(tiles, htmlTile{Label: m.Label, Value: display(m, v, r.Total.Estimated, r.Total.NoFuel, r.Units), Note: r.comparison(m, r.Total)})
+		tiles = append(tiles, Tile{Label: m.Label, Value: display(m, v, r.Total.Estimated, r.Total.NoFuel, r.Units), Note: r.comparison(m, r.Total)})
 		shown = append(shown, m.Key)
 	}
 	for len(tiles) > 0 {
@@ -215,9 +247,9 @@ func (r Result) htmlData(appURL string) htmlData {
 	}
 
 	for _, a := range r.Attention {
-		due := htmlDue{Text: a}
+		due := Due{Text: a}
 		if label, rest, ok := strings.Cut(strings.TrimPrefix(a, "["), "] "); ok && strings.HasPrefix(a, "[") {
-			due = htmlDue{Badge: label, Text: rest, Late: !strings.HasPrefix(label, "APPROACHING")}
+			due = Due{Badge: label, Text: rest, Late: !strings.HasPrefix(label, "APPROACHING")}
 		}
 		d.Due = append(d.Due, due)
 	}
@@ -228,7 +260,7 @@ func (r Result) htmlData(appURL string) htmlData {
 	if len(r.Breakdown) > 0 {
 		top := r.Breakdown[0].Value
 		for _, p := range r.Breakdown {
-			d.Money = append(d.Money, htmlBar{Label: p.Label, Value: moneyText(p.Value, r.Units.Currency, 2), Percent: percent(p.Value, top)})
+			d.Money = append(d.Money, Bar{Label: p.Label, Value: moneyText(p.Value, r.Units.Currency, 2), Percent: percent(p.Value, top)})
 		}
 		for _, p := range spendParts {
 			if slices.ContainsFunc(r.Breakdown, func(x Part) bool { return x.Label == p.label }) {
@@ -236,14 +268,14 @@ func (r Result) htmlData(appURL string) htmlData {
 			}
 		}
 	}
-	d.Charts = r.trendCharts()
+	d.Charts = append(d.Charts, r.trendCharts()...)
 
 	if rows := r.rows(r.Total, shown); len(rows) > 0 {
 		name := "More figures"
 		if len(d.Tiles) == 0 {
 			name = r.Total.Name
 		}
-		d.Sections = append(d.Sections, htmlSection{Name: name, Rows: rows})
+		d.Sections = append(d.Sections, ViewTable{Name: name, Rows: rows})
 	}
 
 	// One bar per vehicle when the report has a spending figure to compare
@@ -262,7 +294,7 @@ func (r Result) htmlData(appURL string) htmlData {
 	}
 	for _, s := range r.Vehicles {
 		if bar == "" {
-			d.Sections = append(d.Sections, htmlSection{Name: s.Name, Rows: r.rows(s, nil)})
+			d.Sections = append(d.Sections, ViewTable{Name: s.Name, Rows: r.rows(s, nil)})
 			continue
 		}
 		used := []string{bar}
@@ -278,13 +310,13 @@ func (r Result) htmlData(appURL string) htmlData {
 			}
 			sub, used = append(sub, text), append(used, k)
 		}
-		hb := htmlBar{Label: s.Name, Value: display(idx[bar], s.Values[bar], s.Estimated, s.NoFuel, r.Units), Sub: strings.Join(sub, " · ")}
+		hb := Bar{Label: s.Name, Value: display(idx[bar], s.Values[bar], s.Estimated, s.NoFuel, r.Units), Sub: strings.Join(sub, " · ")}
 		if v := s.Values[bar]; v != nil {
 			hb.Percent = percent(*v, top)
 		}
 		d.Vehicles = append(d.Vehicles, hb)
 		if rows := r.rows(s, used); len(rows) > 0 {
-			d.Sections = append(d.Sections, htmlSection{Name: s.Name, Rows: rows})
+			d.Sections = append(d.Sections, ViewTable{Name: s.Name, Rows: rows})
 		}
 	}
 	return d
@@ -366,7 +398,7 @@ var htmlTmpl = template.Must(template.New("report").Parse(`<!DOCTYPE html>
 // or remote resources. All values are escaped by html/template.
 func (r Result) HTML(appURL string) (string, error) {
 	var buf bytes.Buffer
-	if err := htmlTmpl.Execute(&buf, r.htmlData(appURL)); err != nil {
+	if err := htmlTmpl.Execute(&buf, r.View(appURL)); err != nil {
 		return "", err
 	}
 	return buf.String(), nil

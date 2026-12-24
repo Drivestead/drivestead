@@ -3,6 +3,7 @@ package report
 import (
 	"bytes"
 	"encoding/csv"
+	"encoding/json"
 	"strings"
 	"testing"
 	"time"
@@ -406,6 +407,13 @@ func TestCharts(t *testing.T) {
 	}
 	if text := res.Text(""); !strings.Contains(text, "Total spend, last 6 months") || !strings.Contains(text, "- Nov: $140.00") {
 		t.Errorf("text lacks the chart figures:\n%s", text)
+	}
+
+	// The app's preview is drawn from the same layout as the email.
+	view := res.View("")
+	b, err := json.Marshal(view)
+	if err != nil || strings.Contains(string(b), "null") || len(view.Charts) != 2 || len(view.Money) != 2 || len(view.Vehicles) != 2 {
+		t.Errorf("view = %s, %v", b, err)
 	}
 
 	// Part-months have no trend.

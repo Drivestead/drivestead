@@ -511,6 +511,30 @@ export interface ReportResult {
   missing_metrics?: string[];
 }
 
+/** A report as its email lays it out (report.View). */
+export interface ReportLayout {
+  name: string;
+  period: string;
+  previous: string;
+  compare: boolean;
+  no_vehicles: boolean;
+  nothing_due: boolean;
+  tiles: { label: string; value: string; note: string }[][];
+  due: { badge: string; text: string; late: boolean }[];
+  money: ReportBar[];
+  vehicles: ReportBar[];
+  charts: { title: string; sparse: boolean; columns: { name: string; label: string; full: string; height: number; current: boolean }[] }[];
+  sections: { name: string; rows: { label: string; value: string; previous: string; change: string }[] }[];
+  estimate: string;
+}
+
+export interface ReportBar {
+  label: string;
+  value: string;
+  sub: string;
+  percent: number;
+}
+
 export interface ReportRun {
   id: number;
   report_id: number;
@@ -521,4 +545,5 @@ export interface ReportRun {
   error: string | null;
   created_at: number;
   result?: ReportResult;
+  view?: ReportLayout;
 }

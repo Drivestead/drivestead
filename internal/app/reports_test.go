@@ -120,7 +120,7 @@ func TestReportsEndToEnd(t *testing.T) {
 		t.Fatalf("runs: %s", b)
 	}
 	st, b = alice.do("GET", fmt.Sprintf("/api/report-runs/%d", runs[0].ID), nil)
-	if st != 200 || !strings.Contains(string(b), `"period_label":"November 2026"`) {
+	if st != 200 || !strings.Contains(string(b), `"period_label":"November 2026"`) || !strings.Contains(string(b), `"view":{"name":`) {
 		t.Errorf("get run: %d %s", st, b)
 	}
 	st, b = alice.do("GET", fmt.Sprintf("/api/report-runs/%d/csv", runs[0].ID), nil)

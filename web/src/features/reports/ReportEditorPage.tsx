@@ -5,13 +5,14 @@ import { ArrowLeft, Download, Eye, Send } from "lucide-react";
 import { ApiError, apiUrl, post, put } from "@/lib/api";
 import { useVehicles } from "@/lib/queries";
 import { civilDate, vehicleTitle } from "@/lib/format";
-import type { Frequency, PeriodKind, ReportInput, ReportMetric, ReportResult, ReportRun, Report } from "@/lib/types";
+import type { Frequency, PeriodKind, ReportInput, ReportMetric, ReportLayout, ReportResult, ReportRun, Report } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog } from "@/components/ui/dialog";
 import { Checkbox, Input, Select } from "@/components/ui/input";
 import { ErrorBox, Field, Loading, Notice, PageHeader, Spinner, Tabs } from "@/components/ui/misc";
 import { useReport, useReportRun, useReportRuns, useReports } from "./queries";
+import { EmailPreview } from "./EmailPreview";
 import { ReportView } from "./ReportView";
 import { StatusBadge, sendResultText, zonedDateTime } from "./ReportsPage";
 import { frequencyLabels, hourLabel, monthlyPreset, ordinal, periodLabels, scheduleText, toInput, weekdays } from "./reportFormat";
@@ -79,7 +80,7 @@ function ReportForm({ report, catalogue, groups, emailReady, emailNote, timezone
     (debounced.period_kind !== "last_n_days" || (debounced.period_days ?? 0) > 0);
   const preview = useQuery({
     queryKey: ["report-preview", debounced],
-    queryFn: () => post<ReportResult>("api/reports/preview", { ...debounced, name: debounced.name.trim() || "Untitled report" }),
+    queryFn: () => post<ReportResult & { view: ReportLayout }>("api/reports/preview", { ...debounced, name: debounced.name.trim() || "Untitled report" }),
     enabled: previewable,
     placeholderData: (prev) => prev,
     retry: false,
@@ -124,7 +125,7 @@ function ReportForm({ report, catalogue, groups, emailReady, emailNote, timezone
       <CardContent>
         {!previewable ? <p className="text-sm text-muted-foreground">Pick at least one metric and vehicle to see a preview.</p>
           : preview.error ? <ErrorBox error={preview.error} />
-          : preview.data ? <ReportView result={preview.data} />
+          : preview.data ? <EmailPreview view={preview.data.view} />
           : <Loading />}
         <p className="mt-3 text-xs text-muted-foreground">Computed from your data as of now. Nothing is saved or sent.</p>
       </CardContent>
@@ -273,7 +274,7 @@ function ReportForm({ report, catalogue, groups, emailReady, emailNote, timezone
       <div className="hidden lg:block">{previewPanel}</div>
       <Dialog open={showPreview} onClose={() => setShowPreview(false)} title="Preview" wide>
         {showPreview && (!previewable ? <p className="text-sm text-muted-foreground">Pick at least one metric and vehicle to see a preview.</p>
-          : preview.error ? <ErrorBox error={preview.error} /> : preview.data ? <ReportView result={preview.data} /> : <Loading />)}
+          : preview.error ? <ErrorBox error={preview.error} /> : preview.data ? <EmailPreview view={preview.data.view} /> : <Loading />)}
       </Dialog>
     </div>
   );
@@ -323,10 +324,15 @@ function RunHistory({ reportId, timezone }: { reportId: number; timezone: string
       </Card>
       <p className="mt-2 text-xs text-muted-foreground">The last 36 reports are kept. Each one is a snapshot: editing old records later doesn't change it.</p>
       <Dialog open={open != null} onClose={() => setOpen(null)} title="Report" wide>
-        {open != null && (run.isLoading ? <Loading /> : run.error ? <ErrorBox error={run.error} /> : run.data?.result && (
+        {open != null && (run.isLoading ? <Loading /> : run.error ? <ErrorBox error={run.error} /> : run.data?.result && run.data.view && (
           <>
             {run.data.error && <Notice className="mb-3">{run.data.error}</Notice>}
-            <ReportView result={run.data.result} />
+            <EmailPreview view={run.data.view} />
+            {/* The email keeps some earlier figures for its text part; the full table has them all. */}
+            <details className="mt-4">
+              <summary className="cursor-pointer text-sm font-medium underline underline-offset-4">All figures</summary>
+              <div className="mt-3"><ReportView result={run.data.result} /></div>
+            </details>
           </>
         ))}
       </Dialog>
