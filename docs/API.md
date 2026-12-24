@@ -31,6 +31,8 @@ curl -s -X POST -H "Authorization: Bearer $KEY" -H "Content-Type: application/js
   $BASE/api/vehicles/1/fuel
 ```
 
+A fill-up is refused with `422` and `warnings` when something looks wrong: `code: "odometer_confirm"` for the odometer or trip distance, `code: "total_confirm"` for a total that doesn't match volume x price by more than rounding. Show the warnings, then resend with `confirm_odometer: true`, `confirm_total: true` or both to save the values as they are.
+
 ## Notes for AI assistants
 
 - Start with `GET /api/me` for units and currency. Then use `GET /api/dashboard` for a summary and `GET /api/reminders` for due maintenance.

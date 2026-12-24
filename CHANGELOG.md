@@ -10,8 +10,15 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ### Changed
 
+- A fill-up whose total doesn't match volume x price now asks you to check it, with **Save anyway**, instead of refusing it. Differences that rounding explains, such as a price typed to two decimals, save without asking.
+- When you correct the volume or total of a saved fill-up, the price is worked out again.
 - Security emails are sent in the background, so a slow mail server no longer holds up signing in.
 - `.env.example` no longer trusts all of `172.16.0.0/12` as proxies. If you copied that value, set `DRIVESTEAD_TRUSTED_PROXIES` to your proxy's own network and check **Admin → Reverse Proxy** afterwards.
+
+### Fixed
+
+- Large fill-ups entered without a price could not be saved again after an edit.
+- An error under one field no longer pushes it out of line with the fields beside it (fill-up and account settings).
 
 ## [0.1.0] - 2026-12-24
 

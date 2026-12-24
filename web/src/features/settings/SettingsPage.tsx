@@ -15,7 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, useConfirm } from "@/components/ui/dialog";
 import { Checkbox, Input, Select } from "@/components/ui/input";
-import { Badge, ErrorBox, Field, Loading, Notice, PageHeader, Spinner, Tabs } from "@/components/ui/misc";
+import { ALIGNED_FIELD_SM, Badge, ErrorBox, Field, Loading, Notice, PageHeader, Spinner, Tabs } from "@/components/ui/misc";
 import { ImportCard } from "./ImportCard";
 import { NotificationsCard } from "./NotificationsCard";
 import { PasskeysCard } from "./PasskeysCard";
@@ -81,17 +81,17 @@ function UsernameCard() {
     <Card>
       <CardHeader><CardTitle>Username</CardTitle></CardHeader>
       <CardContent>
-        <form onSubmit={submit} className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end" noValidate>
-          {err && <ErrorBox error={new Error(err)} />}
-          <Field label="Username" htmlFor="u_name" error={formState.errors.username?.message}>
+        <form onSubmit={submit} className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:gap-y-1.5" noValidate>
+          {err && <div className="sm:col-span-full"><ErrorBox error={new Error(err)} /></div>}
+          <Field label="Username" htmlFor="u_name" className={ALIGNED_FIELD_SM} error={formState.errors.username?.message}>
             <Input id="u_name" autoComplete="username" {...register("username")} />
           </Field>
           {user.has_password && (
-            <Field label="Current password" htmlFor="u_pw" error={formState.errors.password?.message}>
+            <Field label="Current password" htmlFor="u_pw" className={ALIGNED_FIELD_SM} error={formState.errors.password?.message}>
               <Input id="u_pw" type="password" autoComplete="current-password" {...register("password")} />
             </Field>
           )}
-          <div className="flex items-center gap-2"><Button type="submit" disabled={formState.isSubmitting}>Save</Button><Saved show={ok} /></div>
+          <div className={`flex items-center gap-2 sm:row-start-2 ${user.has_password ? "sm:col-start-3" : "sm:col-start-2"}`}><Button type="submit" disabled={formState.isSubmitting}>Save</Button><Saved show={ok} /></div>
         </form>
       </CardContent>
     </Card>
@@ -200,16 +200,16 @@ function EmailCard() {
         <p className="text-sm text-muted-foreground">Used for service reminders and email sign-in codes. Only verified addresses receive mail.</p>
         {err && <ErrorBox error={new Error(err)} />}
         {msg && <Notice>{msg}</Notice>}
-        <form onSubmit={submit} className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end" noValidate>
-          <Field label="Email address" htmlFor="e_mail" error={form.formState.errors.email?.message}>
+        <form onSubmit={submit} className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:gap-y-1.5" noValidate>
+          <Field label="Email address" htmlFor="e_mail" className={ALIGNED_FIELD_SM} error={form.formState.errors.email?.message}>
             <Input id="e_mail" type="email" autoComplete="email" {...form.register("email")} />
           </Field>
           {user.has_password && (
-            <Field label="Current password" htmlFor="e_pw" error={form.formState.errors.password?.message}>
+            <Field label="Current password" htmlFor="e_pw" className={ALIGNED_FIELD_SM} error={form.formState.errors.password?.message}>
               <Input id="e_pw" type="password" autoComplete="current-password" {...form.register("password")} />
             </Field>
           )}
-          <Button type="submit" disabled={form.formState.isSubmitting} className="justify-self-start">Save</Button>
+          <Button type="submit" disabled={form.formState.isSubmitting} className={`justify-self-start sm:row-start-2 ${user.has_password ? "sm:col-start-3" : "sm:col-start-2"}`}>Save</Button>
         </form>
         {needsCode && (
           <div className="grid gap-2 rounded-md border p-3">
