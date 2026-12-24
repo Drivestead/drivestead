@@ -27,3 +27,6 @@ secrets/
 # Browser click-through tests
 e2e/node_modules/
 e2e/results/
+
+# Semgrep rules, checked out by CI
+/.semgrep-rules/
