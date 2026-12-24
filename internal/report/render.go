@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/csv"
 	"fmt"
-	"html/template"
 	"math"
 	"strconv"
 	"strings"
@@ -188,6 +187,18 @@ func (r Result) Text(appURL string) string {
 			b.WriteString(line + "\n")
 		}
 	}
+	if len(r.Breakdown) > 0 {
+		b.WriteString("\nWhere the money went\n")
+		for _, p := range r.Breakdown {
+			fmt.Fprintf(&b, "- %s: %s\n", p.Label, moneyText(p.Value, r.Units.Currency, 2))
+		}
+	}
+	for _, c := range r.trendCharts() {
+		fmt.Fprintf(&b, "\n%s\n", c.Title)
+		for _, col := range c.Columns {
+			fmt.Fprintf(&b, "- %s: %s\n", col.Name, col.Full)
+		}
+	}
 	if len(r.Attention) > 0 {
 		b.WriteString("\nScheduled services needing attention\n")
 		for _, a := range r.Attention {
@@ -210,90 +221,6 @@ func (r Result) Text(appURL string) string {
 func mustDate(s string) time.Time {
 	t, _ := time.Parse(time.DateOnly, s)
 	return t
-}
-
-type htmlRow struct {
-	Label, Value, Previous, Change string
-	Up, Down                       bool
-}
-
-type htmlSection struct {
-	Name string
-	Rows []htmlRow
-}
-
-var htmlTmpl = template.Must(template.New("report").Parse(`<!DOCTYPE html>
-<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>{{.Name}}</title></head>
-<body style="margin:0;padding:0;background:#f4f5f7;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#111827">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f5f7"><tr><td align="center" style="padding:24px 12px">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border-radius:8px;border:1px solid #e5e7eb">
-<tr><td style="padding:20px 24px 8px">
-<div style="font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#6b7280">` + brand.Name + ` report</div>
-<h1 style="margin:4px 0 2px;font-size:22px;line-height:1.3">{{.Name}}</h1>
-<div style="font-size:14px;color:#374151">{{.Period}}{{if .Previous}} &middot; compared with {{.Previous}}{{end}}</div>
-</td></tr>
-{{range .Sections}}
-<tr><td style="padding:16px 24px 4px">
-<h2 style="margin:0 0 8px;font-size:16px">{{.Name}}</h2>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;font-size:14px;table-layout:fixed">
-{{range .Rows}}<tr>
-<td width="{{if $.Compare}}50%{{else}}65%{{end}}" style="padding:6px 0;border-bottom:1px solid #f0f1f3;color:#374151">{{.Label}}</td>
-<td width="{{if $.Compare}}22%{{else}}35%{{end}}" align="right" style="padding:6px 0;border-bottom:1px solid #f0f1f3;font-weight:600;white-space:nowrap">{{.Value}}</td>
-{{if $.Compare}}<td width="28%" align="right" style="padding:6px 0 6px 12px;border-bottom:1px solid #f0f1f3;color:#6b7280;white-space:nowrap;font-size:13px">{{if .Previous}}was {{.Previous}}{{end}}{{if .Change}} <span style="color:#374151">({{.Change}})</span>{{end}}</td>{{end}}
-</tr>{{end}}
-</table>
-</td></tr>
-{{end}}
-{{if .Attention}}<tr><td style="padding:16px 24px 4px">
-<h2 style="margin:0 0 8px;font-size:16px">Scheduled services needing attention</h2>
-<ul style="margin:0;padding-left:18px;font-size:14px;color:#374151">{{range .Attention}}<li style="margin:2px 0">{{.}}</li>{{end}}</ul>
-</td></tr>{{end}}
-{{if .Estimate}}<tr><td style="padding:12px 24px 0;font-size:12px;color:#6b7280">{{.Estimate}}</td></tr>{{end}}
-{{if .NoVehicles}}<tr><td style="padding:16px 24px 4px;font-size:14px;color:#374151">This report has no vehicles. Edit it in ` + brand.Name + ` to pick some.</td></tr>{{end}}
-<tr><td style="padding:16px 24px 20px;font-size:12px;color:#6b7280">
-{{if .URL}}<a href="{{.URL}}" style="color:#2563eb">Open ` + brand.Name + `</a> &middot; {{end}}You get this email because you scheduled this report. Change or turn it off under Reports.
-</td></tr>
-</table></td></tr></table></body></html>`))
-
-// HTML renders the report as a self-contained HTML email: inline styles, no
-// images, scripts or remote resources. All values are escaped by html/template.
-func (r Result) HTML(appURL string) (string, error) {
-	data := struct {
-		Name, Period, Previous, URL string
-		Compare, NoVehicles         bool
-		Sections                    []htmlSection
-		Attention                   []string
-		Estimate                    string
-	}{Name: r.Name, Period: r.PeriodLabel + " (" + RangeLabel(mustDate(r.PeriodStart), mustDate(r.PeriodEnd)) + ")",
-		Previous: r.PreviousLabel, Compare: r.PreviousLabel != "", NoVehicles: r.VehicleCount == 0, Attention: r.Attention}
-	if strings.HasPrefix(appURL, "https://") || strings.HasPrefix(appURL, "http://") {
-		data.URL = appURL
-	}
-	if r.hasEstimate() {
-		data.Estimate = EstimateNote
-	}
-	for _, s := range r.sections() {
-		hs := htmlSection{Name: s.Name}
-		for _, m := range r.Metrics {
-			v, ok := s.Values[m.Key]
-			if !ok {
-				continue
-			}
-			row := htmlRow{Label: m.Label, Value: display(m, v, s.Estimated, s.NoFuel, r.Units)}
-			if s.Previous != nil && !m.Snapshot {
-				p := s.Previous[m.Key]
-				row.Previous = display(m, p, s.PreviousEstimated, false, r.Units)
-				row.Change = Change(v, p)
-			}
-			hs.Rows = append(hs.Rows, row)
-		}
-		data.Sections = append(data.Sections, hs)
-	}
-	var buf bytes.Buffer
-	if err := htmlTmpl.Execute(&buf, data); err != nil {
-		return "", err
-	}
-	return buf.String(), nil
 }
 
 // csvSafe neutralises spreadsheet formula injection: cells a spreadsheet

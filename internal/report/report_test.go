@@ -362,3 +362,60 @@ func TestCategoryKey(t *testing.T) {
 		}
 	}
 }
+
+func TestCharts(t *testing.T) {
+	loc := time.UTC
+	odo := func(n int64) *int64 { return &n }
+	in := Input{
+		Units:     Units{Distance: "mi", Volume: "gal_us", Economy: "mpg_us", Currency: "USD"},
+		Vehicles:  []Vehicle{{ID: 1, Name: "Truck", OdometerUnit: "mi"}, {ID: 2, Name: "Hatch <b>", OdometerUnit: "mi"}},
+		Catalogue: Catalogue(nil),
+		Fills: []Fill{
+			{ID: 1, VehicleID: 1, At: day(t, loc, "2026-10-05 08:00"), Odometer: odo(1000), Liters: 40, CostCents: 4000, IsFull: true},
+			{ID: 2, VehicleID: 1, At: day(t, loc, "2026-11-05 08:00"), Odometer: odo(1300), Liters: 40, CostCents: 5000, IsFull: true},
+		},
+		Services:  []Service{{VehicleID: 2, Date: "2026-11-10", CostCents: 9000}},
+		Attention: []Attention{{VehicleID: 1, Line: "[DUE NOW] Truck: Oil change (in 0 days)"}},
+	}
+	def := Definition{Name: "Monthly", PeriodKind: PeriodPrevMonth, ComparePrevious: true, PerVehicle: true,
+		Metrics: []string{MDistance, MEconomy, MFuelSpend, MTotalSpend, MFillUps, MRemindersDue}}
+	res, err := Compute(def, in, day(t, loc, "2026-12-01 07:00"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Breakdown) != 2 || res.Breakdown[0].Label != "Service" || res.Breakdown[0].Value != 90 {
+		t.Errorf("breakdown = %+v", res.Breakdown)
+	}
+	if len(res.Trend) != 6 || res.Trend[5].Label != "Nov" || res.Trend[0].Spend != nil || *res.Trend[4].Spend != 40 || *res.Trend[5].Spend != 140 {
+		t.Errorf("trend = %+v", res.Trend)
+	}
+	h, err := res.HTML("https://app.example/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"Where the money went", "Total spend, last 6 months", "By vehicle", "DUE NOW", "Hatch &lt;b&gt;",
+		"▲ up 250% from $40.00", "More figures", "Fill-ups", "prefers-color-scheme: dark", `height="84"`} {
+		if !strings.Contains(h, want) {
+			t.Errorf("html is missing %q", want)
+		}
+	}
+	for _, not := range []string{"<img", "<script", "<svg", "ZgotmplZ", "Hatch <b>"} {
+		if strings.Contains(h, not) {
+			t.Errorf("html contains %q", not)
+		}
+	}
+	if text := res.Text(""); !strings.Contains(text, "Total spend, last 6 months") || !strings.Contains(text, "- Nov: $140.00") {
+		t.Errorf("text lacks the chart figures:\n%s", text)
+	}
+
+	// Part-months have no trend.
+	def.PeriodKind = PeriodMTD
+	if res, err = Compute(def, in, day(t, loc, "2026-11-20 07:00")); err != nil || res.Trend != nil {
+		t.Errorf("month to date trend = %+v, %v", res.Trend, err)
+	}
+
+	months := Months(in, 2026, day(t, loc, "2026-11-20 07:00"))
+	if len(months) != 12 || *months[9].Spend != 40 || *months[10].Spend != 140 || months[11].Spend != nil || months[0].Spend != nil {
+		t.Errorf("months = %+v", months)
+	}
+}

@@ -136,6 +136,33 @@ func cheapestStation(st []stationDTO) string {
 	return best
 }
 
+type monthPrice struct {
+	Month string   `json:"month"` // YYYY-MM
+	Price *float64 `json:"price"`
+}
+
+// monthlyPrices is the average price paid in each of the twelve months ending
+// with the current one. A month without fill-ups has no price.
+func monthlyPrices(fills []priced, now time.Time) []monthPrice {
+	sum, n := map[string]float64{}, map[string]int{}
+	for _, f := range fills {
+		m := f.at.Format("2006-01")
+		sum[m], n[m] = sum[m]+f.price, n[m]+1
+	}
+	first := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, now.Location())
+	out := make([]monthPrice, 0, 12)
+	for i := 11; i >= 0; i-- {
+		m := first.AddDate(0, -i, 0).Format("2006-01")
+		p := monthPrice{Month: m}
+		if n[m] > 0 {
+			v := round3(sum[m] / float64(n[m]))
+			p.Price = &v
+		}
+		out = append(out, p)
+	}
+	return out
+}
+
 func round3(v float64) float64 { return math.Round(v*1000) / 1000 }
 
 func (s *Server) handleFuelPrices(w http.ResponseWriter, r *http.Request) {
@@ -192,6 +219,7 @@ func (s *Server) handleFuelPrices(w http.ResponseWriter, r *http.Request) {
 	httpx.JSON(w, http.StatusOK, map[string]any{
 		"volume_unit": u.VolumeUnit, "currency": u.Currency, "grades": gradeList,
 		"stations": stations, "cheapest": cheapestStation(stations),
+		"monthly": monthlyPrices(fills, s.now().In(loc)),
 	})
 }
 
@@ -290,7 +318,18 @@ func (s *Server) handleYearReview(w http.ResponseWriter, r *http.Request) {
 	}
 	slices.Sort(yl)
 	slices.Reverse(yl)
-	httpx.JSON(w, http.StatusOK, map[string]any{"year": year, "years": yl, "report": res, "biggest_services": repairs})
+	// Spending month by month, against the year before.
+	until := now
+	if year < now.Year() {
+		until = time.Date(year, 12, 31, 12, 0, 0, 0, now.Location())
+	}
+	months := report.Months(in, year, until)
+	var before []report.Point
+	if years[year-1] {
+		before = report.Months(in, year-1, time.Date(year-1, 12, 31, 12, 0, 0, 0, now.Location()))
+	}
+	httpx.JSON(w, http.StatusOK, map[string]any{"year": year, "years": yl, "report": res, "biggest_services": repairs,
+		"months": months, "previous_months": before})
 }
 
 func slug(s string) string {

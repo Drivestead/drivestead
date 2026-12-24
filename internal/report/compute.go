@@ -125,6 +125,9 @@ type Result struct {
 	// SharedVehicleIDs are the vehicles in this report that belong to someone
 	// else. A stored report is shown only while all of them are still shared.
 	SharedVehicleIDs []int64 `json:"shared_vehicle_ids,omitempty"`
+	// Breakdown and Trend are drawn as charts in the email.
+	Breakdown []Part  `json:"breakdown,omitempty"`
+	Trend     []Point `json:"trend,omitempty"`
 }
 
 // ErrNoMetrics is returned for a report with nothing to show.
@@ -174,6 +177,19 @@ func Compute(def Definition, in Input, at time.Time) (Result, error) {
 	}
 	res.Total = c.section(res.Metrics, all, p, prev)
 	res.Total.Name = "All vehicles"
+	res.Breakdown = c.breakdown(def.Metrics, c.sums(all, p))
+	if contains(def.Metrics, MTotalSpend) || contains(def.Metrics, MEconomy) {
+		trend := c.trend(def.PeriodKind, p, all)
+		for i := range trend {
+			if !contains(def.Metrics, MTotalSpend) {
+				trend[i].Spend = nil
+			}
+			if !contains(def.Metrics, MEconomy) {
+				trend[i].Economy = nil
+			}
+		}
+		res.Trend = trend
+	}
 	if len(in.Vehicles) == 1 {
 		res.Total.Name = in.Vehicles[0].Name
 	}
