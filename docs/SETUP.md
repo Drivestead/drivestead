@@ -132,7 +132,7 @@ docker compose logs -f drivestead
 
    The token proves you control the server. It stops whoever reaches the page first from claiming the admin account. It is printed once per start until an account exists.
 3. To skip the token, set `DRIVESTEAD_ADMIN_USERNAME` and `DRIVESTEAD_ADMIN_PASSWORD_FILE` (a Docker secret) for the first start. Remove them afterwards; the app logs a reminder.
-4. In **Settings → Security**, turn on two-factor sign-in and save your recovery codes.
+4. In **Settings → Security**, turn on two-factor sign-in and save your recovery codes. The **Admin** pages stay closed until you do, or until you sign in with a passkey.
 5. In **Admin**:
    - Configure email under **Email (SMTP)** if you want email codes or reminders.
    - Create accounts for other people under **Users**.
@@ -200,6 +200,7 @@ All settings are environment variables. Every one also accepts a `_FILE` variant
 | `DRIVESTEAD_SESSION_IDLE_TIMEOUT` | `168h` | Sign out after this long without activity. |
 | `DRIVESTEAD_SESSION_MAX_LIFETIME` | `720h` | Absolute session lifetime. |
 | `DRIVESTEAD_REMEMBER_DEVICE` | `true` | Offer "Keep me signed in on this device" at sign-in. `false` hides it and refuses remembered devices. |
+| `DRIVESTEAD_REQUIRE_ADMIN_2FA` | `true` | Admins need two-factor sign-in, a passkey sign-in or single sign-on to open the administration pages. `false` lets a password alone in, which is not recommended. |
 | `DRIVESTEAD_DEVICE_IDLE_TIMEOUT` | `2160h` | A remembered device is forgotten after this long unused (90 days). |
 | `DRIVESTEAD_DEVICE_MAX_LIFETIME` | `8760h` | A remembered device is forgotten this long after it was added, however often it is used (365 days). |
 | `DRIVESTEAD_MAX_UPLOAD_MB` | `25` | Maximum photo or receipt size. |
