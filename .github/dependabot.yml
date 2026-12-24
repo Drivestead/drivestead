@@ -1,20 +1,32 @@
 version: 2
+# New releases wait 7 days before a version update is proposed, because bad
+# packages are usually found within days. Security updates don't wait.
 updates:
   - package-ecosystem: gomod
     directory: /
     schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
     groups: { go: { patterns: ["*"] } }
   - package-ecosystem: npm
     directory: /web
     schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
     groups: { npm: { patterns: ["*"] } }
     # typescript-eslint does not support TypeScript 7 yet. Remove once it does.
     ignore:
       - dependency-name: typescript
         update-types: ["version-update:semver-major"]
-  - package-ecosystem: docker
-    directory: /
+  # The browser tests: keep the package and the image on the same version, so
+  # merge these two updates together (see e2e/Dockerfile).
+  - package-ecosystem: npm
+    directory: /e2e
     schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
+  - package-ecosystem: docker
+    directories: ["/", "/e2e", "/website"]
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
