@@ -325,7 +325,7 @@ func TestSignOutOthersRevokesDevices(t *testing.T) {
 	h.srv.CreateUser(context.Background(), "alice", testPassword, "", RoleUser)
 	phone := h.loginRemember("alice")
 	desk := h.login("alice") // not remembered
-	st, b := desk.do("POST", "/api/account/sessions/revoke-others", nil)
+	st, b := desk.do("POST", "/api/account/sessions/revoke-others", map[string]string{"password": testPassword})
 	if st != 200 || !strings.Contains(string(b), `"devices_revoked":1`) {
 		t.Fatalf("revoke others: %d %s", st, b)
 	}
@@ -354,7 +354,7 @@ func TestRevokeDevice(t *testing.T) {
 	if st, _ := bob.do("PATCH", fmt.Sprintf("/api/account/devices/%d", phoneID), map[string]string{"name": "pwned"}); st != 404 {
 		t.Errorf("cross-user rename: %d", st)
 	}
-	if st, _ := bob.do("DELETE", fmt.Sprintf("/api/account/devices/%d", phoneID), nil); st != 404 {
+	if st, _ := bob.do("DELETE", fmt.Sprintf("/api/account/devices/%d", phoneID), map[string]string{"password": testPassword}); st != 404 {
 		t.Errorf("cross-user revoke: %d", st)
 	}
 	if st, _ := laptop.do("PATCH", fmt.Sprintf("/api/account/devices/%d", phoneID), map[string]string{"name": "Alex's iPhone"}); st != 204 {
@@ -365,14 +365,14 @@ func TestRevokeDevice(t *testing.T) {
 	}
 
 	// Revoking the phone from the laptop ends the phone's session at once.
-	if st, _ := laptop.do("DELETE", fmt.Sprintf("/api/account/devices/%d", phoneID), nil); st != 204 {
+	if st, _ := laptop.do("DELETE", fmt.Sprintf("/api/account/devices/%d", phoneID), map[string]string{"password": testPassword}); st != 204 {
 		t.Fatalf("revoke: %d", st)
 	}
 	if st, _ := phone.do("GET", "/api/vehicles", nil); st != 401 {
 		t.Error("revoked device's session survived")
 	}
 	// Revoking the current device keeps the current session but stops resume.
-	if st, _ := laptop.do("DELETE", fmt.Sprintf("/api/account/devices/%d", laptopID), nil); st != 204 {
+	if st, _ := laptop.do("DELETE", fmt.Sprintf("/api/account/devices/%d", laptopID), map[string]string{"password": testPassword}); st != 204 {
 		t.Fatalf("revoke current: %d", st)
 	}
 	if st, _ := laptop.do("GET", "/api/vehicles", nil); st != 200 {
@@ -389,7 +389,7 @@ func TestRevokeAllDevicesKeepsCurrentSession(t *testing.T) {
 	h.srv.CreateUser(context.Background(), "alice", testPassword, "", RoleUser)
 	phone := h.loginRemember("alice")
 	laptop := h.loginRemember("alice")
-	if st, b := laptop.do("POST", "/api/account/devices/revoke-all", nil); st != 200 || !strings.Contains(string(b), `"revoked":2`) {
+	if st, b := laptop.do("POST", "/api/account/devices/revoke-all", map[string]string{"password": testPassword}); st != 200 || !strings.Contains(string(b), `"revoked":2`) {
 		t.Fatalf("revoke all: %d %s", st, b)
 	}
 	if st, _ := laptop.do("GET", "/api/vehicles", nil); st != 200 {

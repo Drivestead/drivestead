@@ -202,3 +202,7 @@ DELETE FROM auth_events WHERE id IN (
 
 -- name: SetDefaultVehicle :exec
 UPDATE users SET default_vehicle_id = @default_vehicle_id, updated_at = @now WHERE id = @id;
+
+-- name: ListSignInIPs :many
+SELECT DISTINCT ip FROM auth_events
+WHERE user_id = @user_id AND event = 'login_ok' AND created_at > @since AND ip IS NOT NULL;

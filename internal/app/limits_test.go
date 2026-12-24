@@ -162,8 +162,8 @@ func TestSecuringTheAccountRemovesPasskeys(t *testing.T) {
 		body map[string]any
 		kept bool
 	}{
-		{"sign out others", "/api/account/sessions/revoke-others", nil, false},
-		{"sign out others, keep", "/api/account/sessions/revoke-others", map[string]any{"remove_passkeys": false}, true},
+		{"sign out others", "/api/account/sessions/revoke-others", map[string]any{"password": testPassword}, false},
+		{"sign out others, keep", "/api/account/sessions/revoke-others", map[string]any{"password": testPassword, "remove_passkeys": false}, true},
 		{"password change, keep", "/api/account/password", map[string]any{"new_password": next, "remove_passkeys": false}, true},
 		{"password change", "/api/account/password", map[string]any{"new_password": testPassword}, false},
 	} {

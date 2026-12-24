@@ -64,6 +64,8 @@ export interface Me {
   csrf_token: string;
   auth_method: string;
   email_ready: boolean;
+  /** An admin on a password-only session: the server refuses the admin pages. */
+  admin_needs_2fa: boolean;
   version: string;
 }
 
@@ -348,6 +350,9 @@ export interface Dashboard {
     avg_price_per_unit?: number;
     cost_per_distance?: number;
     fuel_cost_per_distance?: number;
+    distance_estimated: boolean;
+    cost_estimated?: boolean;
+    no_fuel: boolean;
   };
   overall_economy: number | null;
   vehicles: {
@@ -485,6 +490,9 @@ export interface ReportSection {
   name: string;
   values: Record<string, number | null>;
   previous?: Record<string, number | null>;
+  estimated?: string[];
+  previous_estimated?: string[];
+  no_fuel?: boolean;
 }
 
 export interface ReportResult {

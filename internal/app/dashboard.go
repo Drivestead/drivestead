@@ -9,6 +9,7 @@ import (
 	"github.com/Drivestead/drivestead/internal/economy"
 	"github.com/Drivestead/drivestead/internal/httpx"
 	"github.com/Drivestead/drivestead/internal/reminders"
+	"github.com/Drivestead/drivestead/internal/report"
 	"github.com/Drivestead/drivestead/internal/units"
 )
 
@@ -110,8 +111,16 @@ func (s *Server) handleDashboard(w http.ResponseWriter, r *http.Request) {
 		FillUps                               int
 		PriceSum                              float64 // per the user's volume unit
 		DistanceKm                            float64
+		// Cost per distance counts only vehicles with fill-ups and distance
+		// this year, so that one without fuel does not distort it.
+		CostKm              float64
+		CostFuel, CostOther int64
+		Estimated           bool
+		CostEstimated       bool
+		NoFuel              bool
 	}
-	var y ytd
+	y := ytd{NoFuel: true}
+	yearStart := time.Date(now.Year(), 1, 1, 0, 0, 0, 0, loc)
 	var stats []vehicleStats
 	var allSegKm, allSegLiters float64
 
@@ -128,8 +137,9 @@ func (s *Server) handleDashboard(w http.ResponseWriter, r *http.Request) {
 		}
 		var fuelCents, svcCents, upgCents, expCents int64
 		minOdo, maxOdo := int64(-1), int64(-1)
-		var maxBeforeYear int64 = -1
-		var maxThisYear int64 = -1
+		var readings []report.Reading
+		var yearFuel, yearOther int64
+		filled := false
 		var tripThisYear float64
 		see := func(odo *int64, t time.Time) {
 			if odo == nil {
@@ -141,10 +151,8 @@ func (s *Server) handleDashboard(w http.ResponseWriter, r *http.Request) {
 			if *odo > maxOdo {
 				maxOdo = *odo
 			}
-			if t.Year() == now.Year() {
-				maxThisYear = max(maxThisYear, *odo)
-			} else if t.Year() < now.Year() {
-				maxBeforeYear = max(maxBeforeYear, *odo)
+			if !t.IsZero() {
+				readings = append(readings, report.Reading{At: t, Odo: *odo})
 			}
 		}
 		for _, l := range vLogs {
@@ -157,6 +165,8 @@ func (s *Server) handleDashboard(w http.ResponseWriter, r *http.Request) {
 			}
 			if t.Year() == now.Year() {
 				y.FuelCents += l.TotalCostCents
+				yearFuel += l.TotalCostCents
+				filled = true
 				y.Liters += units.MilliToLiters(l.VolumeMilli, l.VolumeUnit)
 				y.FillUps++
 				// Each fill's price is per the unit it was logged in.
@@ -179,6 +189,7 @@ func (s *Server) handleDashboard(w http.ResponseWriter, r *http.Request) {
 			}
 			if sv.ServiceDate[:4] == year {
 				y.ServiceCents += sv.CostCents
+				yearOther += sv.CostCents
 			}
 		}
 		for _, ug := range upgs {
@@ -209,6 +220,7 @@ func (s *Server) handleDashboard(w http.ResponseWriter, r *http.Request) {
 			}
 			if ex.ExpenseDate[:4] == year {
 				y.ExpenseCents += ex.AmountCents
+				yearOther += ex.AmountCents
 			}
 		}
 		// Span covered by actual records. The purchase odometer is left out so
@@ -235,17 +247,23 @@ func (s *Server) handleDashboard(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 
-		// Distance driven this year: odometer delta, else trip-meter sum.
-		if maxThisYear >= 0 {
-			base := maxBeforeYear
-			if base < 0 {
-				base = minOdo
-			}
-			if maxThisYear > base {
-				y.DistanceKm += units.ToKm(float64(maxThisYear-base), veh.OdometerUnit)
-			}
+		// Distance driven this year, by the same rule as reports.
+		var km float64
+		delta, estimated, ok := report.Driven(readings, yearStart,
+			func(t time.Time) bool { return t.Year() == now.Year() })
+		if ok {
+			km = units.ToKm(delta, veh.OdometerUnit)
 		} else if tripThisYear > 0 {
-			y.DistanceKm += units.ToKm(tripThisYear, veh.OdometerUnit)
+			km = units.ToKm(tripThisYear, veh.OdometerUnit)
+		}
+		y.DistanceKm += km
+		y.Estimated = y.Estimated || estimated
+		y.NoFuel = y.NoFuel && !filled
+		if filled && km > 0 {
+			y.CostKm += km
+			y.CostFuel += yearFuel
+			y.CostOther += yearOther
+			y.CostEstimated = y.CostEstimated || estimated
 		}
 
 		vs := vehicleStats{VehicleID: veh.ID, Name: vehicleName(veh), OdometerUnit: veh.OdometerUnit, Access: av.Level.String(),
@@ -292,11 +310,14 @@ func (s *Server) handleDashboard(w http.ResponseWriter, r *http.Request) {
 	if y.FillUps > 0 {
 		ytdOut["avg_price_per_unit"] = y.PriceSum / float64(y.FillUps)
 	}
-	if d := units.FromKm(y.DistanceKm, u.DistanceUnit); d > 0 {
+	ytdOut["distance_estimated"] = y.Estimated
+	ytdOut["no_fuel"] = y.NoFuel
+	if d := units.FromKm(y.CostKm, u.DistanceUnit); d > 0 {
 		// Running cost: fuel, service and other expenses. Upgrades are
 		// optional spending and stay out (see docs/DECISIONS.md).
-		ytdOut["cost_per_distance"] = float64(y.FuelCents+y.ServiceCents+y.ExpenseCents) / 100 / d
-		ytdOut["fuel_cost_per_distance"] = float64(y.FuelCents) / 100 / d
+		ytdOut["cost_per_distance"] = float64(y.CostFuel+y.CostOther) / 100 / d
+		ytdOut["fuel_cost_per_distance"] = float64(y.CostFuel) / 100 / d
+		ytdOut["cost_estimated"] = y.CostEstimated
 	}
 	var overall *float64
 	if e, ok := units.Economy(allSegKm, allSegLiters, u.EconomyUnit); ok {
