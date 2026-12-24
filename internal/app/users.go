@@ -288,6 +288,7 @@ func (s *Server) handleAdminUpdateUser(w http.ResponseWriter, r *http.Request) {
 		}
 		err = s.signOutEverywhere(ctx, id)
 		s.audit(r, &id, target.Username, "password_reset", "by "+actor.Username)
+		s.passwordChangedNotice(r, target, actor.Username)
 		if err != nil {
 			s.dbErr(w, r, err)
 			return
@@ -304,6 +305,7 @@ func (s *Server) handleAdminUpdateUser(w http.ResponseWriter, r *http.Request) {
 		}
 		err := s.signOutEverywhere(ctx, id)
 		s.audit(r, &id, target.Username, "mfa_reset", "by "+actor.Username)
+		s.twoFactorNotice(r, target, "The administrator "+actor.Username+" turned off two-factor sign-in and removed your passkeys.")
 		if err != nil {
 			s.dbErr(w, r, err)
 			return
@@ -322,6 +324,7 @@ func (s *Server) handleAdminUpdateUser(w http.ResponseWriter, r *http.Request) {
 			detail += "; email sign-in codes turned off until the new address is verified"
 		}
 		s.audit(r, &id, target.Username, "email_change", detail)
+		s.addressChangedNotice(r, target)
 	}
 	u, err := s.db.R.GetUserByID(ctx, id)
 	if err != nil {

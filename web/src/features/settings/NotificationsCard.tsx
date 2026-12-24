@@ -89,7 +89,7 @@ function AlertChoices() {
         </tbody>
       </table>
       <p className="text-xs text-muted-foreground">
-        Scheduled reports are set up on the Reports page. Sign-in codes and security emails are always sent.
+        Scheduled reports are set up on the Reports page. Sign-in codes and security emails, such as a locked account or a changed password, are always sent.
       </p>
     </div>
   );

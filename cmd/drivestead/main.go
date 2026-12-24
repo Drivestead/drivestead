@@ -253,6 +253,7 @@ func serve() error {
 	shutCtx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 	_ = httpSrv.Shutdown(shutCtx)
+	srv.WaitSecurityMail(shutCtx)
 	stop()
 	d.Close()
 	if code != 0 {
@@ -353,7 +354,7 @@ func resetPassword(args []string) error {
 	if err := auth.ValidatePassword(pw, *username); err != nil {
 		return err
 	}
-	return withApp(func(ctx context.Context, _ *config.Config, d *db.DB, _ *app.Server) error {
+	return withApp(func(ctx context.Context, _ *config.Config, d *db.DB, s *app.Server) error {
 		u, err := d.R.GetUserByUsername(ctx, *username)
 		if err != nil {
 			return fmt.Errorf("user %q not found", *username)
@@ -373,6 +374,8 @@ func resetPassword(args []string) error {
 		}
 		_ = d.W.DeleteUserSessions(ctx, u.ID)
 		fmt.Printf("password reset for %q; all sessions and trusted devices signed out, passkeys removed\n", u.Username)
+		s.CommandLineNotice(ctx, u, "Your "+brand.Name+" password was changed",
+			"A new password was set for your "+brand.Name+" account on the server. Every device was signed out and your passkeys were removed.")
 		return nil
 	})
 }
@@ -384,7 +387,7 @@ func resetMFA(args []string) error {
 	if *username == "" {
 		return errors.New("-username is required")
 	}
-	return withApp(func(ctx context.Context, _ *config.Config, d *db.DB, _ *app.Server) error {
+	return withApp(func(ctx context.Context, _ *config.Config, d *db.DB, s *app.Server) error {
 		u, err := d.R.GetUserByUsername(ctx, *username)
 		if err != nil {
 			return fmt.Errorf("user %q not found", *username)
@@ -400,6 +403,8 @@ func resetMFA(args []string) error {
 		}
 		_ = d.W.DeleteUserSessions(ctx, u.ID)
 		fmt.Printf("two-factor authentication and passkeys removed for %q\n", u.Username)
+		s.CommandLineNotice(ctx, u, "Two-factor sign-in changed on your "+brand.Name+" account",
+			"Two-factor sign-in was turned off for your "+brand.Name+" account on the server. Every device was signed out and your passkeys were removed.")
 		return nil
 	})
 }

@@ -138,26 +138,10 @@ func (s *Server) trustDevice(w http.ResponseWriter, r *http.Request, u store.Use
 	ref := s.deviceRef(store.TrustedDevice{ID: id, UserID: u.ID, CreatedAt: now.Unix()})
 	s.setDeviceCookie(w, tok+"."+ref, s.deviceCookieAge(expires))
 	s.audit(r, &u.ID, u.Username, "device_trusted", deviceNameFromUA(ua))
-	s.securityEmail(r, u, "New device remembered on your "+brand.Name+" account",
+	s.securityEmail(r.Context(), u, "New device remembered on your "+brand.Name+" account",
 		fmt.Sprintf("A device was set to stay signed in to your account.\n\nDevice: %s\nIP address: %s\nTime: %s\n\nIf this was not you, sign in, change your password and revoke the device under Settings > Security > Trusted devices.\n",
 			deviceNameFromUA(ua), ip, now.UTC().Format(time.RFC1123)))
 	return id, nil
-}
-
-// securityEmail sends an account-security notice when email is set up and
-// the address is verified. Failures are logged, never shown to the caller.
-func (s *Server) securityEmail(r *http.Request, u store.User, subject, body string) {
-	if u.Email == nil || u.EmailVerifiedAt == nil {
-		return
-	}
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 20*time.Second)
-	defer cancel()
-	if !s.emailConfigured(ctx) {
-		return
-	}
-	if err := s.sendMail(ctx, *u.Email, subject, body); err != nil {
-		s.log.Warn("security email", "user_id", u.ID, "err", err)
-	}
 }
 
 // handleDeviceResume starts a new session from a trusted-device cookie.
@@ -300,7 +284,7 @@ func (s *Server) deviceTokenReused(r *http.Request, d store.TrustedDevice, u sto
 	_ = s.db.W.DeleteDevice(r.Context(), d.ID)
 	s.log.Warn("trusted device token reused; device revoked", "user_id", u.ID, "device_id", d.ID)
 	s.audit(r, &u.ID, u.Username, "device_token_reuse", d.Name)
-	s.securityEmail(r, u, "A remembered device on your "+brand.Name+" account was revoked",
+	s.securityEmail(r.Context(), u, "A remembered device on your "+brand.Name+" account was revoked",
 		fmt.Sprintf("An old sign-in token for the device \"%s\" was used after it had been replaced. This can mean the token was copied. The device has been signed out.\n\nIP address of the attempt: %s\nTime: %s\n\nIf you did not expect this, change your password and review Settings > Security.\n",
 			d.Name, httpx.ClientIP(r), s.now().UTC().Format(time.RFC1123)))
 }

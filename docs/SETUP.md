@@ -248,6 +248,14 @@ Configure it in **Admin → Email (SMTP)**:
 
 Use **Send test email** to check delivery. Reminder emails go only to verified addresses of users who turned on **Email me** under **Settings → Preferences**.
 
+**Security emails** go to every user with a verified address and can't be turned off:
+
+- Too many wrong passwords or two-factor codes locked the account. At most one email of each kind every 6 hours.
+- The password, the two-factor method or the email address changed, by the user, an administrator or the command line. A changed address is reported to the old one.
+- A device was remembered or revoked because its token was copied, or a passkey was added.
+
+They are sent in the background, so a mail server that is slow or down doesn't hold up signing in. A failed one is not sent again, but it is in the container log, and the event is in the audit log.
+
 ## Push notifications
 
 Each person turns notifications on per device under **Settings → Preferences → Notifications**. They carry service and document reminders, alongside email or instead of it (untick the email box). No admin setup is needed beyond the network path below; email doesn't have to be configured.

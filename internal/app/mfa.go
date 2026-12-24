@@ -86,6 +86,7 @@ func (s *Server) handleTOTPConfirm(w http.ResponseWriter, r *http.Request) {
 	}
 	_ = s.signOutOtherSessions(r, p) // logged; the first pass succeeded
 	s.audit(r, &p.User.ID, p.User.Username, "totp_enabled", "")
+	s.twoFactorNotice(r, p.User, "Signing in now asks for a code from an authenticator app.")
 	httpx.JSON(w, http.StatusOK, map[string]any{"recovery_codes": codes})
 }
 
@@ -122,6 +123,7 @@ func (s *Server) handleEmailMFAEnable(w http.ResponseWriter, r *http.Request) {
 	}
 	_ = s.signOutOtherSessions(r, p) // logged; the first pass succeeded
 	s.audit(r, &p.User.ID, p.User.Username, "email_mfa_enabled", "")
+	s.twoFactorNotice(r, p.User, "Signing in now asks for a code sent to this address.")
 	httpx.JSON(w, http.StatusOK, map[string]any{"recovery_codes": codes})
 }
 
@@ -147,6 +149,7 @@ func (s *Server) handleMFADisable(w http.ResponseWriter, r *http.Request) {
 	}
 	_ = s.signOutOtherSessions(r, p) // logged; the first pass succeeded
 	s.audit(r, &p.User.ID, p.User.Username, "mfa_disabled", p.User.MfaMethod)
+	s.twoFactorNotice(r, p.User, "Two-factor sign-in was turned off. The password alone is now enough to sign in.")
 	w.WriteHeader(http.StatusNoContent)
 }
 

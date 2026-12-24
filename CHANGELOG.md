@@ -4,8 +4,13 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ## [Unreleased]
 
+### Added
+
+- Emails to the account's owner when wrong passwords or codes lock the account, and when its password, two-factor method or email address changes. They go to verified addresses, need email to be set up and can't be turned off.
+
 ### Changed
 
+- Security emails are sent in the background, so a slow mail server no longer holds up signing in.
 - `.env.example` no longer trusts all of `172.16.0.0/12` as proxies. If you copied that value, set `DRIVESTEAD_TRUSTED_PROXIES` to your proxy's own network and check **Admin → Reverse Proxy** afterwards.
 
 ## [0.1.0] - 2026-12-24

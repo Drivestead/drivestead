@@ -53,13 +53,15 @@ type Server struct {
 	ssoLimiter       *auth.RateLimiter // SSO sign-ins started per client IP
 	storageMu        sync.Mutex        // one upload at a time checks the limits and inserts
 
-	challenges  *challengeStore // pending MFA logins, email verifications
-	verifySends *sendThrottle   // address-verification emails per user
-	stepUp      *stepUpStore    // recent password re-entry for admin actions
-	linkGrant   *stepUpStore    // password confirmed, about to link single sign-on
-	sso         *ssoState
-	push        pushState
-	passkeys    passkeyState
+	challenges   *challengeStore // pending MFA logins, email verifications
+	verifySends  *sendThrottle   // address-verification emails per user
+	lockNotices  *auth.Limiter   // lockout emails per user and kind
+	securityMail sync.WaitGroup  // security emails being sent
+	stepUp       *stepUpStore    // recent password re-entry for admin actions
+	linkGrant    *stepUpStore    // password confirmed, about to link single sign-on
+	sso          *ssoState
+	push         pushState
+	passkeys     passkeyState
 
 	// System page (systemstats.go).
 	startedAt        time.Time
@@ -114,6 +116,7 @@ func New(ctx context.Context, o Options) (*Server, error) {
 		sensitiveLimiter: auth.NewRateLimiter(10, 5),
 		challenges:       newChallengeStore(),
 		verifySends:      newSendThrottle(emailCodeCooldown, emailCodeMaxPerHr, emailCodeMaxWindow),
+		lockNotices:      auth.NewLimiter(1, lockNoticeEvery, lockNoticeEvery),
 		stepUp:           newStepUpStore(),
 		linkGrant:        newStepUpStore(),
 		ssoLimiter:       auth.NewRateLimiter(20, 10),
@@ -202,6 +205,7 @@ func (s *Server) Background(ctx context.Context) {
 			s.passkeys.logins.sweep()
 			s.passkeys.limiter.Sweep()
 			s.verifySends.sweep()
+			s.lockNotices.Sweep()
 			s.stepUp.sweep(s.now())
 			s.linkGrant.sweep(s.now())
 			s.sso.sweep()
