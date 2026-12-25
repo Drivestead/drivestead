@@ -4,6 +4,10 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ## [Unreleased]
 
+### Changed
+
+- A vehicle's **Spending (all time)** card now includes upgrades (installed and removed, not planned) and shows a total. The purchase price stays separate.
+
 ## [0.2.0] - 2026-12-25
 
 No database changes and no new required settings. If you copied `.env.example` from 0.1.0, check `DRIVESTEAD_TRUSTED_PROXIES` (see Changed).
