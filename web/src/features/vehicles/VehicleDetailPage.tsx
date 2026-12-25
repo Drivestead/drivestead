@@ -184,13 +184,20 @@ function Overview({ v, onTab }: { v: Vehicle; onTab: (t: Tab) => void }) {
   const fuel = useFuel(v.id);
   const reminders = useReminders(v.id);
   const service = useService(v.id);
+  const upgrades = useUpgrades(v.id);
   const expenses = useExpenses(v.id);
   const s = fuel.data?.summary;
   const econ = economyLabel(fuel.data?.economy_unit ?? user.economy_unit);
   const open = (reminders.data ?? []).filter((r) => !r.completed);
   const totalService = (service.data ?? []).reduce((a, r) => a + r.cost_cents, 0);
   const totalFuel = (fuel.data?.logs ?? []).reduce((a, l) => a + l.total_cost_cents, 0);
+  // Planned upgrades aren't money spent yet; removed ones were. Same rule as the dashboard.
+  const totalUpgrades = (upgrades.data?.upgrades ?? []).reduce((a, u) => a + (u.status === "planned" ? 0 : u.cost_cents ?? 0), 0);
   const totalOther = (expenses.data?.expenses ?? []).reduce((a, x) => a + x.amount_cents, 0);
+  // No total until every part has loaded, so it is never short.
+  const allSpent = fuel.data && service.data && upgrades.data && expenses.data
+    ? totalFuel + totalService + totalUpgrades + totalOther
+    : null;
 
   return (
     <div className="grid gap-4 md:grid-cols-2">
@@ -210,7 +217,12 @@ function Overview({ v, onTab }: { v: Vehicle; onTab: (t: Tab) => void }) {
         <CardContent className="grid grid-cols-2 gap-3 text-sm">
           <Metric label="Fuel" value={money(totalFuel, user.currency)} />
           <Metric label="Service" value={money(totalService, user.currency)} />
+          <Metric label="Upgrades" value={money(totalUpgrades, user.currency)} />
           <Metric label="Other expenses" value={money(totalOther, user.currency)} />
+          <div className="col-span-2 flex items-baseline justify-between gap-2 border-y py-2">
+            <span className="font-medium">Total</span>
+            <span className="text-xl font-semibold tabular-nums">{money(allSpent, user.currency)}</span>
+          </div>
           {v.access === "owner" && <Metric label="Purchase price" value={money(v.purchase_price_cents, user.currency)} />}
           {v.access === "owner" && <Metric label="Purchased" value={civilDate(v.purchase_date)} />}
         </CardContent>
