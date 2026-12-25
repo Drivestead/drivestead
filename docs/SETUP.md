@@ -115,15 +115,15 @@ Under **Advanced Options** you can enable auto-update on a schedule, or add a Gi
 
 Each release publishes `ghcr.io/drivestead/drivestead:<version>` and `:latest` for amd64 and arm64.
 
-In Dockhand, use the compose file from Route A with `image: ghcr.io/drivestead/drivestead:latest` (or a version such as `:0.1.0`), and skip the build step. With plain Compose, use the repository's `compose.yaml` as is, with `DRIVESTEAD_IMAGE` unset.
+In Dockhand, use the compose file from Route A with `image: ghcr.io/drivestead/drivestead:latest` (or a version such as `:0.2.0`), and skip the build step. With plain Compose, use the repository's `compose.yaml` as is, with `DRIVESTEAD_IMAGE` unset.
 
 ### Verify an image
 
 Release images are signed with [Sigstore](https://docs.sigstore.dev/) by this repository's release workflow. With [cosign](https://docs.sigstore.dev/cosign/system_config/installation/) 3 or newer, check a version before you run it (change both version numbers to match):
 
 ```sh
-cosign verify ghcr.io/drivestead/drivestead:0.1.0 \
-  --certificate-identity=https://github.com/Drivestead/drivestead/.github/workflows/release.yml@refs/tags/v0.1.0 \
+cosign verify ghcr.io/drivestead/drivestead:0.2.0 \
+  --certificate-identity=https://github.com/Drivestead/drivestead/.github/workflows/release.yml@refs/tags/v0.2.0 \
   --certificate-oidc-issuer=https://token.actions.githubusercontent.com
 ```
 
