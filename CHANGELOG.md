@@ -4,6 +4,10 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-25
+
+No database changes and no new required settings. If you copied `.env.example` from 0.1.0, check `DRIVESTEAD_TRUSTED_PROXIES` (see Changed).
+
 ### Added
 
 - The import preview warns when fill-ups have an unrealistic price per gallon or liter, such as when volume and total are swapped. It never blocks the import.
@@ -13,7 +17,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 - Report emails lead with headline figures and charts: where the money went, the last six periods and a bar per vehicle. They follow your mail app's dark mode where it allows. The report preview and history in the app show the same layout.
 - Insights has charts: spending by month against the year before, spending by kind and by vehicle, how each station compares, and the price you paid over twelve months.
-- A fill-up whose total doesn't match volume x price now asks you to check it, with **Save anyway**, instead of refusing it. Differences that rounding explains, such as a price typed to two decimals, save without asking.
+- A fill-up whose total doesn't match volume x price now asks you to check it, with **Save anyway**, instead of refusing it. Differences that rounding explains, such as a price typed to two decimals, save without asking. API clients get the code `total_confirm` and can send `confirm_total` to save.
 - When you correct the volume or total of a saved fill-up, the price is worked out again.
 - Security emails are sent in the background, so a slow mail server no longer holds up signing in.
 - `.env.example` no longer trusts all of `172.16.0.0/12` as proxies. If you copied that value, set `DRIVESTEAD_TRUSTED_PROXIES` to your proxy's own network and check **Admin → Reverse Proxy** afterwards.
