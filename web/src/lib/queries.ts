@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { get } from "./api";
 import type {
   Attachment, Dashboard, ExpenseCategory, ExpenseList, FuelDefaults, FuelList, Reminder, ServiceRecord, ServiceType, Upgrade, Vehicle, VehicleDocument, Warranty,
@@ -53,6 +53,8 @@ export const useDashboard = (vehicleId?: number) =>
   useQuery({
     queryKey: ["dashboard", vehicleId ?? "all"],
     queryFn: () => get<Dashboard>(`api/dashboard${vehicleId ? `?vehicle_id=${vehicleId}` : ""}`),
+    // Another vehicle: the figures on screen stay until the new ones are in.
+    placeholderData: keepPreviousData,
   });
 
 /** Query keys to refresh after data changes. */

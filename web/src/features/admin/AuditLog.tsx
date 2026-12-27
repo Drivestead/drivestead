@@ -2,7 +2,7 @@ import * as React from "react";
 import { keepPreviousData, useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download } from "lucide-react";
 import { apiUrl, ensureStepUp, get, put } from "@/lib/api";
-import { dateTime } from "@/lib/format";
+import { clockTime, date } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useConfirm } from "@/components/ui/dialog";
@@ -84,7 +84,7 @@ export function AuditTab() {
       {exportError ? <ErrorBox error={exportError} /> : null}
       {events.error ? <ErrorBox error={events.error} /> : events.isLoading ? <Loading /> : (
         <>
-          <div className="overflow-x-auto">
+          <div className="relative overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="border-b border-foreground/60 text-left text-sm text-muted-foreground">
                 <tr><th className="p-2">Time</th><th className="p-2">Event</th><th className="p-2">User</th><th className="hidden p-2 md:table-cell">IP</th><th className="hidden p-2 md:table-cell">Detail</th></tr>
@@ -92,7 +92,7 @@ export function AuditTab() {
               <tbody className="divide-y">
                 {list.map((e) => (
                   <tr key={e.id} className="align-top">
-                    <td className="p-2 md:whitespace-nowrap">{dateTime(e.created_at)}</td>
+                    <td className="p-2 whitespace-nowrap">{date(e.created_at)}<span className="max-md:hidden">,</span> <span className="max-md:block">{clockTime(e.created_at * 1000)}</span></td>
                     <td className="p-2">
                       <Badge variant={tone(e.event)}>{e.event}</Badge>
                       {/* On a phone the detail sits under the event. */}

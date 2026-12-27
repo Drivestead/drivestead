@@ -2,6 +2,7 @@ import * as React from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, ArrowDown, ArrowUp, ArrowUpDown, CalendarClock, CheckCircle2, Eye, Fuel, Pencil, Plus, Receipt, Trash2, Users, Wrench, Zap } from "lucide-react";
+import { useMediaQuery } from "@/lib/useMediaQuery";
 import { apiUrl, del, post } from "@/lib/api";
 import { dataKeys, useExpenses, useFuel, useReminders, useService, useUpgrades, useVehicle } from "@/lib/queries";
 import {
@@ -277,7 +278,7 @@ function Overview({ v, onTab }: { v: Vehicle; onTab: (t: Tab) => void }) {
         </Card>
       )}
       <Card className="md:col-span-2">
-        <CardHeader className="flex flex-row items-center justify-between">
+        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
           <CardTitle>Scheduled services</CardTitle>
           <Button variant="ghost" size="sm" onClick={() => onTab("schedule")}>View schedule</Button>
         </CardHeader>
@@ -335,6 +336,9 @@ function SortTh({ col, sort, onSort, right, className = "", children }: {
   );
 }
 
+/** Rows drawn at first. A very long log takes seconds to draw on a phone. */
+const FUEL_ROWS = 200;
+
 function FuelTab({ v }: { v: Vehicle }) {
   const user = useUser();
   const fuel = useFuel(v.id);
@@ -342,9 +346,13 @@ function FuelTab({ v }: { v: Vehicle }) {
   const [err, setErr] = React.useState<unknown>(null);
   const remove = useDelete(setErr);
   const [sort, setSort] = React.useState(loadFuelSort);
+  const [all, setAll] = React.useState(false);
+  // Only one of the two layouts is built: together they double the work of a long log.
+  const phone = useMediaQuery("(max-width: 39.99rem)");
   if (fuel.isLoading) return <Loading />;
   if (fuel.error) return <ErrorBox error={fuel.error} />;
   const logs = sortFuel(withTrip(fuel.data?.logs ?? []), sort);
+  const limit = all ? logs.length : FUEL_ROWS;
   const applySort = (s: FuelSort) => {
     setSort(s);
     saveFuelSort(s);
@@ -364,9 +372,8 @@ function FuelTab({ v }: { v: Vehicle }) {
       ) : (
         <>
           <EconomyStrip logs={logs} average={fuel.data!.summary?.average} unit={econ} />
-          <PhoneFuelLog logs={logs} sort={sort} onSort={applySort} unit={econ} distance={dist} currency={user.currency}
-            onEdit={setEdit} note={(l) => <LoggedByNote r={l} />} />
-          <div className="overflow-x-auto max-sm:hidden">
+          {phone ? <PhoneFuelLog logs={logs} limit={limit} sort={sort} onSort={applySort} unit={econ} distance={dist} currency={user.currency}
+            onEdit={setEdit} note={(l) => <LoggedByNote r={l} />} /> : <div className="relative overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="border-b border-foreground/60 text-left text-sm text-muted-foreground">
                 <tr>
@@ -381,7 +388,7 @@ function FuelTab({ v }: { v: Vehicle }) {
                 </tr>
               </thead>
               <tbody className="divide-y">
-                {logs.map((l) => (
+                {logs.slice(0, limit).map((l) => (
                   <tr key={l.id}>
                     <td className="p-2 whitespace-nowrap">
                       {dateTime(l.filled_at)}
@@ -415,7 +422,10 @@ function FuelTab({ v }: { v: Vehicle }) {
                 ))}
               </tbody>
             </table>
-          </div>
+          </div>}
+          {logs.length > limit && (
+            <Button variant="outline" className="mt-4" onClick={() => setAll(true)}>Show all {num(logs.length)} fill-ups</Button>
+          )}
         </>
       )}
       <p className="mt-2 text-xs text-muted-foreground">
@@ -564,7 +574,7 @@ function UpgradesTab({ v }: { v: Vehicle }) {
   const entries = list.map((u) => ({
     key: u.id,
     title: u.name,
-    badge: <Badge variant={upgradeBadge[u.status]} className="capitalize">{u.status}</Badge>,
+    badge: <Badge variant={upgradeBadge[u.status]} className="shrink-0 whitespace-nowrap capitalize">{u.status}</Badge>,
     details: [upgradeDetails(u) && `${upgradeDetails(u)}.`, upgradeDates(u)].filter(Boolean).join(" "),
     note: warranty.lines(u.id),
     cost: money(u.cost_cents, user.currency),
@@ -680,7 +690,7 @@ function ExpensesTab({ v }: { v: Vehicle }) {
           Insurance, registration, tolls, parking, washes and loan payments count toward cost per {distanceLabel(user.distance_unit)}.
         </EmptyState>
       ) : (
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="border-b border-foreground/60 text-left text-sm text-muted-foreground">
               <tr>

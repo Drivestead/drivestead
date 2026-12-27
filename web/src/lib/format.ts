@@ -4,21 +4,37 @@ export const distanceLabel = (u: string) => (u === "km" ? "km" : "mi");
 export const volumeLabel = (u: string) => (u === "l" ? "L" : "gal");
 export const economyLabel = (u: string) => ({ mpg_us: "MPG", l_100km: "L/100km", km_l: "km/L" })[u] ?? u;
 
+// Building a formatter costs far more than using it, and a long fuel log formats
+// thousands of figures, so each kind is built once.
+const formatters = new Map<string, Intl.NumberFormat>();
+function formatter(options: Intl.NumberFormatOptions): Intl.NumberFormat {
+  const key = JSON.stringify(options);
+  let f = formatters.get(key);
+  if (!f) formatters.set(key, f = new Intl.NumberFormat(undefined, options));
+  return f;
+}
+
 export function money(cents: number | null | undefined, currency = "USD"): string {
   if (cents == null) return "—";
-  return new Intl.NumberFormat(undefined, { style: "currency", currency }).format(cents / 100);
+  return formatter({ style: "currency", currency }).format(cents / 100);
 }
 
 export function moneyAmount(amount: number | null | undefined, currency = "USD", digits = 2): string {
   if (amount == null || !Number.isFinite(amount)) return "—";
-  return new Intl.NumberFormat(undefined, {
+  return formatter({
     style: "currency", currency, minimumFractionDigits: digits, maximumFractionDigits: digits,
   }).format(amount);
 }
 
+/** An amount for a chart's axis, shortened from 10,000 so it fits: "$350K". */
+export function moneyTick(amount: number, currency = "USD"): string {
+  if (Math.abs(amount) < 10_000) return moneyAmount(amount, currency, 0);
+  return formatter({ style: "currency", currency, notation: "compact", minimumFractionDigits: 0, maximumFractionDigits: 1 }).format(amount);
+}
+
 export function num(n: number | null | undefined, digits = 0): string {
   if (n == null || !Number.isFinite(n)) return "—";
-  return new Intl.NumberFormat(undefined, { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(n);
+  return formatter({ minimumFractionDigits: digits, maximumFractionDigits: digits }).format(n);
 }
 
 export function bytes(n: number | null | undefined): string {

@@ -4,7 +4,7 @@ import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Too
 import { Car } from "lucide-react";
 import { APP_NAME } from "@/lib/brand";
 import { useDashboard, useDocuments, useReminders, useVehicles } from "@/lib/queries";
-import { economyLabel, moneyAmount, num, vehicleTitle } from "@/lib/format";
+import { economyLabel, moneyAmount, moneyTick, num, vehicleTitle } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { Dashboard, Reminder } from "@/lib/types";
 import { Button } from "@/components/ui/button";
@@ -41,21 +41,25 @@ export function DashboardPage() {
       </>
     );
   }
-  const error = dash.error ?? all.error;
+  const filter = (
+    <Select aria-label="Vehicle filter" className="w-56 max-w-full" value={vid ?? ""} onChange={(e) => setVid(e.target.value ? Number(e.target.value) : undefined)}>
+      <option value="">All vehicles</option>
+      {vehicles.data.map((v) => <option key={v.id} value={v.id}>{vehicleTitle(v)}</option>)}
+    </Select>
+  );
   return (
     <>
       <h1 className="sr-only">Home</h1>
       {all.data && <Garage vehicles={vehicles.data} d={all.data} />}
-      {error ? <ErrorBox error={error} /> : !dash.data || !all.data ? <Loading /> : (
+      {all.error ? <ErrorBox error={all.error} /> : !all.data ? <Loading /> : (
         <div className="grid grid-cols-[minmax(0,1fr)] gap-10">
           <Attention reminders={all.data.reminders} />
-          <YearSpend d={dash.data} filter={
-            <Select aria-label="Vehicle filter" className="w-56 max-w-full" value={vid ?? ""} onChange={(e) => setVid(e.target.value ? Number(e.target.value) : undefined)}>
-              <option value="">All vehicles</option>
-              {vehicles.data.map((v) => <option key={v.id} value={v.id}>{vehicleTitle(v)}</option>)}
-            </Select>
-          } />
-          <Charts d={dash.data} />
+          {dash.error ? <div className="grid gap-4">{filter}<ErrorBox error={dash.error} /></div> : dash.data ? (
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-10" aria-busy={dash.isPlaceholderData}>
+              <YearSpend d={dash.data} filter={filter} />
+              <Charts d={dash.data} />
+            </div>
+          ) : <Loading />}
         </div>
       )}
     </>
@@ -159,7 +163,7 @@ function Charts({ d }: { d: Dashboard }) {
           {!hasSpend ? (
             <p className="py-8 text-center text-sm text-muted-foreground">No spending recorded in the last 12 months.</p>
           ) : showTable ? (
-            <div className="overflow-x-auto">
+            <div className="relative overflow-x-auto">
               <table className="w-full text-sm">
                 <thead><tr className="text-left text-muted-foreground"><th className="py-1">Month</th><th className="text-right">Fuel</th><th className="text-right">Service</th><th className="text-right">Upgrades</th><th className="text-right">Other</th><th className="text-right">{el}</th></tr></thead>
                 <tbody className="tabular-nums">
@@ -185,7 +189,7 @@ function Charts({ d }: { d: Dashboard }) {
                   <BarChart data={months} margin={{ top: 4, right: 4, left: 0, bottom: 0 }}>
                     <CartesianGrid vertical={false} stroke="var(--border)" />
                     <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fill: "var(--muted-foreground)", fontSize: 12 }} />
-                    <YAxis tickFormatter={fmt} width={56} tickLine={false} axisLine={false} tick={{ fill: "var(--muted-foreground)", fontSize: 12 }} />
+                    <YAxis tickFormatter={(v: number) => moneyTick(v, cur)} width={60} tickLine={false} axisLine={false} tick={{ fill: "var(--muted-foreground)", fontSize: 12 }} />
                     <Tooltip
                       cursor={{ fill: "var(--muted)" }}
                       formatter={(v) => fmt(Number(v))}

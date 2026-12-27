@@ -75,7 +75,7 @@ export function ErrorBox({ error }: { error: unknown }) {
 }
 
 export function Notice({ children, className }: { children: React.ReactNode; className?: string }) {
-  return <div className={cn("rounded-md border bg-muted p-3 text-sm", className)}>{children}</div>;
+  return <div className={cn("rounded-md border bg-muted p-3 text-sm wrap-anywhere", className)}>{children}</div>;
 }
 
 export function EmptyState({ icon, title, children }: { icon?: React.ReactNode; title: string; children?: React.ReactNode }) {

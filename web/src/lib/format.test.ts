@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { duration, economyOf, parseDecimal, shortNames, toCents, centsToInput, vehicleTitle } from "./format";
+import { duration, economyOf, moneyTick, parseDecimal, shortNames, toCents, centsToInput, vehicleTitle } from "./format";
 
 describe("format helpers", () => {
   it("parses decimals with comma or dot", () => {
@@ -36,5 +36,12 @@ describe("format helpers", () => {
     expect(economyOf(500, "km", 40, "l", "km_l")).toBeCloseTo(12.5);
     // Mixed units: 100 miles on 5 gallons is 11.76 L/100km.
     expect(economyOf(100, "mi", 5, "gal_us", "l_100km")).toBeCloseTo(11.76, 2);
+  });
+  it("shortens large amounts on a chart's axis", () => {
+    const tick = (n: number) => moneyTick(n, "USD").replace("US", "");
+    expect(tick(750)).toBe("$750");
+    expect(tick(9999)).toBe("$9,999");
+    expect(tick(350_000)).toBe("$350K");
+    expect(tick(1_400_000)).toBe("$1.4M");
   });
 });

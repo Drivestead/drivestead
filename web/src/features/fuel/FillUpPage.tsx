@@ -296,6 +296,14 @@ export function FuelForm({ vehicleId, existing, onSaved }: { vehicleId: number; 
     }
   }, [key, warnings, clearErrors]);
 
+  // The warning replaces the Save button that had the focus, and can appear out of view.
+  const warningRef = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    if (!showConfirm) return;
+    warningRef.current?.focus({ preventScroll: true });
+    warningRef.current?.scrollIntoView({ block: "nearest" });
+  }, [showConfirm]);
+
   const save = async (v: Values, confirmed: Warning[]) => {
     setErr(null);
     const body = {
@@ -436,7 +444,7 @@ export function FuelForm({ vehicleId, existing, onSaved }: { vehicleId: number; 
     </>
   );
   const saveButtons = showConfirm ? (
-    <div role="alert" className="grid gap-3">
+    <div ref={warningRef} tabIndex={-1} role="alert" className="save-warning grid gap-3 outline-none">
       <div className="flex gap-2">
         <AlertTriangle className="mt-1 size-4 shrink-0 text-warning" aria-hidden />
         <div>{warnings!.list.map((x) => <p key={x.code} className="font-medium">{x.message}</p>)}</div>

@@ -1,10 +1,10 @@
 import { APP_NAME } from "@/lib/brand";
-import * as React from "react";
 import { AdminNeeds2FA } from "@/features/admin/AdminNeeds2FA";
 import { createBrowserRouter, Navigate, Outlet, RouterProvider } from "react-router";
 import { Loading, ErrorBox } from "@/components/ui/misc";
 import { Button } from "@/components/ui/button";
 import { ApiError } from "@/lib/api";
+import { lazyPage } from "@/lib/lazyPage";
 import { OfflineDocuments, useHasSavedDocs } from "@/features/documents/OfflineDocuments";
 import { AppShell } from "@/components/layout/AppShell";
 import { useMe, useUnauthorizedListener } from "@/features/auth/auth";
@@ -16,13 +16,13 @@ import { FillUpPage } from "@/features/fuel/FillUpPage";
 import { ServicePage } from "@/features/reminders/ServicePage";
 
 // Heavier screens (charts, settings, admin) load on demand.
-const DashboardPage = React.lazy(() => import("@/features/dashboard/DashboardPage").then((m) => ({ default: m.DashboardPage })));
-const SettingsPage = React.lazy(() => import("@/features/settings/SettingsPage").then((m) => ({ default: m.SettingsPage })));
-const ReportsPage = React.lazy(() => import("@/features/reports/ReportsPage").then((m) => ({ default: m.ReportsPage })));
-const ReportEditorPage = React.lazy(() => import("@/features/reports/ReportEditorPage").then((m) => ({ default: m.ReportEditorPage })));
-const InsightsPage = React.lazy(() => import("@/features/insights/InsightsPage").then((m) => ({ default: m.InsightsPage })));
-const SearchPage = React.lazy(() => import("@/features/search/SearchPage").then((m) => ({ default: m.SearchPage })));
-const AdminPage = React.lazy(() => import("@/features/admin/AdminPage").then((m) => ({ default: m.AdminPage })));
+const DashboardPage = lazyPage(() => import("@/features/dashboard/DashboardPage").then((m) => m.DashboardPage));
+const SettingsPage = lazyPage(() => import("@/features/settings/SettingsPage").then((m) => m.SettingsPage));
+const ReportsPage = lazyPage(() => import("@/features/reports/ReportsPage").then((m) => m.ReportsPage));
+const ReportEditorPage = lazyPage(() => import("@/features/reports/ReportEditorPage").then((m) => m.ReportEditorPage));
+const InsightsPage = lazyPage(() => import("@/features/insights/InsightsPage").then((m) => m.InsightsPage));
+const SearchPage = lazyPage(() => import("@/features/search/SearchPage").then((m) => m.SearchPage));
+const AdminPage = lazyPage(() => import("@/features/admin/AdminPage").then((m) => m.AdminPage));
 
 function RequireAuth() {
   const me = useMe();
@@ -53,6 +53,16 @@ function RequireAdmin() {
   return <Outlet />;
 }
 
+/** Shown instead of the page when it can't be drawn. */
+function PageError() {
+  return (
+    <div className="grid gap-3 p-6">
+      <ErrorBox error={new Error("This page couldn't be loaded. Check your connection, then reload.")} />
+      <Button variant="outline" className="justify-self-start" onClick={() => window.location.reload()}>Reload</Button>
+    </div>
+  );
+}
+
 // The router basename comes from the <base href> the server injects.
 const basename = new URL(document.baseURI).pathname.replace(/\/$/, "") || "/";
 
@@ -62,10 +72,11 @@ const router = createBrowserRouter(
     { path: "/setup", element: <SetupPage /> },
     {
       element: <RequireAuth />,
+      errorElement: <PageError />,
       children: [
         {
           element: <AppShell />,
-          children: [
+          children: [{ errorElement: <PageError />, children: [
             { index: true, element: <DashboardPage /> },
             { path: "vehicles", element: <VehiclesPage /> },
             { path: "vehicles/:id", element: <VehicleDetailPage /> },
@@ -78,7 +89,7 @@ const router = createBrowserRouter(
             { path: "settings", element: <SettingsPage /> },
             { element: <RequireAdmin />, children: [{ path: "admin", element: <AdminPage /> }] },
             { path: "*", element: <Navigate to="/" replace /> },
-          ],
+          ] }],
         },
       ],
     },

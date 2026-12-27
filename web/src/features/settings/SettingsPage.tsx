@@ -367,9 +367,9 @@ function MFACard() {
         </ul>
         {s.method !== "none" && <p>Unused recovery codes: <strong>{s.recovery_codes_left}</strong></p>}
         <div className="flex flex-wrap gap-2">
-          <Button onClick={() => setDialog("totp")}><KeyRound /> {s.method === "totp" ? "Set up authenticator again" : "Set up authenticator app"}</Button>
+          <Button className="h-auto min-h-10 whitespace-normal" onClick={() => setDialog("totp")}><KeyRound /> {s.method === "totp" ? "Set up authenticator again" : "Set up authenticator app"}</Button>
           {s.method !== "email" && (
-            <Button variant="outline" onClick={() => setDialog("email")} disabled={!s.email_available || !s.email_verified}
+            <Button variant="outline" className="h-auto min-h-10 whitespace-normal" onClick={() => setDialog("email")} disabled={!s.email_available || !s.email_verified}
               title={!s.email_available ? "The administrator hasn't configured email" : !s.email_verified ? "Verify your email first" : undefined}>
               Email me a code at each sign-in
             </Button>
@@ -548,7 +548,7 @@ function TrustedDevicesCard() {
   if (devices.data && !devices.data.enabled && list.length === 0) return null;
   return (
     <Card>
-      <CardHeader className="flex flex-row items-center justify-between">
+      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
         <CardTitle>Trusted devices</CardTitle>
         {list.length > 0 && <Button variant="outline" size="sm" onClick={() => setAsking("all")}><Trash2 /> Forget all</Button>}
       </CardHeader>
@@ -652,7 +652,7 @@ function SessionsCard() {
   };
   return (
     <Card>
-      <CardHeader className="flex flex-row items-center justify-between">
+      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
         <CardTitle>Active sessions</CardTitle>
         <Button variant="outline" size="sm" onClick={() => { setMsg(null); setAsking(true); }}><LogOut /> Sign out other devices</Button>
       </CardHeader>
@@ -730,9 +730,9 @@ function PreferencesCard() {
     <form onSubmit={submit} className="grid gap-4" noValidate>
       {err && <ErrorBox error={new Error(err)} />}
       <Card>
-        <CardHeader className="flex flex-row items-center justify-between">
+        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
           <CardTitle>Units</CardTitle>
-          <div className="flex gap-1"><Button size="sm" variant="ghost" onClick={us}>Use US units</Button><Button size="sm" variant="ghost" onClick={metric}>Use metric units</Button></div>
+          <div className="flex flex-wrap gap-1"><Button size="sm" variant="ghost" onClick={us}>Use US units</Button><Button size="sm" variant="ghost" onClick={metric}>Use metric units</Button></div>
         </CardHeader>
         <CardContent className="grid gap-3 sm:grid-cols-3">
           <Field label="Distance" htmlFor="distance_unit" error={e.distance_unit?.message}>
@@ -847,7 +847,7 @@ function ServiceTypesCard() {
         </form>
         <ul className="divide-y rounded-md border">
           {types.data?.map((t) => (
-            <li key={t.id} className="flex items-center justify-between gap-2 p-2">
+            <li key={t.id} className="flex flex-wrap items-center justify-between gap-2 p-2">
               <span className={t.archived ? "text-muted-foreground line-through" : ""}>{t.name}</span>
               <span className="flex gap-1">
                 <Button variant="ghost" size="icon" aria-label={`Rename ${t.name}`} onClick={() => setEdit({ ...t })}><Pencil /></Button>
@@ -902,7 +902,7 @@ function ExpenseCategoriesCard() {
           {cats.data?.map((c) => (
             <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 p-2">
               <span className={c.archived ? "text-muted-foreground line-through" : ""}>{c.name}</span>
-              <span className="flex items-center gap-1">
+              <span className="flex flex-wrap items-center gap-1">
                 <label className="mr-2 flex items-center gap-1.5 text-xs text-muted-foreground">
                   <input type="checkbox" className="size-4 accent-primary" checked={c.shared} onChange={() => save({ ...c, shared: !c.shared })} />
                   Shared
