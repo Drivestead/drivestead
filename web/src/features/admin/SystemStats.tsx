@@ -72,7 +72,7 @@ export function SystemTab() {
           <RefreshCw className={q.isFetching ? "size-4 animate-spin" : "size-4"} /> Refresh
         </Button>
       </div>
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid gap-x-10 gap-y-4 md:grid-cols-2">
         <Section
           title="Records"
           rows={[

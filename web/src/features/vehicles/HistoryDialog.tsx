@@ -34,7 +34,7 @@ export function HistoryButton({ v }: { v: Vehicle }) {
 
   return (
     <>
-      <Button variant="outline" onClick={() => { setErr(null); setOpen(true); }}><FileDown /> History PDF</Button>
+      <Button variant="outline" aria-label="History PDF" className="max-sm:px-3" onClick={() => { setErr(null); setOpen(true); }}><FileDown /> <span><span className="max-sm:hidden">History </span>PDF</span></Button>
       <Dialog open={open} onClose={() => setOpen(false)} title="Maintenance history PDF">
         <div className="grid gap-3">
           <p className="text-sm text-muted-foreground">

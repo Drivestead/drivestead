@@ -19,6 +19,13 @@ async function precache() {
   const html = await res.text();
   const assets = [...html.matchAll(/(?:src|href)="(?:\.\/|\/)?((?:[^"]*\/)?assets\/[^"]+)"/g)].map((m) => m[1]);
   if (assets.length) await c.addAll(assets).catch(() => { /* best effort */ });
+  // The stylesheet names the fonts, which the page only asks for once it has text to show.
+  for (const css of assets.filter((a) => a.endsWith(".css"))) {
+    const sheet = await c.match(css);
+    const fonts = sheet ? [...(await sheet.text()).matchAll(/url\(["']?(?:\.\/)?([^"')]+\.woff2)["']?\)/g)].map((m) => m[1]) : [];
+    const dir = css.slice(0, css.lastIndexOf("/") + 1);
+    await c.addAll(fonts.map((f) => dir + f)).catch(() => { /* best effort */ });
+  }
 }
 
 self.addEventListener("install", (event) => {

@@ -1,32 +1,22 @@
-import { APP_NAME } from "@/lib/brand";
 import * as React from "react";
 import { Link } from "react-router";
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { CalendarClock, Car, FileWarning, Fuel, Gauge, TrendingUp, Wallet } from "lucide-react";
+import { Car } from "lucide-react";
+import { APP_NAME } from "@/lib/brand";
 import { useDashboard, useDocuments, useReminders, useVehicles } from "@/lib/queries";
-import { civilDate, distanceLabel, economyLabel, money, moneyAmount, num, vehicleTitle, volumeLabel } from "@/lib/format";
+import { economyLabel, moneyAmount, num, vehicleTitle } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import type { Dashboard, Reminder } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select } from "@/components/ui/input";
-import { StatusBadge, dueText } from "@/features/reminders/status";
-import { expectedDate, nextService } from "@/features/reminders/schedule";
-import { DocIcon, ExpiryBadge, docTitle } from "@/features/documents/shared";
 import { EmptyState, ErrorBox, Loading, PageHeader } from "@/components/ui/misc";
-
-function Stat({ icon: Icon, label, value, sub }: { icon: React.ElementType; label: string; value: React.ReactNode; sub?: React.ReactNode }) {
-  return (
-    <Card>
-      <CardContent className="pt-4">
-        <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-          <Icon className="size-4" /> {label}
-        </div>
-        <div className="mt-1 text-2xl font-bold tabular-nums">{value}</div>
-        {sub && <div className="text-xs text-muted-foreground">{sub}</div>}
-      </CardContent>
-    </Card>
-  );
-}
+import { DueFacts } from "@/features/reminders/DueFacts";
+import { StatusBadge, dueText } from "@/features/reminders/status";
+import { nextService } from "@/features/reminders/schedule";
+import { DocIcon, ExpiryBadge, docTitle } from "@/features/documents/shared";
+import { Garage } from "./Garage";
+import { YearSpend } from "./YearSpend";
 
 const monthLabel = (m: string) => {
   const [y, mo] = m.split("-").map(Number);
@@ -37,6 +27,8 @@ export function DashboardPage() {
   const vehicles = useVehicles();
   const [vid, setVid] = React.useState<number | undefined>();
   const dash = useDashboard(vid);
+  // The vehicle filter is for the money. The band and what needs doing cover every vehicle.
+  const all = useDashboard();
 
   if (vehicles.isLoading) return <Loading />;
   if (!vehicles.data?.length) {
@@ -49,32 +41,99 @@ export function DashboardPage() {
       </>
     );
   }
+  const error = dash.error ?? all.error;
   return (
     <>
-      <PageHeader
-        title="Dashboard"
-        actions={
-          <Select aria-label="Vehicle filter" className="w-56" value={vid ?? ""} onChange={(e) => setVid(e.target.value ? Number(e.target.value) : undefined)}>
-            <option value="">All vehicles</option>
-            {vehicles.data.map((v) => <option key={v.id} value={v.id}>{vehicleTitle(v)}</option>)}
-          </Select>
-        }
-      />
-      {dash.isLoading ? <Loading /> : dash.error ? <ErrorBox error={dash.error} /> : dash.data && <DashboardBody d={dash.data} vehicleId={vid} />}
+      <h1 className="sr-only">Home</h1>
+      {all.data && <Garage vehicles={vehicles.data} d={all.data} />}
+      {error ? <ErrorBox error={error} /> : !dash.data || !all.data ? <Loading /> : (
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-10">
+          <Attention reminders={all.data.reminders} />
+          <YearSpend d={dash.data} filter={
+            <Select aria-label="Vehicle filter" className="w-56 max-w-full" value={vid ?? ""} onChange={(e) => setVid(e.target.value ? Number(e.target.value) : undefined)}>
+              <option value="">All vehicles</option>
+              {vehicles.data.map((v) => <option key={v.id} value={v.id}>{vehicleTitle(v)}</option>)}
+            </Select>
+          } />
+          <Charts d={dash.data} />
+        </div>
+      )}
     </>
   );
 }
 
-function DashboardBody({ d, vehicleId }: { d: Dashboard; vehicleId?: number }) {
+const panelLink = "-mx-2 rounded-md px-2 py-2 hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring";
+
+/** What needs doing, in the one filled panel: the next service, others that are due, and papers about to expire. */
+function Attention({ reminders: due }: { reminders: Reminder[] }) {
   const vehicles = useVehicles();
   const reminders = useReminders();
+  const documents = useDocuments();
   const active = new Set(vehicles.data?.filter((v) => !v.archived).map((v) => v.id));
-  const next = nextService((reminders.data ?? []).filter((r) =>
-    vehicleId === undefined ? active.has(r.vehicle_id) : r.vehicle_id === vehicleId));
-  // The next service has its own tile, so don't list it a second time below.
-  const attention = d.reminders.filter((r) => r.id !== next?.id);
+  const next = nextService((reminders.data ?? []).filter((r) => active.has(r.vehicle_id)));
+  // The next service comes first, so don't list it a second time.
+  const others = due.filter((r) => r.id !== next?.id).slice(0, 5);
+  const rank = { overdue: 0, due: 1, upcoming: 2, ok: 3 } as const;
+  const expiring = (documents.data ?? [])
+    .filter((x) => x.status !== "ok")
+    .sort((a, b) => rank[a.status] - rank[b.status] || (a.days_remaining ?? 0) - (b.days_remaining ?? 0))
+    .slice(0, 5);
+  if (!next && !others.length && !expiring.length) return null;
+  const service = !!next || others.length > 0;
+  return (
+    <div className={cn("grid gap-x-12 gap-y-3 rounded-lg bg-muted px-4 py-2 md:px-5 md:py-3", service && expiring.length > 0 && "lg:grid-cols-2")}>
+      {service && (
+        <section>
+          <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-3">
+            <h2 className="text-lg font-semibold">{next ? "Next service" : "Service needed"}</h2>
+            <Link to="/service" className="inline-flex min-h-11 items-center text-sm font-medium underline underline-offset-4">View all</Link>
+          </div>
+          {next && (
+            <Link to={`/vehicles/${next.vehicle_id}?tab=schedule`} className={cn(panelLink, "grid gap-2")}>
+              <span className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
+                <span className="min-w-0">
+                  <span className="block font-semibold wrap-anywhere">{next.title}</span>
+                  <span className="block text-sm text-muted-foreground">{next.vehicle_name}</span>
+                </span>
+                <StatusBadge status={next.status} estimated={next.status_estimated} />
+              </span>
+              <DueFacts r={next} />
+            </Link>
+          )}
+          {others.map((r) => (
+            <Link key={r.id} to={`/vehicles/${r.vehicle_id}?tab=schedule`} className={cn(panelLink, "flex flex-wrap items-center justify-between gap-x-3 gap-y-1")}>
+              <span className="min-w-0">
+                <span className="block font-medium wrap-anywhere">{r.title}</span>
+                <span className="block text-sm text-muted-foreground">{r.vehicle_name}, {dueText(r)}</span>
+              </span>
+              <StatusBadge status={r.status} estimated={r.status_estimated} />
+            </Link>
+          ))}
+        </section>
+      )}
+      {expiring.length > 0 && (
+        <section>
+          <h2 className="flex min-h-11 items-center text-lg font-semibold">Documents expiring</h2>
+          {expiring.map((x) => (
+            <Link key={x.id} to={`/vehicles/${x.vehicle_id}?tab=documents`} className={cn(panelLink, "flex flex-wrap items-center justify-between gap-x-3 gap-y-1")}>
+              <span className="flex min-w-0 flex-1 basis-32 items-center gap-2">
+                <DocIcon type={x.doc_type} className="size-4 shrink-0 text-muted-foreground" />
+                <span className="min-w-0">
+                  <span className="block truncate font-medium">{docTitle(x)}</span>
+                  <span className="block truncate text-sm text-muted-foreground">{x.vehicle_name}</span>
+                </span>
+              </span>
+              <ExpiryBadge status={x.status} days={x.days_remaining} expires={x.expires_on} />
+            </Link>
+          ))}
+        </section>
+      )}
+    </div>
+  );
+}
+
+function Charts({ d }: { d: Dashboard }) {
   const cur = d.units.currency;
-  const dl = distanceLabel(d.units.distance);
   const el = economyLabel(d.units.economy);
   const [showTable, setShowTable] = React.useState(false);
   const months = d.months.map((m) => ({
@@ -90,54 +149,7 @@ function DashboardBody({ d, vehicleId }: { d: Dashboard; vehicleId?: number }) {
   const fmt = (v: number) => moneyAmount(v, cur, 0);
 
   return (
-    <div className="grid gap-4">
-      {next && <NextService r={next} />}
-
-      {attention.length > 0 && (
-        <Card className="border-warning/60">
-          <CardHeader className="flex-row items-center justify-between">
-            <CardTitle className="flex items-center gap-2"><CalendarClock className="size-5" /> Service needed</CardTitle>
-            <Button variant="link" asChild size="sm"><Link to="/service">View all</Link></Button>
-          </CardHeader>
-          <CardContent className="grid gap-2">
-            {attention.slice(0, 5).map((r) => (
-              <Link key={r.id} to={`/vehicles/${r.vehicle_id}?tab=schedule`} className="flex items-center justify-between gap-2 rounded-md border p-3 hover:bg-accent">
-                <div>
-                  <div className="font-medium">{r.title}</div>
-                  <div className="text-xs text-muted-foreground">{r.vehicle_name} · {dueText(r)}</div>
-                </div>
-                <StatusBadge status={r.status} estimated={r.status_estimated} />
-              </Link>
-            ))}
-          </CardContent>
-        </Card>
-      )}
-
-      <ExpiringDocuments vehicleId={vehicleId} />
-
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat icon={Wallet} label={`Cost per ${dl} (${d.ytd.year})`}
-          value={d.ytd.cost_per_distance != null ? `${d.ytd.cost_estimated ? "~" : ""}${moneyAmount(d.ytd.cost_per_distance, cur, 3)}` : "—"}
-          sub={d.ytd.fuel_cost_per_distance != null
-            ? `Fuel only ${moneyAmount(d.ytd.fuel_cost_per_distance, cur, 3)}${d.ytd.cost_estimated ? " · estimate" : ""}`
-            : d.ytd.no_fuel ? `No fuel logged in ${d.ytd.year}` : "Fuel, service and other expenses"} />
-        <Stat icon={Fuel} label={`Fuel spend ${d.ytd.year}`} value={money(d.ytd.fuel_cents, cur)}
-          sub={`${d.ytd.fill_ups} fill-ups · ${num(d.ytd.volume, 1)} ${volumeLabel(d.units.volume)}`} />
-        <Stat icon={Gauge} label={`Average ${el}`} value={num(d.overall_economy, 1)}
-          sub={d.ytd.avg_price_per_unit ? `Avg price ${moneyAmount(d.ytd.avg_price_per_unit, cur, 3)}/${volumeLabel(d.units.volume)}` : undefined} />
-        <Stat icon={TrendingUp} label={`Total spend ${d.ytd.year}`} value={money(d.ytd.total_cents, cur)}
-          sub={`Fuel ${money(d.ytd.fuel_cents, cur)} · Service ${money(d.ytd.service_cents, cur)} · Other ${money(d.ytd.expense_cents, cur)} · Upgrades ${money(d.ytd.upgrade_cents, cur)}`} />
-      </div>
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat icon={Car} label={`Driven ${d.ytd.year}`} value={`${d.ytd.distance_estimated ? "~" : ""}${num(d.ytd.distance)} ${dl}`}
-          sub={d.ytd.distance_estimated ? "Estimate from readings before and after Jan 1" : undefined} />
-        {d.vehicles.slice(0, 3).map((v) => (
-          <Stat key={v.vehicle_id} icon={Gauge} label={v.access === "owner" ? v.name : `${v.name} (shared)`}
-            value={`${num(v.last_economy, 1)} ${el}`}
-            sub={`Avg ${num(v.avg_economy, 1)} · ${v.total_cost_per_distance != null ? moneyAmount(v.total_cost_per_distance, cur, 3) + "/" + dl : "—"}`} />
-        ))}
-      </div>
-
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
       <Card>
         <CardHeader className="flex-row items-center justify-between">
           <CardTitle>Monthly cost (last 12 months)</CardTitle>
@@ -178,7 +190,7 @@ function DashboardBody({ d, vehicleId }: { d: Dashboard; vehicleId?: number }) {
                       cursor={{ fill: "var(--muted)" }}
                       formatter={(v) => fmt(Number(v))}
                       labelFormatter={(_, p) => (p?.[0]?.payload?.month as string) ?? ""}
-                      contentStyle={{ background: "var(--card)", border: "1px solid var(--border)", borderRadius: 8, color: "var(--foreground)" }}
+                      contentStyle={{ background: "var(--card)", border: "1px solid var(--border)", borderRadius: 6, color: "var(--foreground)" }}
                     />
                     <Bar dataKey="fuel" name="Fuel" stackId="a" fill="var(--chart-1)" stroke="var(--card)" strokeWidth={2} maxBarSize={36} />
                     <Bar dataKey="service" name="Service" stackId="a" fill="var(--chart-2)" stroke="var(--card)" strokeWidth={2} maxBarSize={36} />
@@ -205,9 +217,9 @@ function DashboardBody({ d, vehicleId }: { d: Dashboard; vehicleId?: number }) {
                   <Tooltip
                     formatter={(v) => `${num(Number(v), 1)} ${el}`}
                     labelFormatter={(_, p) => (p?.[0]?.payload?.month as string) ?? ""}
-                    contentStyle={{ background: "var(--card)", border: "1px solid var(--border)", borderRadius: 8, color: "var(--foreground)" }}
+                    contentStyle={{ background: "var(--card)", border: "1px solid var(--border)", borderRadius: 6, color: "var(--foreground)" }}
                   />
-                  <Line type="monotone" dataKey="economy" name={el} stroke="var(--chart-1)" strokeWidth={2} connectNulls
+                  <Line type="linear" dataKey="economy" name={el} stroke="var(--chart-1)" strokeWidth={2} connectNulls
                     dot={{ r: 4, fill: "var(--chart-1)", stroke: "var(--card)", strokeWidth: 2 }} activeDot={{ r: 6 }} />
                 </LineChart>
               </ResponsiveContainer>
@@ -216,70 +228,5 @@ function DashboardBody({ d, vehicleId }: { d: Dashboard; vehicleId?: number }) {
         </Card>
       )}
     </div>
-  );
-}
-
-/** The most urgent scheduled service: what, at what mileage and roughly when. */
-function NextService({ r }: { r: Reminder }) {
-  const when = expectedDate(r);
-  return (
-    <Card>
-      <CardHeader className="flex-row items-center justify-between">
-        <CardTitle className="flex items-center gap-2"><CalendarClock className="size-5" /> Next service</CardTitle>
-        <Button variant="link" asChild size="sm"><Link to="/service">View all</Link></Button>
-      </CardHeader>
-      <CardContent>
-        <Link to={`/vehicles/${r.vehicle_id}?tab=schedule`} className="grid gap-2 rounded-md border p-3 hover:bg-accent">
-          <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0">
-              <div className="break-words font-semibold">{r.title}</div>
-              <div className="text-xs text-muted-foreground">{r.vehicle_name}</div>
-            </div>
-            <StatusBadge status={r.status} estimated={r.status_estimated} />
-          </div>
-          <dl className="grid grid-cols-2 gap-3">
-            <div>
-              <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Due at</dt>
-              <dd className="text-lg font-bold tabular-nums">
-                {r.due_mode !== "date" && r.due_odometer != null ? `${num(r.due_odometer)} ${r.odometer_unit}` : "—"}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{when?.estimated ? "Estimated date" : "Due date"}</dt>
-              <dd className="text-lg font-bold tabular-nums">{when ? civilDate(when.date) : "—"}</dd>
-            </div>
-          </dl>
-        </Link>
-      </CardContent>
-    </Card>
-  );
-}
-
-/** Documents that are expiring soon or have expired (hidden when none). */
-function ExpiringDocuments({ vehicleId }: { vehicleId?: number }) {
-  const docs = useDocuments();
-  const rank = { overdue: 0, due: 1, upcoming: 2, ok: 3 } as const;
-  const items = (docs.data ?? [])
-    .filter((x) => x.status !== "ok" && (vehicleId === undefined || x.vehicle_id === vehicleId))
-    .sort((a, b) => rank[a.status] - rank[b.status] || (a.days_remaining ?? 0) - (b.days_remaining ?? 0));
-  if (items.length === 0) return null;
-  return (
-    <Card className="border-warning/60">
-      <CardHeader><CardTitle className="flex items-center gap-2"><FileWarning className="size-5" /> Documents expiring</CardTitle></CardHeader>
-      <CardContent className="grid gap-2">
-        {items.slice(0, 5).map((x) => (
-          <Link key={x.id} to={`/vehicles/${x.vehicle_id}?tab=documents`} className="flex items-center justify-between gap-2 rounded-md border p-3 hover:bg-accent">
-            <div className="flex min-w-0 items-center gap-2">
-              <DocIcon type={x.doc_type} className="size-4 shrink-0 text-muted-foreground" />
-              <div className="min-w-0">
-                <div className="truncate font-medium">{docTitle(x)}</div>
-                <div className="truncate text-xs text-muted-foreground">{x.vehicle_name}</div>
-              </div>
-            </div>
-            <ExpiryBadge status={x.status} days={x.days_remaining} expires={x.expires_on} />
-          </Link>
-        ))}
-      </CardContent>
-    </Card>
   );
 }

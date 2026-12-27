@@ -25,7 +25,7 @@ describe("localExpiry", () => {
 describe("docTitle", () => {
   it("names documents", () => {
     expect(docTitle({ doc_type: "insurance", label: null })).toBe("Insurance card");
-    expect(docTitle({ doc_type: "insurance", label: "Geico" })).toBe("Insurance card · Geico");
+    expect(docTitle({ doc_type: "insurance", label: "Geico" })).toBe("Insurance card, Geico");
     expect(docTitle({ doc_type: "other", label: "Lease" })).toBe("Lease");
   });
 });

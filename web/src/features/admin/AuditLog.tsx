@@ -84,9 +84,9 @@ export function AuditTab() {
       {exportError ? <ErrorBox error={exportError} /> : null}
       {events.error ? <ErrorBox error={events.error} /> : events.isLoading ? <Loading /> : (
         <>
-          <div className="overflow-x-auto rounded-lg border">
+          <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead className="bg-muted/50 text-left text-xs uppercase text-muted-foreground">
+              <thead className="border-b border-foreground/60 text-left text-sm text-muted-foreground">
                 <tr><th className="p-2">Time</th><th className="p-2">Event</th><th className="p-2">User</th><th className="hidden p-2 md:table-cell">IP</th><th className="hidden p-2 md:table-cell">Detail</th></tr>
               </thead>
               <tbody className="divide-y">

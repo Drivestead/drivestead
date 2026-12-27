@@ -50,19 +50,20 @@ type FuelPrices = {
 };
 
 const tick = { fill: "var(--muted-foreground)", fontSize: 12 };
-const tooltipStyle = { background: "var(--card)", border: "1px solid var(--border)", borderRadius: 8, color: "var(--foreground)" };
+const tooltipStyle = { background: "var(--card)", border: "1px solid var(--border)", borderRadius: 6, color: "var(--foreground)" };
 
 export function InsightsPage() {
   const [params, setParams] = useSearchParams();
   const tab: Tab = params.get("tab") === "fuel" ? "fuel" : "year";
   return (
     <>
-      <PageHeader title="Insights" />
-      <Tabs<Tab>
-        value={tab}
-        onChange={(t) => setParams(t === "year" ? {} : { tab: t }, { replace: true })}
-        tabs={[{ value: "year", label: "Year in review" }, { value: "fuel", label: "Fuel prices" }]}
-      />
+      <PageHeader title="Insights" tabs={
+        <Tabs<Tab>
+          value={tab}
+          onChange={(t) => setParams(t === "year" ? {} : { tab: t }, { replace: true })}
+          tabs={[{ value: "year", label: "Year in review" }, { value: "fuel", label: "Fuel prices" }]}
+        />
+      } />
       {tab === "year" ? <YearInReview /> : <Stations />}
     </>
   );
@@ -92,7 +93,7 @@ function YearInReview() {
       </p>
       <Tiles report={d.report} />
       <Months data={d} currency={currency} />
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-x-10 gap-y-4 lg:grid-cols-2">
         <Spending report={d.report} year={d.year} />
         {d.report.vehicles.length > 0 && <ByVehicle report={d.report} />}
       </div>
@@ -110,7 +111,7 @@ function YearInReview() {
                 <li key={i} className="flex items-start justify-between gap-3 py-2">
                   <div className="min-w-0">
                     <div className="font-medium">{r.title}</div>
-                    <div className="text-xs text-muted-foreground">{r.vehicle_name} · {civilDate(r.date)}</div>
+                    <div className="text-xs text-muted-foreground">{r.vehicle_name}, {civilDate(r.date)}</div>
                   </div>
                   <div className="shrink-0 font-medium tabular-nums">{money(r.cost_cents, currency)}</div>
                 </li>
@@ -138,12 +139,12 @@ function Tiles({ report }: { report: ReportResult }) {
   const s = report.total;
   const label = (key: string, fallback: string) => (key === "cost_per_distance" ? `Cost per ${distanceLabel(report.units.distance) === "km" ? "km" : "mile"}` : fallback);
   return (
-    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+    <div className="grid-pair grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
       {metrics.map((m) => (
         <Card key={m.key}>
           <CardContent className="pt-4">
             <div className="text-xs text-muted-foreground">{label(m.key, m.label)}</div>
-            <div className="break-words text-xl font-bold tabular-nums">
+            <div className="break-words text-xl font-semibold tabular-nums">
               {s.estimated?.includes(m.key) && "~"}{formatValue(m.kind, s.values[m.key], report.units)}
             </div>
             <div className="text-xs text-muted-foreground">{comparison(m, s, report.units)}</div>
@@ -205,7 +206,7 @@ function ByVehicle({ report }: { report: ReportResult }) {
         <ul className="grid gap-3">
           {report.vehicles.map((s) => (
             <BarRow key={s.vehicle_id} label={s.name} value={value(s, "total_spend")} percent={barPercent(spend(s), top)}
-              sub={[value(s, "distance"), value(s, "fuel_economy"), value(s, "cost_per_distance")].filter(Boolean).join(" · ")} />
+              sub={[value(s, "distance"), value(s, "fuel_economy"), value(s, "cost_per_distance")].filter(Boolean).join(", ")} />
           ))}
         </ul>
       </CardContent>
@@ -401,8 +402,8 @@ function Stations() {
                         {s.name === d.cheapest && <Badge className="whitespace-nowrap">Usually cheapest</Badge>}
                       </span>
                       <span className="block text-xs text-muted-foreground">
-                        {s.fills} fill-up{s.fills === 1 ? "" : "s"} · last {price(s.last_price)} on {civilDate(s.last_date)}
-                        {s.vs_usual != null && <> · against others {s.vs_usual > 0 ? "+" : ""}{price(s.vs_usual)}</>}
+                        {s.fills} fill-up{s.fills === 1 ? "" : "s"}, last {price(s.last_price)} on {civilDate(s.last_date)}
+                        {s.vs_usual != null && <>, against others {s.vs_usual > 0 ? "+" : ""}{price(s.vs_usual)}</>}
                       </span>
                     </span>
                     <span className="shrink-0 text-right tabular-nums">

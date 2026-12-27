@@ -16,39 +16,37 @@ type Tab = "scheduled" | "warranties";
 export function ServicePage() {
   const [params, setParams] = useSearchParams();
   const tab: Tab = params.get("tab") === "warranties" ? "warranties" : "scheduled";
-  return (
-    <>
-      <Tabs<Tab>
-        value={tab}
-        onChange={(t) => setParams(t === "scheduled" ? {} : { tab: t }, { replace: true })}
-        tabs={[{ value: "scheduled", label: "Scheduled" }, { value: "warranties", label: "Warranties" }]}
-      />
-      {tab === "scheduled" ? <Scheduled /> : (
-        <>
-          <PageHeader title="Warranties" description="What's still covered, on every vehicle. Choose how you're told under Settings, Preferences." />
-          <WarrantiesPanel />
-        </>
-      )}
-    </>
-  );
-}
-
-/** Scheduled services, most urgent first. */
-function Scheduled() {
   const reminders = useReminders();
   const [adding, setAdding] = React.useState(false);
   const [showDone, setShowDone] = React.useState(false);
   const list = (reminders.data ?? []).filter((r) => showDone || !r.completed);
-
   return (
     <>
       <PageHeader
-        title="Scheduled service"
-        description="Due by mileage, date, or whichever comes first. Mileage due dates are estimated from your recent driving. Email alerts follow your thresholds in Settings."
-        actions={<Button onClick={() => setAdding(true)}><Plus /> Schedule service</Button>}
+        title="Service"
+        actions={tab === "scheduled" && <Button onClick={() => setAdding(true)}><Plus /> Schedule service</Button>}
+        tabs={
+          <Tabs<Tab>
+            value={tab}
+            onChange={(t) => setParams(t === "scheduled" ? {} : { tab: t }, { replace: true })}
+            tabs={[{ value: "scheduled", label: "Scheduled" }, { value: "warranties", label: "Warranties" }]}
+          />
+        }
       />
-      <Checkbox className="mb-3" label="Show completed" checked={showDone} onChange={(e) => setShowDone(e.target.checked)} />
-      {reminders.isLoading ? <Loading /> : reminders.error ? <ErrorBox error={reminders.error} /> : <ReminderList reminders={list} showVehicle />}
+      {tab === "warranties" ? (
+        <>
+          <p className="mb-4 text-sm text-muted-foreground">What's still covered, on every vehicle. Choose how you're told under Settings, Preferences.</p>
+          <WarrantiesPanel />
+        </>
+      ) : (
+        <>
+          <p className="mb-2 max-w-3xl text-sm text-muted-foreground">
+            Due by mileage, date, or whichever comes first. Mileage due dates are estimated from your recent driving. Email alerts follow your thresholds in Settings.
+          </p>
+          <Checkbox className="mb-3 min-h-11" label="Show completed" checked={showDone} onChange={(e) => setShowDone(e.target.checked)} />
+          {reminders.isLoading ? <Loading /> : reminders.error ? <ErrorBox error={reminders.error} /> : <ReminderList reminders={list} showVehicle />}
+        </>
+      )}
       <Dialog open={adding} onClose={() => setAdding(false)} title="Schedule service">
         {adding && <ReminderForm onSaved={() => setAdding(false)} />}
       </Dialog>

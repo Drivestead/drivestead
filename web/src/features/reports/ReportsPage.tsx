@@ -43,9 +43,9 @@ export function ReportsPage() {
     <>
       <PageHeader
         title="Reports"
-        description="Pick the figures, vehicles and period, then get them by email on a schedule or on demand."
         actions={<Button disabled={full} title={full ? `Up to ${data.max_reports} reports` : undefined} onClick={() => navigate("/reports/new")}><Plus /> New report</Button>}
       />
+      <p className="mb-4 text-sm text-muted-foreground">Pick the figures, vehicles and period, then get them by email on a schedule or on demand.</p>
       {!data.email_ready && data.email_note && (
         <Notice className="mb-4">{data.email_note} Until then, reports are saved in their history but not emailed.</Notice>
       )}
@@ -87,7 +87,7 @@ function ReportCard({ r, data }: { r: Report; data: ReportsResponse }) {
             <Link to={`/reports/${r.id}`} className="font-semibold hover:underline">{r.name}</Link>
             <StatusBadge status={r.last_status} />
           </div>
-          <p className="text-sm text-muted-foreground">{periodText(r)} · {vehicles} · {scheduleText(r)}</p>
+          <p className="text-sm text-muted-foreground">{periodText(r)}, {vehicles}, {scheduleText(r)}</p>
           <p className="mt-1 truncate text-sm">{metrics.join(", ")}</p>
           {r.next_run_at && <p className="mt-1 text-xs text-muted-foreground">Next send: {zonedDateTime(r.next_run_at, data.timezone)}</p>}
           {msg && <p role="status" className={`mt-2 text-sm ${msg.error ? "text-destructive" : "text-success"}`}>{msg.text}</p>}

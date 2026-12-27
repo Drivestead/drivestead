@@ -50,7 +50,23 @@ async function signIn(p, who) {
   await p.getByLabel("Username").fill(who.name);
   await p.getByLabel("Password", { exact: true }).fill(who.password);
   await p.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(p.getByRole("button", { name: "Sign out" })).toBeVisible();
+  await expectSignedIn(p);
+}
+
+/** Phones keep "Sign out" and the less used pages in the header's menu. @param {import("@playwright/test").Page} p */
+async function openMenu(p) {
+  if (phone) await p.locator('summary[aria-label="Menu"]').click();
+}
+
+/** @param {import("@playwright/test").Page} p */
+async function expectSignedIn(p) {
+  await expect(phone ? p.locator('summary[aria-label="Menu"]') : p.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
+}
+
+/** @param {import("@playwright/test").Page} p */
+async function signOut(p) {
+  await openMenu(p);
+  await p.getByRole("button", { name: "Sign out", exact: true }).click();
 }
 
 /** The current code for an authenticator-app secret (RFC 6238). @param {string} secret */
@@ -91,7 +107,8 @@ test.afterEach(async ({}, info) => {
   problems = [];
   expect(seen, "script errors, CSP violations or server errors").toEqual([]);
   if (phone && info.status === "passed") {
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    // Not innerWidth: a phone's layout viewport grows with content that is too wide.
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.screen.width);
     expect(overflow, `page scrolls sideways at ${new URL(page.url()).pathname}`).toBeLessThanOrEqual(1);
   }
 });
@@ -105,11 +122,11 @@ test("first-run setup creates the admin", async () => {
   await page.getByLabel("Password", { exact: true }).fill(admin.password);
   await page.getByLabel("Confirm password").fill(admin.password);
   await page.getByRole("button", { name: "Create admin account" }).click();
-  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+  await expectSignedIn(page);
 });
 
 test("sign out, wrong password, sign in", async () => {
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await signOut(page);
   await expect(page.getByLabel("Username")).toBeVisible();
   await page.getByLabel("Username").fill(admin.name);
   await page.getByLabel("Password", { exact: true }).fill("definitely not the password");
@@ -156,11 +173,16 @@ test("log two fill-ups and see the economy", async () => {
   for (const [odometer, volume] of [["1000", "10"], ["1300", "10"]]) {
     await page.goto(`/fuel/new?vehicle=${sharedId}`);
     await page.getByLabel(/^Odometer/).fill(odometer);
-    await page.getByLabel(/^Volume \(/).fill(volume);
+    await page.getByLabel(/^Gallons/).fill(volume);
     await page.getByLabel(/^Price per/).fill("3.50");
-    await page.getByRole("button", { name: "Save fill-up" }).click();
+    await page.getByRole("button", { name: /^Save fill-up/ }).click();
     await expect(page).toHaveURL(new RegExp(`/vehicles/${sharedId}`));
   }
+  // The newest fill-up can be opened from the log, on either size.
+  await openVehicle("Fuel");
+  await page.getByRole("button", { name: /^Edit fill-up/ }).filter({ visible: true }).first().click();
+  await expect(dialog().getByLabel(/^Odometer/)).toHaveValue("1300");
+  await dialog().getByRole("button", { name: "Close" }).click();
   await openVehicle("Overview");
   // 300 miles on 10 gallons.
   await expect(page.getByText("30.0").first()).toBeVisible();
@@ -175,6 +197,26 @@ test("log a service", async () => {
   await dialog().getByRole("button", { name: "Log service" }).click();
   await expect(dialog()).toBeHidden();
   await expect(page.getByText("$45.00").first()).toBeVisible();
+});
+
+test("the menu: light or dark, Escape, and the way to other pages", async () => {
+  test.skip(!phone, "phones only");
+  await page.goto("/");
+  await openMenu(page);
+  const theme = page.getByRole("button", { name: /^Light or dark/ });
+  await expect(theme).toContainText("Automatic");
+  await theme.click();
+  await theme.click();
+  await expect(theme).toContainText("Dark");
+  await expect(page.locator("html")).toHaveClass(/dark/);
+  await theme.click();
+  await expect(theme).toContainText("Automatic");
+  await page.keyboard.press("Escape");
+  await expect(theme).toBeHidden();
+  await openMenu(page);
+  await page.getByRole("link", { name: "Insights", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Insights" })).toBeVisible();
+  await expect(theme).toBeHidden();
 });
 
 test("upload a vehicle photo", async () => {
@@ -225,6 +267,8 @@ test("the second user sees only the shared vehicle and no admin pages", async ({
     await expect(p.getByText(SHARED).first()).toBeVisible();
     await expect(p.getByText(PRIVATE)).toHaveCount(0);
     // exact: a shared vehicle's card names its owner, "e2e-admin".
+    await openMenu(p);
+    await expect(p.getByRole("link", { name: "Reports", exact: true })).toBeVisible();
     await expect(p.getByRole("link", { name: "Admin", exact: true })).toHaveCount(0);
 
     await p.goto("/admin");
@@ -285,10 +329,10 @@ test("reverse proxy check page", async () => {
 test("insights: year in review and fuel prices", async () => {
   await page.goto(`/fuel/new?vehicle=${sharedId}`);
   await page.getByLabel(/^Odometer/).fill("1600");
-  await page.getByLabel(/^Volume \(/).fill("10");
+  await page.getByLabel(/^Gallons/).fill("10");
   await page.getByLabel(/^Price per/).fill("3.40");
   await page.getByLabel(/^Station/).fill("E2E Fuel Stop");
-  await page.getByRole("button", { name: "Save fill-up" }).click();
+  await page.getByRole("button", { name: /^Save fill-up/ }).click();
   await expect(page).toHaveURL(new RegExp(`/vehicles/${sharedId}`));
 
   await page.goto("/insights");
@@ -381,9 +425,9 @@ test("add a passkey and sign in with it", async () => {
   await expect(page.getByText("Passkey added.")).toBeVisible();
   await expect(page.getByText("E2E key", { exact: true })).toBeVisible();
 
-  await page.getByRole("button", { name: "Sign out", exact: true }).click();
+  await signOut(page);
   await page.getByRole("button", { name: "Sign in with a passkey" }).click();
-  await expect(page.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
+  await expectSignedIn(page);
 
   await page.goto("/settings");
   await tab("Security").click();
@@ -420,7 +464,7 @@ test("sign out other devices and remove a passkey, with the password", async ({ 
     await expect(page.getByText(/^Signed out \d+ other session/)).toBeVisible();
     // Only the admin's own sessions end.
     await p.reload();
-    await expect(p.getByRole("button", { name: "Sign out" })).toBeVisible();
+    await expectSignedIn(p);
   } finally {
     await other.close();
   }
@@ -431,7 +475,7 @@ test("the main pages load", async () => {
     await page.goto(path);
     await expect(page.getByRole("heading").first()).toBeVisible();
     if (phone) {
-      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.screen.width);
       expect(overflow, `page scrolls sideways at ${path}`).toBeLessThanOrEqual(1);
     }
   }

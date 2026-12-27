@@ -242,7 +242,7 @@ export function DocumentFiles({ doc, onChange, initialFailed = [] }: {
       <div className="flex flex-wrap items-center gap-2">
         <FilePickers disabled={busy || room <= 0} onPick={add} />
         {busy && <Spinner />}
-        <span className="text-xs text-muted-foreground">{doc.files.length}/{MAX_FILES} files · photo or PDF</span>
+        <span className="text-xs text-muted-foreground">{doc.files.length}/{MAX_FILES} files, photo or PDF</span>
       </div>
       {leftOut && <p className="text-xs text-muted-foreground" role="status">{tooMany}</p>}
       <ErrorBox error={err} />

@@ -4,6 +4,12 @@ import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import App from "./App";
 import { applyTheme } from "@/components/layout/theme";
+import "@fontsource/barlow/latin-400.css";
+import "@fontsource/barlow/latin-500.css";
+import "@fontsource/barlow/latin-600.css";
+import "@fontsource/barlow/latin-ext-400.css";
+import "@fontsource/barlow/latin-ext-500.css";
+import "@fontsource/barlow/latin-ext-600.css";
 import "./index.css";
 
 applyTheme();

@@ -36,28 +36,28 @@ function VehicleGrid({ vehicles }: { vehicles: Vehicle[] }) {
   return (
     // auto-rows-fr makes every row as tall as the tallest one, so tiles stay the
     // same size when a long name or details line wraps.
-    <div className="grid auto-rows-fr gap-3 sm:grid-cols-2 lg:grid-cols-3">
+    <div className="grid auto-rows-fr gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
       {vehicles.map((v) => {
         const faded = v.archived && "opacity-60";
         return (
-          <Link key={v.id} to={`/vehicles/${v.id}`} className="flex">
-            <Card className="w-full overflow-hidden transition-shadow hover:shadow-md">
+          <Link key={v.id} to={`/vehicles/${v.id}`} className="flex rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring">
+            <div className="group w-full">
               <div className="relative">
-                <Thumb v={v} className={cn("aspect-[16/9]", faded)} iconClassName="size-12" />
+                <Thumb v={v} className={cn("aspect-[16/9] rounded-lg", faded)} iconClassName="size-12" />
                 {/* Badges sit on the photo so they don't squeeze the name. They
                     are not faded with an archived tile, to stay readable. */}
-                <div className="absolute inset-x-2 top-2 flex flex-col items-end gap-1 [&>*]:shadow [&>*]:ring-1 [&>*]:ring-border">
+                <div className="absolute inset-x-2 top-2 flex flex-col items-end gap-1 [&>*]:ring-1 [&>*]:ring-border">
                   {v.archived && <Badge variant="secondary">Archived</Badge>}
                   <SharedBadge v={v} />
                 </div>
               </div>
-              <div className={cn("p-3 wrap-anywhere", faded)}>
-                <div className="font-semibold">{vehicleTitle(v)}</div>
+              <div className={cn("pt-2 wrap-anywhere", faded)}>
+                <div className="text-lg font-semibold leading-tight group-hover:underline">{vehicleTitle(v)}</div>
                 <div className="text-sm text-muted-foreground">
-                  {v.plate ? `${v.plate} · ` : ""}{odometerText(v)}
+                  {v.plate ? `${v.plate}, ` : ""}{odometerText(v)}
                 </div>
               </div>
-            </Card>
+            </div>
           </Link>
         );
       })}
@@ -73,7 +73,7 @@ function VehicleList({ vehicles }: { vehicles: Vehicle[] }) {
   const econUnit = dash.data ? economyLabel(dash.data.units.economy) : "";
 
   return (
-    <Card className="overflow-hidden">
+    <Card>
       <ul className="divide-y">
         {vehicles.map((v) => {
           const avg = econ.get(v.id);
@@ -83,7 +83,7 @@ function VehicleList({ vehicles }: { vehicles: Vehicle[] }) {
               <Link
                 to={`/vehicles/${v.id}`}
                 className={cn(
-                  "flex items-center gap-3 px-3 py-2.5 transition-colors hover:bg-accent/60 focus-visible:bg-accent/60 focus-visible:outline-none",
+                  "flex items-center -mx-2 gap-3 rounded-md px-2 py-2.5 transition-colors hover:bg-accent/60 focus-visible:outline-2 focus-visible:outline-ring",
                   v.archived && "opacity-60",
                 )}
               >
@@ -98,8 +98,8 @@ function VehicleList({ vehicles }: { vehicles: Vehicle[] }) {
                   <div className="truncate text-sm text-muted-foreground">
                     {v.plate && <span>{v.plate}</span>}
                     <span className="sm:hidden">
-                      {v.plate ? " · " : ""}{odometerText(v)}{avg != null ? ` · ${avgText}` : ""}
-                      {v.access !== "owner" && ` · ${v.access === "log" ? "Shared, can log" : "Shared, view only"}`}
+                      {v.plate ? ", " : ""}{odometerText(v)}{avg != null ? `, ${avgText}` : ""}
+                      {v.access !== "owner" && `, ${v.access === "log" ? "Shared, can log" : "Shared, view only"}`}
                     </span>
                     {!v.plate && <span className="hidden sm:inline">No plate</span>}
                   </div>

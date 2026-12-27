@@ -26,65 +26,74 @@
   --color-chart-2: var(--chart-2);
   --color-chart-3: var(--chart-3);
   --color-chart-4: var(--chart-4);
+  --font-sans: Barlow, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  /* Barlow runs small, so the two small sizes are a step up from the defaults. */
+  --text-xs: 0.875rem;
+  --text-xs--line-height: 1.2rem;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.35rem;
+  --font-weight-bold: 600;
   --radius-lg: 0.75rem;
   --radius-md: 0.5rem;
   --radius-sm: 0.375rem;
 }
 
 :root {
-  --background: oklch(0.985 0.003 247);
-  --foreground: oklch(0.21 0.02 257);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.21 0.02 257);
-  --muted: oklch(0.955 0.006 247);
-  --muted-foreground: oklch(0.50 0.02 257);
+  --background: #ffffff;
+  --foreground: #14181f;
+  --card: #ffffff;
+  --card-foreground: #14181f;
+  --muted: #eff2f5;
+  --muted-foreground: #525c69;
   --primary: #14181f;
-  --primary-foreground: oklch(0.99 0 0);
-  --secondary: oklch(0.95 0.01 247);
-  --secondary-foreground: oklch(0.25 0.02 257);
-  --accent: oklch(0.93 0.008 257);
-  --accent-foreground: oklch(0.21 0.02 257);
-  --destructive: oklch(0.58 0.21 27);
-  --destructive-foreground: oklch(0.99 0 0);
-  --warning: oklch(0.75 0.15 75);
-  --success: oklch(0.60 0.14 155);
-  --border: oklch(0.91 0.008 247);
-  --input: oklch(0.88 0.01 247);
+  --primary-foreground: #ffffff;
+  --secondary: #e6ebf0;
+  --secondary-foreground: #14181f;
+  --accent: #e6ebf0;
+  --accent-foreground: #14181f;
+  --destructive: #b3261e;
+  --destructive-foreground: #ffffff;
+  --warning: #8a5200;
+  --success: #1b7048;
+  --border: #d5dce3;
+  --input: #7d8894;
   --ring: #14181f;
-  /* Validated categorical slots 1-4 (dataviz reference palette, light). */
-  --chart-1: #257de0;
-  --chart-2: #f47230;
-  --chart-3: #00b894;
-  --chart-4: #f2a600;
+  /* Ink and two blues for fuel, service and upgrades, ochre for the rest.
+     Neighbours differ in lightness, not only in hue. */
+  --chart-1: #14181f;
+  --chart-2: #2f628f;
+  --chart-3: #7596b3;
+  --chart-4: #c08a2e;
   /* The period being compared against: recedes next to chart-1. */
   --chart-previous: #c5c9d1;
   color-scheme: light;
 }
 
+/* Also used for the ink band at the top of every screen, in both themes. */
 .dark {
-  --background: oklch(0.16 0.015 257);
-  --foreground: oklch(0.95 0.005 247);
-  --card: oklch(0.21 0.018 257);
-  --card-foreground: oklch(0.95 0.005 247);
-  --muted: oklch(0.26 0.018 257);
-  --muted-foreground: oklch(0.70 0.015 257);
-  --primary: oklch(0.93 0.005 247);
-  --primary-foreground: oklch(0.16 0.02 257);
-  --secondary: oklch(0.27 0.018 257);
-  --secondary-foreground: oklch(0.95 0.005 247);
-  --accent: oklch(0.31 0.02 257);
-  --accent-foreground: oklch(0.97 0.003 247);
-  --destructive: oklch(0.65 0.20 27);
-  --destructive-foreground: oklch(0.99 0 0);
-  --warning: oklch(0.80 0.14 80);
-  --success: oklch(0.70 0.14 155);
-  --border: oklch(0.30 0.018 257);
-  --input: oklch(0.34 0.018 257);
-  --ring: oklch(0.93 0.005 247);
-  --chart-1: #338ced;
-  --chart-2: #e76624;
-  --chart-3: #00a888;
-  --chart-4: #d28e05;
+  --background: #0c0f13;
+  --foreground: #f2f5f7;
+  --card: #14181f;
+  --card-foreground: #f2f5f7;
+  --muted: #1f252e;
+  --muted-foreground: #aab5c1;
+  --primary: #f2f5f7;
+  --primary-foreground: #14181f;
+  --secondary: #2a323d;
+  --secondary-foreground: #f2f5f7;
+  --accent: #2a323d;
+  --accent-foreground: #f2f5f7;
+  --destructive: #ff8a7d;
+  --destructive-foreground: #14181f;
+  --warning: #eab765;
+  --success: #6fcf9d;
+  --border: #303946;
+  --input: #76828f;
+  --ring: #f2f5f7;
+  --chart-1: #f2f5f7;
+  --chart-2: #6ea3d1;
+  --chart-3: #4a6d8d;
+  --chart-4: #d6a640;
   --chart-previous: #4a4d55;
   color-scheme: dark;
 }
@@ -94,7 +103,7 @@
   html { -webkit-text-size-adjust: 100%; }
   body {
     @apply bg-background text-foreground antialiased;
-    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font-size: 1.0625rem;
   }
   /* Large tap targets on touch devices. */
   @media (pointer: coarse) {
@@ -121,3 +130,41 @@
 }
 
 .pb-safe { padding-bottom: max(env(safe-area-inset-bottom), 0.5rem); }
+
+/* The ink band: the header and the panel that continues it. The background is
+   carried to the window's edges by a clipped shadow, which adds no width, so
+   the page can't scroll sideways and content lines up with the page below. */
+.band { background-color: #1b212a; color: var(--foreground); }
+:root:not(.dark) .band { background-color: #14181f; }
+.band-bleed { box-shadow: 0 0 0 100vmax #1b212a; clip-path: inset(0 -100vmax); }
+:root:not(.dark) .band-bleed { box-shadow: 0 0 0 100vmax #14181f; }
+
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+
+/* Chart tooltips repeat the series color as text, which can be too faint. */
+.recharts-tooltip-item { color: inherit !important; }
+
+/* The fill-up form is used one-handed at the pump: large figures, large targets. */
+.fill-up input:is(#odometer, #trip_distance, #volume, #price_per_unit, #total_cost) {
+  height: 3.5rem;
+  font-size: 1.625rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.fill-up input::placeholder { font-weight: 500; }
+/* Keeps a focused field clear of the pinned Save button. */
+.fill-up :is(input, select, textarea, summary, button) { scroll-margin-bottom: 9rem; }
+
+/* Two side by side, or one when enlarged text leaves no room for two. */
+@utility grid-pair { grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); }
+
+/* A page made of sections: the first one follows the ink band, so it needs no rule. */
+.sections > .section:first-child,
+.sections > :first-child > .section:first-child { border-top-width: 0; }
+.sections > .section:first-child > :first-child,
+.sections > :first-child > .section:first-child > :first-child { padding-top: 0; }
+@media (min-width: 48rem) {
+  .sections-2 > .section:nth-child(2) { border-top-width: 0; }
+  .sections-2 > .section:nth-child(2) > :first-child { padding-top: 0; }
+}

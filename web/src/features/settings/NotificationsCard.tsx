@@ -175,7 +175,7 @@ export function NotificationsCard() {
                         {s.id === here?.id && <Badge className="shrink-0 whitespace-nowrap">This device</Badge>}
                       </div>
                       <div className="text-xs text-muted-foreground">
-                        Added {date(s.created_at)} · {s.last_success_at ? `last sent ${dateTime(s.last_success_at)}` : "nothing sent yet"}
+                        Added {date(s.created_at)}, {s.last_success_at ? `last sent ${dateTime(s.last_success_at)}` : "nothing sent yet"}
                       </div>
                     </div>
                     <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => test(s)}>Send test</Button>

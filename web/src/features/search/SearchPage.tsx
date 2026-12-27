@@ -4,7 +4,6 @@ import { Link, useSearchParams } from "react-router";
 import { Bell, Car, FileText, Fuel, Receipt, Search, ShieldCheck, Sparkles, Wrench } from "lucide-react";
 import { get } from "@/lib/api";
 import { civilDate } from "@/lib/format";
-import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { EmptyState, ErrorBox, Loading, PageHeader } from "@/components/ui/misc";
 
@@ -82,24 +81,22 @@ export function SearchPage() {
                 ? `Showing the newest ${results.length} of ${search.data!.total} matches. Add a word to narrow it down.`
                 : `${results.length} ${results.length === 1 ? "match" : "matches"}`}
             </p>
-            <ul className="grid gap-2">
+            <ul className="divide-y border-t">
               {results.map((r) => {
                 const k = KINDS[r.type];
                 return (
                   <li key={`${r.type}-${r.id}`}>
-                    <Card>
                       <Link to={`/vehicles/${r.vehicle_id}${k.tab === "overview" ? "" : `?tab=${k.tab}`}`}
-                        className="flex gap-3 rounded-lg p-3 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                        className="flex -mx-2 gap-3 rounded-md px-2 py-3 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                         <k.icon className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
                         <span className="min-w-0 break-words">
                           <span className="block font-medium">{r.title}</span>
                           <span className="block text-sm text-muted-foreground">
-                            {[k.label, r.type !== "vehicle" && r.vehicle_name, r.date && civilDate(r.date)].filter(Boolean).join(" · ")}
+                            {[k.label, r.type !== "vehicle" && r.vehicle_name, r.date && civilDate(r.date)].filter(Boolean).join(", ")}
                           </span>
                           {r.detail && <span className="block text-sm">{r.detail}</span>}
                         </span>
                       </Link>
-                    </Card>
                   </li>
                 );
               })}

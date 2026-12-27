@@ -1,11 +1,11 @@
 import * as React from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, ArrowDown, ArrowUp, ArrowUpDown, CalendarClock, CheckCircle2, Eye, Fuel, Pencil, Plus, Receipt, Repeat, Trash2, Users, Wrench, Zap } from "lucide-react";
+import { AlertTriangle, ArrowDown, ArrowUp, ArrowUpDown, CalendarClock, CheckCircle2, Eye, Fuel, Pencil, Plus, Receipt, Trash2, Users, Wrench, Zap } from "lucide-react";
 import { apiUrl, del, post } from "@/lib/api";
 import { dataKeys, useExpenses, useFuel, useReminders, useService, useUpgrades, useVehicle } from "@/lib/queries";
 import {
-  civilDate, date, dateTime, distanceLabel, economyLabel, money, moneyAmount, num, todayISO, vehicleTitle, volumeLabel,
+  civilDate, dateTime, distanceLabel, economyLabel, money, moneyAmount, num, todayISO, vehicleTitle, volumeLabel,
 } from "@/lib/format";
 import type { Expense, ExpenseRecurrence, FuelLog, LoggedBy, Part, Reminder, ServiceRecord, Upgrade, Vehicle } from "@/lib/types";
 import { loadFuelSort, nextSort, saveFuelSort, sortFuel, withTrip, type FuelSort, type FuelSortKey } from "@/lib/fuelSort";
@@ -16,15 +16,17 @@ import { ServiceForm } from "@/features/service/ServiceForm";
 import { EntryViews } from "./EntryViews";
 import { UpgradeForm } from "@/features/upgrades/UpgradeForm";
 import { useViewMode, ViewToggle } from "@/components/ui/view-toggle";
+import { EconomyStrip, PhoneFuelLog } from "./FuelLogViews";
 import { ReminderForm } from "@/features/reminders/ReminderForm";
+import { DueFacts } from "@/features/reminders/DueFacts";
 import { ReminderCard } from "@/features/reminders/ReminderCard";
-import { byUrgency, groupByVehicle } from "@/features/reminders/schedule";
+import { byUrgency, groupByVehicle, nextService } from "@/features/reminders/schedule";
 import { ExpenseForm, RecurrenceForm, intervalLabel } from "@/features/expenses/ExpenseForm";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, useConfirm } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Badge, EmptyState, ErrorBox, Field, Loading, Notice, PageHeader, Tabs } from "@/components/ui/misc";
+import { Badge, Band, EmptyState, ErrorBox, Field, Loading, Notice, Tabs } from "@/components/ui/misc";
 import { Attachments } from "./Attachments";
 import { useRecordWarranties, WarrantiesPanel } from "@/features/warranties/Warranties";
 import { DocumentsTab } from "@/features/documents/DocumentsTab";
@@ -60,7 +62,7 @@ export function SharedBadge({ v }: { v: Pick<Vehicle, "access" | "owner_username
   return (
     <Badge variant="secondary" className="gap-1" title={v.access === "log" ? "You can log fill-ups, service and shared expenses" : "View only"}>
       {v.access === "log" ? <Users className="size-3" /> : <Eye className="size-3" />}
-      {v.owner_username ? `Shared by ${v.owner_username} · ` : "Shared · "}
+      {v.owner_username ? `Shared by ${v.owner_username}, ` : "Shared, "}
       {v.access === "log" ? "Can log" : "View only"}
     </Badge>
   );
@@ -91,6 +93,7 @@ function useDelete(onError: (e: unknown) => void) {
 export function VehicleDetailPage() {
   const id = Number(useParams().id);
   const vehicle = useVehicle(id);
+  const next = nextService(useReminders(id).data ?? []);
   const [params, setParams] = useSearchParams();
   const tab = (TABS.some((t) => t.value === params.get("tab")) ? params.get("tab") : "overview") as Tab;
   const [saved, setSaved] = React.useState(params.get("saved") === "1");
@@ -131,24 +134,55 @@ export function VehicleDetailPage() {
 
   return (
     <>
-      <BackLink to="/vehicles">Vehicles</BackLink>
-      <PageHeader
-        title={vehicleTitle(v)}
-        description={
-          <>
-            {v.plate ? `${v.plate} · ` : ""}
-            {v.current_odometer ? `${num(v.current_odometer)} ${distanceLabel(v.odometer_unit)}` : "No odometer readings yet"}
-            {v.archived && <Badge variant="secondary" className="ml-2">Archived</Badge>}
-            {v.access !== "owner" && <span className="ml-2 inline-block"><SharedBadge v={v} /></span>}
-          </>
-        }
-        actions={
-          <>
-            {canLog(v) && <Button asChild><Link to={`/fuel/new?vehicle=${v.id}`}><Fuel /> Add fill-up</Link></Button>}
-            {v.access === "owner" && <Button variant="outline" onClick={() => setEditing(true)}><Pencil /> Edit</Button>}
-          </>
-        }
-      />
+      <Band>
+        <div className="max-md:-mb-2"><BackLink to="/vehicles">Vehicles</BackLink></div>
+        <div className="grid gap-4 pb-2 md:grid-cols-[minmax(0,1fr)_20rem] md:items-end md:gap-10 md:pb-6">
+          {/* The buttons sit beside the name, and wrap under it only when the text is enlarged. */}
+          <div className="flex flex-wrap items-center gap-3 md:gap-x-10">
+            <div className="min-w-0 flex-[1_1_8.5rem] md:flex-[0_1_auto]">
+              <h1 className="text-[1.625rem] font-semibold leading-[1.1] wrap-anywhere md:text-5xl">{`${v.make} ${v.model}`.trim() || vehicleTitle(v)}</h1>
+              <p className="mt-1 text-muted-foreground tabular-nums md:text-lg">
+                {[
+                  [v.year, v.trim].filter(Boolean).join(" "),
+                  v.current_odometer ? `${num(v.current_odometer)} ${distanceLabel(v.odometer_unit)}` : "No odometer readings yet",
+                  v.plate,
+                ].filter(Boolean).join(", ")}
+              </p>
+              {(v.archived || v.access !== "owner") && (
+                <p className="mt-1 flex flex-wrap gap-2">
+                  {v.archived && <Badge variant="secondary">Archived</Badge>}
+                  <SharedBadge v={v} />
+                </p>
+              )}
+            </div>
+            <div className="flex shrink-0 gap-2">
+              {canLog(v) && (
+                <Button asChild className="min-h-11 max-md:px-3">
+                  <Link to={`/fuel/new?vehicle=${v.id}`} aria-label="Add fill-up">
+                    <span className="max-[374px]:hidden">Add fill-up</span>
+                    <span className="min-[375px]:hidden">Fill-up</span>
+                  </Link>
+                </Button>
+              )}
+              {v.access === "owner" && (
+                <Button variant="outline" aria-label="Edit vehicle" title="Edit vehicle" className="min-h-11 max-md:w-11 max-md:px-0" onClick={() => setEditing(true)}>
+                  <Pencil className="md:hidden" /><span className="max-md:hidden">Edit</span>
+                </Button>
+              )}
+            </div>
+          </div>
+          {next && (
+            <div>
+              <div className="flex items-baseline justify-between gap-4">
+                <span className="min-w-0 font-semibold wrap-anywhere">{next.title}</span>
+                <StatusBadge status={next.status} estimated={next.status_estimated} />
+              </div>
+              <DueFacts r={next} />
+            </div>
+          )}
+        </div>
+        <Tabs tabs={TABS} value={tab} onChange={setTab} />
+      </Band>
       {saved && <Notice className="mb-4 border-success/40 bg-success/10"><CheckCircle2 className="mr-2 inline size-4 text-success" />Saved.</Notice>}
       {receiptFailed && (
         <Notice className="mb-4 border-warning/60 bg-warning/10">
@@ -158,7 +192,6 @@ export function VehicleDetailPage() {
         </Notice>
       )}
       <ErrorBox error={err} />
-      <Tabs tabs={TABS} value={tab} onChange={setTab} />
       {tab === "overview" && <Overview v={v} onTab={setTab} />}
       {tab === "fuel" && <FuelTab v={v} />}
       {tab === "service" && <ServiceTab v={v} />}
@@ -200,10 +233,10 @@ function Overview({ v, onTab }: { v: Vehicle; onTab: (t: Tab) => void }) {
     : null;
 
   return (
-    <div className="grid gap-4 md:grid-cols-2">
+    <div className="sections sections-2 grid grid-cols-1 gap-x-10 gap-y-3 md:grid-cols-2">
       <Card>
         <CardHeader><CardTitle>Fuel economy</CardTitle></CardHeader>
-        <CardContent className="grid grid-cols-2 gap-3 text-sm">
+        <CardContent className="grid-pair grid gap-3 text-sm sm:grid-cols-2">
           <Metric label={`Last (${econ})`} value={num(s?.last, 1)} />
           <Metric label={`Average (${econ})`} value={num(s?.average, 1)} />
           <Metric label="Best" value={num(s?.best, 1)} />
@@ -214,12 +247,12 @@ function Overview({ v, onTab }: { v: Vehicle; onTab: (t: Tab) => void }) {
       </Card>
       <Card>
         <CardHeader><CardTitle>Spending (all time)</CardTitle></CardHeader>
-        <CardContent className="grid grid-cols-2 gap-3 text-sm">
+        <CardContent className="grid-pair grid gap-3 text-sm sm:grid-cols-2">
           <Metric label="Fuel" value={money(totalFuel, user.currency)} />
           <Metric label="Service" value={money(totalService, user.currency)} />
           <Metric label="Upgrades" value={money(totalUpgrades, user.currency)} />
           <Metric label="Other expenses" value={money(totalOther, user.currency)} />
-          <div className="col-span-2 flex items-baseline justify-between gap-2 border-y py-2">
+          <div className="col-span-full flex items-baseline justify-between gap-2 border-y py-2">
             <span className="font-medium">Total</span>
             <span className="text-xl font-semibold tabular-nums">{money(allSpent, user.currency)}</span>
           </div>
@@ -279,7 +312,7 @@ function Overview({ v, onTab }: { v: Vehicle; onTab: (t: Tab) => void }) {
 function Metric({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div>
-      <div className="text-xs text-muted-foreground">{label}</div>
+      <div className="text-sm text-muted-foreground">{label}</div>
       <div className="text-lg font-semibold tabular-nums">{value}</div>
     </div>
   );
@@ -294,10 +327,9 @@ function SortTh({ col, sort, onSort, right, className = "", children }: {
   return (
     <th className={`${className} ${right ? "text-right" : ""}`} aria-sort={active ? (sort.dir === "asc" ? "ascending" : "descending") : undefined}>
       <button type="button" onClick={() => onSort(col)}
-        className={`inline-flex min-h-11 items-center gap-1 px-2 uppercase max-sm:gap-0.5 max-sm:px-1.5 ${right ? "flex-row-reverse text-right" : "text-left"} ${active ? "text-foreground" : "hover:text-foreground"}`}>
+        className={`inline-flex min-h-11 items-center gap-1 px-2 font-medium ${right ? "flex-row-reverse text-right" : "text-left"} ${active ? "text-foreground" : "hover:text-foreground"}`}>
         {children}
-        {/* On a phone only the sorted column shows an arrow, so the table fits. */}
-        <Icon className={`size-3 shrink-0 ${active ? "" : "opacity-40 max-sm:hidden"}`} aria-hidden />
+        <Icon className={`size-3 shrink-0 ${active ? "" : "opacity-40"}`} aria-hidden />
       </button>
     </th>
   );
@@ -313,11 +345,11 @@ function FuelTab({ v }: { v: Vehicle }) {
   if (fuel.isLoading) return <Loading />;
   if (fuel.error) return <ErrorBox error={fuel.error} />;
   const logs = sortFuel(withTrip(fuel.data?.logs ?? []), sort);
-  const onSort = (k: FuelSortKey) => {
-    const next = nextSort(sort, k);
-    setSort(next);
-    saveFuelSort(next);
+  const applySort = (s: FuelSort) => {
+    setSort(s);
+    saveFuelSort(s);
   };
+  const onSort = (k: FuelSortKey) => applySort(nextSort(sort, k));
   const econ = economyLabel(fuel.data!.economy_unit);
   // Readings and trips are stored in the vehicle's unit.
   const dist = distanceLabel(v.odometer_unit);
@@ -330,58 +362,61 @@ function FuelTab({ v }: { v: Vehicle }) {
           {canLog(v) && <Button asChild className="mt-2"><Link to={`/fuel/new?vehicle=${v.id}`}>Log a fill-up</Link></Button>}
         </EmptyState>
       ) : (
-        <div className="overflow-x-auto rounded-lg border">
-          <table className="w-full text-sm">
-            <thead className="bg-muted/50 text-left text-xs uppercase text-muted-foreground">
-              <tr>
-                <SortTh col="date" sort={sort} onSort={onSort}>Date</SortTh>
-                <SortTh col="odometer" sort={sort} onSort={onSort} right>Odometer ({dist})</SortTh>
-                <SortTh col="trip" sort={sort} onSort={onSort} right className="hidden sm:table-cell">Trip ({dist})</SortTh>
-                <SortTh col="economy" sort={sort} onSort={onSort} right>{econ}</SortTh>
-                <SortTh col="total" sort={sort} onSort={onSort} right>Total</SortTh>
-                <SortTh col="volume" sort={sort} onSort={onSort} right className="hidden sm:table-cell">Volume</SortTh>
-                <SortTh col="station" sort={sort} onSort={onSort} className="hidden md:table-cell">Station / grade</SortTh>
-                <th className="p-2"><span className="sr-only">Actions</span></th>
-              </tr>
-            </thead>
-            <tbody className="divide-y">
-              {logs.map((l) => (
-                <tr key={l.id}>
-                  <td className="p-2 whitespace-nowrap">
-                    <span className="sm:hidden">{date(l.filled_at)}</span><span className="hidden sm:inline">{dateTime(l.filled_at)}</span>
-                    {!!l.receipts?.length && (
-                      <a href={apiUrl(`api/attachments/${l.receipts[0].id}/file`)} target="_blank" rel="noreferrer"
-                        className="ml-1 inline-block align-middle text-muted-foreground" aria-label="View receipt">
-                        <Receipt className="size-3.5" aria-hidden />
-                      </a>
-                    )}
-                    <span className="block"><LoggedByNote r={l} /></span>
-                  </td>
-                  <td className="p-2 text-right tabular-nums">
-                    {/* A phone has one column for both, to keep the table narrow. */}
-                    <span className="max-sm:hidden">{l.odometer != null ? num(l.odometer) : "—"}</span>
-                    <span className="sm:hidden">{l.odometer != null ? num(l.odometer) : l.trip != null ? `trip ${num(l.trip, 1)}` : "—"}</span>
-                  </td>
-                  <td className="hidden p-2 text-right tabular-nums sm:table-cell">{l.trip != null ? num(l.trip, 1) : "—"}</td>
-                  <td className="p-2 text-right font-medium tabular-nums">
-                    {num(l.economy, 1)}
-                    {!l.is_full && <Badge variant="secondary" className="ml-1">partial</Badge>}
-                    {l.missed_previous && <Badge variant="warning" className="ml-1">missed</Badge>}
-                  </td>
-                  <td className="p-2 text-right tabular-nums">{money(l.total_cost_cents, user.currency)}</td>
-                  <td className="hidden p-2 text-right tabular-nums sm:table-cell">{num(l.volume, 2)} {volumeLabel(l.volume_unit)}</td>
-                  <td className="hidden p-2 text-muted-foreground md:table-cell">{[l.station, l.fuel_grade].filter(Boolean).join(" · ") || "—"}</td>
-                  <td className="p-2 text-right whitespace-nowrap">
-                    {l.can_edit && <>
-                      <Button variant="ghost" size="icon" aria-label="Edit fill-up" onClick={() => setEdit(l)}><Pencil /></Button>
-                      <Button variant="ghost" size="icon" aria-label="Delete fill-up" className="hidden sm:inline-flex" onClick={() => remove(`api/fuel/${l.id}`, "fill-up")}><Trash2 /></Button>
-                    </>}
-                  </td>
+        <>
+          <EconomyStrip logs={logs} average={fuel.data!.summary?.average} unit={econ} />
+          <PhoneFuelLog logs={logs} sort={sort} onSort={applySort} unit={econ} distance={dist} currency={user.currency}
+            onEdit={setEdit} note={(l) => <LoggedByNote r={l} />} />
+          <div className="overflow-x-auto max-sm:hidden">
+            <table className="w-full text-sm">
+              <thead className="border-b border-foreground/60 text-left text-sm text-muted-foreground">
+                <tr>
+                  <SortTh col="date" sort={sort} onSort={onSort}>Date</SortTh>
+                  <SortTh col="odometer" sort={sort} onSort={onSort} right>Odometer ({dist})</SortTh>
+                  <SortTh col="trip" sort={sort} onSort={onSort} right>Trip ({dist})</SortTh>
+                  <SortTh col="economy" sort={sort} onSort={onSort} right>{econ}</SortTh>
+                  <SortTh col="total" sort={sort} onSort={onSort} right>Total</SortTh>
+                  <SortTh col="volume" sort={sort} onSort={onSort} right>Volume</SortTh>
+                  <SortTh col="station" sort={sort} onSort={onSort} className="hidden md:table-cell">Station / grade</SortTh>
+                  <th className="p-2"><span className="sr-only">Actions</span></th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody className="divide-y">
+                {logs.map((l) => (
+                  <tr key={l.id}>
+                    <td className="p-2 whitespace-nowrap">
+                      {dateTime(l.filled_at)}
+                      {!!l.receipts?.length && (
+                        <a href={apiUrl(`api/attachments/${l.receipts[0].id}/file`)} target="_blank" rel="noreferrer"
+                          className="ml-1 inline-block align-middle text-muted-foreground" aria-label="View receipt">
+                          <Receipt className="size-3.5" aria-hidden />
+                        </a>
+                      )}
+                      <span className="block"><LoggedByNote r={l} /></span>
+                    </td>
+                    <td className="p-2 text-right tabular-nums">
+                      {l.odometer != null ? num(l.odometer) : "—"}
+                    </td>
+                    <td className="p-2 text-right tabular-nums">{l.trip != null ? num(l.trip, 1) : "—"}</td>
+                    <td className="p-2 text-right font-medium tabular-nums">
+                      {num(l.economy, 1)}
+                      {!l.is_full && <Badge variant="secondary" className="ml-1">partial</Badge>}
+                      {l.missed_previous && <Badge variant="warning" className="ml-1">missed</Badge>}
+                    </td>
+                    <td className="p-2 text-right tabular-nums">{money(l.total_cost_cents, user.currency)}</td>
+                    <td className="p-2 text-right tabular-nums">{num(l.volume, 2)} {volumeLabel(l.volume_unit)}</td>
+                    <td className="hidden p-2 text-muted-foreground md:table-cell">{[l.station, l.fuel_grade].filter(Boolean).join(", ") || "—"}</td>
+                    <td className="p-2 text-right whitespace-nowrap">
+                      {l.can_edit && <>
+                        <Button variant="ghost" size="icon" aria-label="Edit fill-up" onClick={() => setEdit(l)}><Pencil /></Button>
+                        <Button variant="ghost" size="icon" aria-label="Delete fill-up" onClick={() => remove(`api/fuel/${l.id}`, "fill-up")}><Trash2 /></Button>
+                      </>}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
       <p className="mt-2 text-xs text-muted-foreground">
         Economy is calculated between full fill-ups. Partial fills count toward the next full one; a missed fill breaks the chain.
@@ -403,7 +438,7 @@ function FuelTab({ v }: { v: Vehicle }) {
 const partText = (p: Part, currency: string) =>
   `${p.quantity > 1 ? `${p.quantity}× ` : ""}${p.name}` +
   `${p.brand ? ` (${p.brand})` : ""}${p.part_number ? ` #${p.part_number}` : ""}` +
-  `${p.unit_cost_cents != null ? ` · ${money(p.unit_cost_cents, currency)}` : ""}`;
+  `${p.unit_cost_cents != null ? `, ${money(p.unit_cost_cents, currency)}` : ""}`;
 
 function ServiceTab({ v }: { v: Vehicle }) {
   const user = useUser();
@@ -433,10 +468,10 @@ function ServiceTab({ v }: { v: Vehicle }) {
     key: r.id,
     title: r.type_name,
     details: [
-      civilDate(r.service_date),
-      r.odometer != null && `${num(r.odometer)} ${distanceLabel(v.odometer_unit)}`,
+      // "at" keeps the year and the mileage apart.
+      civilDate(r.service_date) + (r.odometer != null ? ` at ${num(r.odometer)} ${distanceLabel(v.odometer_unit)}` : ""),
       r.performed_by === "diy" ? "DIY" : r.shop_name || "Shop",
-    ].filter(Boolean).join(" · "),
+    ].filter(Boolean).join(", "),
     note: <><LoggedByNote r={r} />{warranty.lines(r.id)}</>,
     body: (
       <>
@@ -450,7 +485,7 @@ function ServiceTab({ v }: { v: Vehicle }) {
         {r.notes && <p className="mt-2 whitespace-pre-wrap text-sm">{r.notes}</p>}
       </>
     ),
-    summary: [...r.parts.map((p) => p.name), r.notes].filter(Boolean).join(" · "),
+    summary: [...r.parts.map((p) => p.name), r.notes].filter(Boolean).join(", "),
     cost: money(r.cost_cents, user.currency),
     actions: <span className="flex">{r.can_edit && warranty.button(r.id)}{actions(r)}</span>,
   }));
@@ -492,7 +527,7 @@ function ServiceTab({ v }: { v: Vehicle }) {
 const upgradeBadge = { planned: "secondary", installed: "success", removed: "outline" } as const;
 
 const upgradeDetails = (u: Upgrade) =>
-  [u.category, u.brand, u.part_number && `#${u.part_number}`].filter(Boolean).join(" · ");
+  [u.category, u.brand, u.part_number && `#${u.part_number}`].filter(Boolean).join(", ");
 
 const upgradeDates = (u: Upgrade) =>
   [
@@ -529,8 +564,8 @@ function UpgradesTab({ v }: { v: Vehicle }) {
   const entries = list.map((u) => ({
     key: u.id,
     title: u.name,
-    badge: <Badge variant={upgradeBadge[u.status]}>{u.status}</Badge>,
-    details: [upgradeDetails(u), upgradeDates(u)].filter(Boolean).join(" · "),
+    badge: <Badge variant={upgradeBadge[u.status]} className="capitalize">{u.status}</Badge>,
+    details: [upgradeDetails(u) && `${upgradeDetails(u)}.`, upgradeDates(u)].filter(Boolean).join(" "),
     note: warranty.lines(u.id),
     cost: money(u.cost_cents, user.currency),
     actions: <span className="flex">{u.can_edit && warranty.button(u.id)}{actions(u)}</span>,
@@ -540,7 +575,7 @@ function UpgradesTab({ v }: { v: Vehicle }) {
     <>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <span className="text-sm text-muted-foreground">Installed total: <strong className="text-foreground">{money(installedCost, user.currency)}</strong></span>
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
           {list.length > 0 && <ViewToggle label="Upgrade layout" view={view} onChange={setView} />}
           {v.access === "owner" && <Button onClick={() => setEdit("new")}><Plus /> Add upgrade</Button>}
         </div>
@@ -604,10 +639,10 @@ function ExpensesTab({ v }: { v: Vehicle }) {
     <>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <span className="text-sm text-muted-foreground">
-          {year}: <strong className="text-foreground">{money(thisYear, user.currency)}</strong>
-          {" · "}All time: <strong className="text-foreground">{money(allTime, user.currency)}</strong>
+          {year}: <strong className="text-foreground">{money(thisYear, user.currency)}</strong>.
+          {" "}All time: <strong className="text-foreground">{money(allTime, user.currency)}</strong>
         </span>
-        {canAdd && <Button onClick={() => setEdit("new")}><Plus /> Add expense</Button>}
+        {canAdd && <Button className="ml-auto" onClick={() => setEdit("new")}><Plus /> Add expense</Button>}
       </div>
       {!owner && (
         <Notice className="mb-3">
@@ -617,16 +652,16 @@ function ExpensesTab({ v }: { v: Vehicle }) {
       <ErrorBox error={err} />
       {owner && list.recurrences.length > 0 && (
         <Card className="mb-3">
-          <CardHeader><CardTitle className="flex items-center gap-2 text-base"><Repeat className="size-4" /> Repeating</CardTitle></CardHeader>
+          <CardHeader><CardTitle>Repeating</CardTitle></CardHeader>
           <CardContent className="pt-0">
             <ul className="divide-y">
               {list.recurrences.map((r) => (
                 <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
                   <span>
                     <span className="font-medium">{r.category_name}</span>
-                    {r.vendor && <span className="text-muted-foreground"> · {r.vendor}</span>}
+                    {r.vendor && <span className="text-muted-foreground">, {r.vendor}</span>}
                     <span className="block text-xs text-muted-foreground">
-                      {intervalLabel(r.interval_months)} · {r.next_date ? `next ${civilDate(r.next_date)}` : `ended ${civilDate(r.end_date)}`}
+                      {intervalLabel(r.interval_months)}, {r.next_date ? `next ${civilDate(r.next_date)}` : `ended ${civilDate(r.end_date)}`}
                     </span>
                   </span>
                   <span className="flex items-center gap-1">
@@ -645,9 +680,9 @@ function ExpensesTab({ v }: { v: Vehicle }) {
           Insurance, registration, tolls, parking, washes and loan payments count toward cost per {distanceLabel(user.distance_unit)}.
         </EmptyState>
       ) : (
-        <div className="overflow-x-auto rounded-lg border">
+        <div className="overflow-x-auto">
           <table className="w-full text-sm">
-            <thead className="bg-muted/50 text-left text-xs uppercase text-muted-foreground">
+            <thead className="border-b border-foreground/60 text-left text-sm text-muted-foreground">
               <tr>
                 <th className="p-2">Date</th>
                 <th className="p-2">Category</th>
@@ -754,7 +789,7 @@ export function ReminderList({ reminders, showVehicle }: { reminders: Reminder[]
                     {projected && <EstimateNote r={projected} />}
                   </div>
                 )}
-                <div className="grid gap-2 lg:grid-cols-2">
+                <div className="grid gap-x-10 lg:grid-cols-2">
                   {g.items.map((r) => <ReminderCard key={r.id} r={r} actions={actions(r)} />)}
                 </div>
               </section>

@@ -11,7 +11,7 @@ export function ReportView({ result, className }: { result: ReportResult; classN
   return (
     <div className={cn("grid gap-4", className)}>
       <div>
-        <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{result.name || "Untitled report"}</div>
+        <div className="text-sm text-muted-foreground">{result.name || "Untitled report"}</div>
         <div className="text-lg font-semibold">{result.period_label}</div>
         <div className="text-sm text-muted-foreground">
           {civilDate(result.period_start)} to {civilDate(result.period_end)}

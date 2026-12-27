@@ -265,10 +265,10 @@ export function ImportCard() {
               {preview.counts.errors > 0 && <Badge variant="destructive">{preview.counts.errors} can't be read</Badge>}
             </div>}
             {!needsKind && <p className="text-xs text-muted-foreground">
-              Read as {sourceLabel[preview.detected.source]} · dates {preview.detected.date_order === "dmy" ? "day/month" : "month/day"}
-              {" · "}decimal {preview.detected.decimal === "comma" ? "comma" : "dot"} · volume {
+              Read as {sourceLabel[preview.detected.source]}, dates {preview.detected.date_order === "dmy" ? "day/month" : "month/day"}
+              {", "}decimal {preview.detected.decimal === "comma" ? "comma" : "dot"}, volume {
                 ({ gal_us: "US gallons", gal_uk: "UK gallons", l: "liters" } as Record<string, string>)[preview.detected.volume_unit] ?? preview.detected.volume_unit
-              } · distance {({ mi: "miles", km: "km" } as Record<string, string>)[preview.detected.distance_unit] ?? "the vehicle's unit"}. Change these under Formats and options.
+              }, distance {({ mi: "miles", km: "km" } as Record<string, string>)[preview.detected.distance_unit] ?? "the vehicle's unit"}. Change these under Formats and options.
             </p>}
             {(preview.warnings ?? []).map((w) => <Notice key={w} className="border-warning/50 bg-warning/10">{w}</Notice>)}
 
@@ -304,7 +304,7 @@ export function ImportCard() {
                   {f.kind !== "unsupported" && f.kind !== "skip" && (
                     <p className="mt-1 text-xs text-muted-foreground">
                       Columns used: {f.columns.map((c) => `${c.header} → ${c.field.replace(/_/g, " ")}`).join(", ")}
-                      {f.unmapped && f.unmapped.length > 0 && <> · ignored: {f.unmapped.join(", ")}</>}
+                      {f.unmapped && f.unmapped.length > 0 && <>, ignored: {f.unmapped.join(", ")}</>}
                     </p>
                   )}
                 </li>
@@ -367,9 +367,9 @@ export function ImportCard() {
                   <div>
                     <div className="font-medium break-all">{b.file_name} <span className="font-normal text-muted-foreground">from {sourceLabel[b.source] ?? b.source}</span></div>
                     <div className="text-xs text-muted-foreground">
-                      {dateTime(b.created_at)} · {b.fuel} fill-ups, {b.service} service, {b.upgrades} upgrades
+                      {dateTime(b.created_at)}, {b.fuel} fill-ups, {b.service} service, {b.upgrades} upgrades
                       {b.skipped > 0 && `, ${b.skipped} skipped`}
-                      {b.undone_at ? ` · undone ${dateTime(b.undone_at)}` : b.remaining < b.fuel + b.service + b.upgrades ? ` · ${b.remaining} still present` : ""}
+                      {b.undone_at ? `, undone ${dateTime(b.undone_at)}` : b.remaining < b.fuel + b.service + b.upgrades ? `, ${b.remaining} still present` : ""}
                     </div>
                   </div>
                   {!b.undone_at && (

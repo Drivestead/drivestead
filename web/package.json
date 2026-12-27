@@ -13,6 +13,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@fontsource/barlow": "6.0.1",
     "@hookform/resolvers": "7.0.26",
     "@radix-ui/react-slot": "1.5.4",
     "@tanstack/react-query": "5.108.9",

@@ -62,7 +62,7 @@ export function PasskeysCard() {
                   {editing === p.id ? <Rename passkey={p} onDone={() => { setEditing(null); void refresh(); }} />
                     : <div className="truncate font-medium">{p.name}</div>}
                   <div className="text-xs text-muted-foreground">
-                    Added {date(p.created_at)} · {p.last_used_at ? `last used ${dateTime(p.last_used_at)}` : "not used yet"}
+                    Added {date(p.created_at)}, {p.last_used_at ? `last used ${dateTime(p.last_used_at)}` : "not used yet"}
                   </div>
                 </div>
                 {editing !== p.id && (

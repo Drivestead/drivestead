@@ -48,9 +48,9 @@ export function SetupPage() {
   const e = formState.errors;
   return (
     <AuthLayout>
-      <Card>
+      <Card className="border-0">
         <CardHeader>
-          <CardTitle>Create the admin account</CardTitle>
+          <CardTitle className="text-2xl">Create the admin account</CardTitle>
           <CardDescription>
             This is a new installation. The setup token is printed once in the container log
             (<code className="text-xs">docker logs vet</code>, line “FIRST-RUN SETUP”).

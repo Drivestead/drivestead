@@ -6,6 +6,9 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ### Changed
 
+- A new look for every page, in light and dark: large odometer and economy figures in a dark band at the top, the next service and expiring documents in one panel, and plain sections instead of boxes. The typeface is Barlow, served by the app itself.
+- On phones and tablets, Insights, Reports, Admin, light or dark, and Sign out are in the menu at the top right.
+- The fuel log on phones groups fill-ups by month. The fill-up form has larger fields, one-tap vehicle and station buttons, and a Save button that stays in reach.
 - A vehicle's **Spending (all time)** card now includes upgrades (installed and removed, not planned) and shows a total. The purchase price stays separate.
 
 ## [0.2.0] - 2026-12-25

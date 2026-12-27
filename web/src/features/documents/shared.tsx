@@ -34,7 +34,7 @@ export function DocIcon({ type, className }: { type: DocumentType; className?: s
 /** "Insurance card" or "Other: Lease agreement" style title. */
 export function docTitle(d: Pick<VehicleDocument, "doc_type" | "label">): string {
   if (d.doc_type === "other" && d.label) return d.label;
-  return d.label ? `${typeLabel[d.doc_type]} · ${d.label}` : typeLabel[d.doc_type];
+  return d.label ? `${typeLabel[d.doc_type]}, ${d.label}` : typeLabel[d.doc_type];
 }
 
 /**

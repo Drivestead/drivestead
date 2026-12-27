@@ -23,15 +23,22 @@ function parseFragment(): Record<string, string> {
   return out;
 }
 
+/** Sign-in and first-run setup: the logo on ink, the form beside it (below it on a phone). */
 export function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex min-h-dvh items-center justify-center bg-muted/40 p-4">
-      <div className="w-full max-w-sm">
-        <Logo className="mx-auto mb-2 h-9" />
-        <p className="mb-6 text-center text-sm text-muted-foreground">{APP_TAGLINE}</p>
-        {children}
-        <LegalNotice className="mt-6 text-center" />
+    <div className="grid min-h-dvh grid-rows-[auto_1fr] lg:grid-cols-[2fr_3fr] lg:grid-rows-1">
+      <div className="dark band flex flex-col justify-end px-6 pb-7 pt-12 lg:justify-center lg:px-14 lg:py-14">
+        <div className="mx-auto w-full max-w-sm">
+          <Logo className="h-9 lg:h-12" />
+          <p className="mt-3 text-lg text-muted-foreground lg:mt-5 lg:text-2xl">{APP_TAGLINE}</p>
+        </div>
       </div>
+      <main className="flex flex-col px-6 pb-8 pt-4 lg:justify-center lg:py-14">
+        <div className="mx-auto w-full max-w-sm">
+          {children}
+          <LegalNotice className="mt-6" />
+        </div>
+      </main>
     </div>
   );
 }
@@ -90,9 +97,9 @@ export function LoginPage() {
 
   return (
     <AuthLayout>
-      <Card>
+      <Card className="border-0">
         <CardHeader>
-          <CardTitle>{mfa ? "Two-factor verification" : "Sign in"}</CardTitle>
+          <CardTitle className="text-2xl">{mfa ? "Two-factor verification" : "Sign in"}</CardTitle>
           {mfa && (
             <CardDescription>
               {mfa.method === "totp" && "Enter the 6-digit code from your authenticator app."}
@@ -139,7 +146,7 @@ export function LoginPage() {
           )}
         </CardContent>
       </Card>
-      <p className="mt-4 text-center text-xs text-muted-foreground">Accounts are created by your administrator.</p>
+      <p className="mt-2 text-sm text-muted-foreground">Accounts are created by your administrator.</p>
     </AuthLayout>
   );
 }

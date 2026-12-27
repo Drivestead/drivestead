@@ -21,7 +21,7 @@ export function EmailPreview({ view }: { view: ReportLayout }) {
           {view.tiles.flat().map((t) => (
             <div key={t.label} className="min-w-0 rounded-lg border p-3">
               <div className="text-xs text-muted-foreground">{t.label}</div>
-              <div className="break-words text-xl font-bold tabular-nums">{t.value}</div>
+              <div className="break-words text-xl font-semibold tabular-nums">{t.value}</div>
               {t.note && <div className="text-xs text-muted-foreground">{t.note}</div>}
             </div>
           ))}
@@ -34,7 +34,7 @@ export function EmailPreview({ view }: { view: ReportLayout }) {
             {view.due.map((d, i) => (
               <li key={i}>
                 {d.badge && (
-                  <span className={cn("mr-2 inline-block rounded px-1.5 py-0.5 text-xs font-bold", d.late ? "bg-destructive/15" : "bg-warning/25")}>
+                  <span className={cn("mr-2 inline-block rounded px-1.5 py-0.5 text-xs font-semibold", d.late ? "bg-destructive/15" : "bg-warning/25")}>
                     {d.badge}
                   </span>
                 )}
@@ -50,7 +50,7 @@ export function EmailPreview({ view }: { view: ReportLayout }) {
           <ol className="flex items-end">
             {c.columns.map((col, i) => (
               <li key={i} className="flex min-w-0 flex-1 flex-col items-center" aria-label={`${col.name}: ${col.full}`}>
-                <span className={cn("whitespace-nowrap pb-1 text-[11px]", col.current ? "font-bold" : "text-muted-foreground")}>{col.label}</span>
+                <span className={cn("whitespace-nowrap pb-1 text-[11px]", col.current ? "font-semibold" : "text-muted-foreground")}>{col.label}</span>
                 <span aria-hidden className="w-[70%] rounded-t"
                   style={{ height: col.height, background: col.current ? "var(--chart-1)" : "var(--chart-previous)" }} />
                 <span aria-hidden className="w-full border-t pt-1 text-center text-[11px] text-muted-foreground">{col.name}</span>

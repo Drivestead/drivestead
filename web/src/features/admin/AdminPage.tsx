@@ -2,7 +2,7 @@ import { APP_NAME } from "@/lib/brand";
 import * as React from "react";
 import { useForm } from "react-hook-form";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, Archive, CalendarClock, Cloud, CloudUpload, Copy, Download, KeyRound, Loader2, Lock, Mail, Plus, RotateCcw, ShieldCheck, Trash2, Upload, UserPlus } from "lucide-react";
+import { AlertTriangle, Archive, CloudUpload, Copy, Download, Loader2, Lock, Plus, RotateCcw, ShieldCheck, Trash2, Upload, UserPlus } from "lucide-react";
 import { api, ApiError, apiUrl, applyFieldErrors, del, ensureStepUp, get, patch, post, put } from "@/lib/api";
 import { bytes, dateTime } from "@/lib/format";
 import type { ApiKey, User } from "@/lib/types";
@@ -38,27 +38,30 @@ export function AdminPage() {
   const sys = useSystem();
   return (
     <StepUpProvider>
-      <PageHeader title="Administration" description={sys.data ? `Version ${sys.data.version}` : undefined} />
-      <Tabs<Tab>
-        value={tab}
-        onChange={setTab}
-        tabs={[
-          { value: "users", label: "Users" },
-          { value: "email", label: "Email (SMTP)" },
-          { value: "api", label: "API Access" },
-          { value: "backup", label: "Backup" },
-          { value: "audit", label: "Audit Log" },
-          { value: "proxy", label: "Reverse Proxy" },
-          { value: "system", label: "System" },
-        ]}
-      />
-      {tab === "users" && <UsersTab />}
-      {tab === "email" && <EmailTab />}
-      {tab === "api" && <ApiTab />}
-      {tab === "backup" && <BackupTab />}
-      {tab === "audit" && <AuditTab />}
-      {tab === "proxy" && <ProxyTab />}
-      {tab === "system" && <SystemTab />}
+      <PageHeader title="Administration" description={sys.data ? `Version ${sys.data.version}` : undefined} tabs={
+        <Tabs<Tab>
+          value={tab}
+          onChange={setTab}
+          tabs={[
+            { value: "users", label: "Users" },
+            { value: "email", label: "Email (SMTP)" },
+            { value: "api", label: "API Access" },
+            { value: "backup", label: "Backup" },
+            { value: "audit", label: "Audit Log" },
+            { value: "proxy", label: "Reverse Proxy" },
+            { value: "system", label: "System" },
+          ]}
+        />
+      } />
+      <div className="sections">
+        {tab === "users" && <UsersTab />}
+        {tab === "email" && <EmailTab />}
+        {tab === "api" && <ApiTab />}
+        {tab === "backup" && <BackupTab />}
+        {tab === "audit" && <AuditTab />}
+        {tab === "proxy" && <ProxyTab />}
+        {tab === "system" && <SystemTab />}
+      </div>
     </StepUpProvider>
   );
 }
@@ -101,9 +104,9 @@ function UsersTab() {
                     {u.id === me.id && <Badge variant="outline">You</Badge>}
                   </div>
                   <div className="text-xs text-muted-foreground">
-                    {u.email ?? "no email"}{u.email && !u.email_verified ? " (unverified)" : ""} · created {dateTime(u.created_at)}
-                    {!u.has_password && " · SSO only"}
-                    {vehicleAccessLabel(u.vehicle_access) && <> · {vehicleAccessLabel(u.vehicle_access)}</>}
+                    {u.email ?? "no email"}{u.email && !u.email_verified ? " (unverified)" : ""}, created {dateTime(u.created_at)}
+                    {!u.has_password && ", SSO only"}
+                    {vehicleAccessLabel(u.vehicle_access) && <>, {vehicleAccessLabel(u.vehicle_access)}</>}
                   </div>
                 </div>
                 <div className="flex flex-wrap gap-1">
@@ -252,7 +255,7 @@ function SMTPForm({ settings }: { settings: SystemSettings["smtp"] }) {
   };
   return (
     <Card>
-      <CardHeader><CardTitle className="flex items-center gap-2"><Mail className="size-5" /> Outgoing email</CardTitle></CardHeader>
+      <CardHeader><CardTitle>Outgoing email</CardTitle></CardHeader>
       <CardContent>
         <form onSubmit={submit} className="grid gap-3" noValidate>
           <p className="text-sm text-muted-foreground">Used for email sign-in codes, address verification and service reminders.</p>
@@ -320,7 +323,7 @@ function ApiTab() {
     <div className="grid gap-4">
       <ErrorBox error={err} />
       <Card>
-        <CardHeader><CardTitle className="flex items-center gap-2"><KeyRound className="size-5" /> External API</CardTitle></CardHeader>
+        <CardHeader><CardTitle>External API</CardTitle></CardHeader>
         <CardContent className="grid gap-3 text-sm">
           <p className="text-muted-foreground">
             Lets other programs (scripts, home automation, AI assistants) read or write data with an API key sent as
@@ -353,8 +356,8 @@ function ApiTab() {
                         {k.revoked_at ? <Badge variant="destructive">Revoked</Badge> : expired ? <Badge variant="secondary">Expired</Badge> : null}
                       </div>
                       <div className="text-xs text-muted-foreground">
-                        <span className="font-mono">vet_{k.prefix}_…</span> · acts as {k.username} · expires {dateTime(k.expires_at)}
-                        {k.last_used_at ? ` · last used ${dateTime(k.last_used_at)}${k.last_used_ip ? ` from ${k.last_used_ip}` : ""}` : " · never used"}
+                        <span className="font-mono">vet_{k.prefix}_…</span>, acts as {k.username}, expires {dateTime(k.expires_at)}
+                        {k.last_used_at ? `, last used ${dateTime(k.last_used_at)}${k.last_used_ip ? ` from ${k.last_used_ip}` : ""}` : ", never used"}
                       </div>
                     </div>
                     {!k.revoked_at && <Button variant="ghost" size="sm" onClick={() => revoke(k)}>Revoke</Button>}
@@ -488,7 +491,7 @@ function LocalBackupsCard({ st }: { st: BackupState }) {
   return (
     <Card>
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
-        <CardTitle className="flex items-center gap-2"><Archive className="size-5" /> Local backups</CardTitle>
+        <CardTitle>Local backups</CardTitle>
         <Button onClick={runNow} disabled={st.running}>
           {st.running ? <Loader2 className="animate-spin" /> : <Archive />} {st.running ? "Backing up…" : "Back up now"}
         </Button>
@@ -712,7 +715,7 @@ function BackupScheduleCard({ st }: { st: BackupState }) {
   const fe = formState.errors;
   return (
     <Card>
-      <CardHeader><CardTitle className="flex items-center gap-2"><CalendarClock className="size-5" /> Schedule and retention</CardTitle></CardHeader>
+      <CardHeader><CardTitle>Schedule and retention</CardTitle></CardHeader>
       <CardContent>
         <form onSubmit={submit} className="grid gap-4 text-sm" noValidate>
           {err && <ErrorBox error={new Error(err)} />}
@@ -889,7 +892,7 @@ function CloudSettings({ st }: { st: CloudState }) {
   const shown = mustShow || (open ?? (!s.keys_set || (s.enabled && !s.passphrase_confirmed)));
   return (
     <Card>
-      <CardHeader><CardTitle className="flex items-center gap-2"><Cloud className="size-5" /> Cloud copies</CardTitle></CardHeader>
+      <CardHeader><CardTitle>Cloud copies</CardTitle></CardHeader>
       <CardContent className="grid gap-4 text-sm">
         <p className="text-muted-foreground">
           Copy each backup to S3-compatible storage (Backblaze B2, Wasabi, AWS S3) after it passes its check, so losing this server doesn't lose the backups.
@@ -934,7 +937,7 @@ function CloudSettings({ st }: { st: CloudState }) {
           <Checkbox label="Copy backups to cloud storage" {...register("enabled")} />
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Endpoint" htmlFor="cl_ep" error={fe.endpoint?.message}
-              hint={PROVIDERS.map((p) => `${p.label}: ${p.endpoint}`).join(" · ")}>
+              hint={PROVIDERS.map((p) => `${p.label}: ${p.endpoint}`).join(", ")}>
               <Input id="cl_ep" autoComplete="off" spellCheck={false} placeholder="s3.us-west-004.backblazeb2.com" {...register("endpoint")} />
             </Field>
             <Field label="Region" htmlFor="cl_region" error={fe.region?.message}>

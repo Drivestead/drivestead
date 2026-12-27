@@ -23,7 +23,7 @@ describe("dueText", () => {
   it("keeps the recorded distance and adds the estimate", () => {
     const r = { distance_remaining: 620, days_remaining: null, odometer_unit: "mi", estimate: est() } as unknown as Reminder;
     const t = dueText(r);
-    expect(t.startsWith("620 mi to go at last reading · due around")).toBe(true);
+    expect(t.startsWith("620 mi to go at last reading, due around")).toBe(true);
     expect(t.endsWith("(est.)")).toBe(true);
   });
 });

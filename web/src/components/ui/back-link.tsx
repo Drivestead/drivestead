@@ -9,7 +9,7 @@ export function BackLink({ to, children }: { to: string; children: React.ReactNo
   return (
     <Link
       to={to}
-      className="-ml-1.5 mb-2 inline-flex items-center gap-0.5 rounded-md py-1 pl-0.5 pr-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11"
+      className="-ml-1.5 inline-flex items-center gap-0.5 rounded-md py-1 pl-0.5 pr-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11"
     >
       <ChevronLeft className="size-4" aria-hidden="true" />
       {children}

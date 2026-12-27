@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { duration, parseDecimal, toCents, centsToInput, vehicleTitle } from "./format";
+import { duration, economyOf, parseDecimal, shortNames, toCents, centsToInput, vehicleTitle } from "./format";
 
 describe("format helpers", () => {
   it("parses decimals with comma or dot", () => {
@@ -23,5 +23,18 @@ describe("format helpers", () => {
     expect(duration(61)).toBe("2 minutes");
     expect(duration(45)).toBe("45 seconds");
     expect(duration(1)).toBe("1 second");
+  });
+  it("shortens vehicle names only while they stay distinct", () => {
+    const civic = (id: number, year: number) => ({ id, year, make: "Honda", model: "Civic", trim: null });
+    const tacoma = { id: 3, year: 2018, make: "Toyota", model: "Tacoma", trim: "SR5" };
+    expect([...shortNames([civic(1, 2020), tacoma]).values()]).toEqual(["Honda Civic", "Toyota Tacoma"]);
+    expect([...shortNames([civic(1, 2020), civic(2, 2012), tacoma]).values()]).toEqual(["2020 Honda Civic", "2012 Honda Civic", "Toyota Tacoma"]);
+  });
+  it("works out fuel economy in each unit", () => {
+    expect(economyOf(300, "mi", 10, "gal_us", "mpg_us")).toBeCloseTo(30);
+    expect(economyOf(500, "km", 40, "l", "l_100km")).toBeCloseTo(8);
+    expect(economyOf(500, "km", 40, "l", "km_l")).toBeCloseTo(12.5);
+    // Mixed units: 100 miles on 5 gallons is 11.76 L/100km.
+    expect(economyOf(100, "mi", 5, "gal_us", "l_100km")).toBeCloseTo(11.76, 2);
   });
 });
