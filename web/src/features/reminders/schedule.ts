@@ -1,11 +1,22 @@
+import { todayISO } from "@/lib/format";
 import type { Reminder } from "@/lib/types";
 
 const rank = { overdue: 0, due: 1, upcoming: 2, ok: 3 } as const;
 
-/** Days until the service is expected: the earlier of the calendar date and the mileage estimate. */
-export function daysUntil(r: Reminder): number | null {
-  const days = [r.days_remaining, r.estimate?.days_remaining].filter((d): d is number => d != null);
+const isRough = (r: Reminder) => r.estimate?.confidence === "low";
+
+/** Days until the service is expected: the earlier of the calendar date and the mileage estimate, unless that is a rough one. */
+function firmDays(r: Reminder): number | null {
+  const days = [r.days_remaining, isRough(r) ? null : r.estimate?.days_remaining].filter((d): d is number => d != null);
   return days.length ? Math.min(...days) : null;
+}
+
+/** The last odometer reading, if a newer one would bring an estimate back or make a rough one better. */
+export function oldReading(r: Reminder): string | null {
+  if (r.completed) return null;
+  if (r.estimate_unavailable === "stale") return r.last_reading_date ?? null;
+  const last = isRough(r) ? r.estimate!.last_reading_date : null;
+  return last && (Date.parse(todayISO()) - Date.parse(last)) / 864e5 > 30 ? last : null;
 }
 
 /** The date to plan around: the mileage estimate when there is one (it is only sent when it comes first). */
@@ -16,12 +27,17 @@ export function expectedDate(r: Reminder): { date: string; days: number; estimat
   return null;
 }
 
-/** Open before completed, worst status first, then soonest, then fewest miles left. */
+/**
+ * Open before completed, worst status first, then soonest, then fewest miles
+ * left. A rough estimate never comes before a real date or a better estimate,
+ * just as it never changes a status.
+ */
 export function byUrgency(a: Reminder, b: Reminder): number {
   const last = Number.MAX_SAFE_INTEGER;
   return Number(a.completed) - Number(b.completed)
     || rank[a.status] - rank[b.status]
-    || (daysUntil(a) ?? last) - (daysUntil(b) ?? last)
+    || (firmDays(a) ?? last) - (firmDays(b) ?? last)
+    || (a.estimate?.days_remaining ?? last) - (b.estimate?.days_remaining ?? last)
     || (a.distance_remaining ?? last) - (b.distance_remaining ?? last);
 }
 

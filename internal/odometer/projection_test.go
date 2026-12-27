@@ -95,7 +95,8 @@ func TestNoEstimate(t *testing.T) {
 		{"no readings", Input{Today: today}, ReasonTooFew},
 		{"one reading", Input{Readings: steady(1, 7, 1, 1000, 30), Today: today}, ReasonTooFew},
 		{"span under two weeks", Input{Readings: steady(3, 6, 1, 1000, 30), Today: today}, ReasonShortHistory},
-		{"last reading over 180 days ago", Input{Readings: steady(30, 7, 181, 1000, 30), Today: today}, ReasonStale},
+		{"last reading over 90 days ago", Input{Readings: steady(30, 7, 91, 1000, 30), Today: today}, ReasonStale},
+		{"one reading, over 90 days ago", Input{Readings: steady(1, 7, 91, 1000, 30), Today: today}, ReasonStale},
 		{"not driven", Input{Readings: steady(10, 7, 1, 1000, 0), Today: today}, ReasonNotDriven},
 		{"going backwards", Input{Readings: []Reading{{today.AddDate(0, 0, -60), 5000}, {today.AddDate(0, 0, -30), 4000}, {today.AddDate(0, 0, -1), 3000}}, Today: today}, ReasonNotDriven},
 	}
@@ -116,8 +117,8 @@ func TestNoEstimate(t *testing.T) {
 }
 
 func TestStaleBoundary(t *testing.T) {
-	if p := Project(Input{Readings: steady(30, 7, 180, 1000, 30), Today: today}); !p.Usable() {
-		t.Fatalf("180 days stale should still project (low), got %s/%s", p.Confidence, p.Reason)
+	if p := Project(Input{Readings: steady(30, 7, 90, 1000, 30), Today: today}); !p.Usable() {
+		t.Fatalf("90 days without a reading should still project, got %s/%s", p.Confidence, p.Reason)
 	}
 }
 
@@ -132,7 +133,7 @@ func TestConfidenceGrades(t *testing.T) {
 		{"three readings over 30 days", steady(3, 15, 1, 1000, 30), ConfidenceMedium, ReasonFewReadings},
 		{"four readings over 60 days", steady(4, 20, 1, 1000, 30), ConfidenceMedium, ReasonFewReadings},
 		{"good data but last reading 45 days ago", steady(20, 7, 45, 1000, 30), ConfidenceMedium, ReasonAgingReadings},
-		{"good data but last reading 120 days ago", steady(20, 7, 120, 1000, 30), ConfidenceLow, ReasonAgingReadings},
+		{"few readings, last one 80 days ago", steady(2, 40, 80, 1000, 30), ConfidenceLow, ReasonAgingReadings},
 		{"monthly readings (gap 70 days once)", append(steady(6, 30, 131, 1000, 30), steady(3, 30, 1, 1000+30*(150+70), 30)...), ConfidenceMedium, ReasonIrregular},
 	}
 	for _, tc := range tests {
@@ -186,6 +187,29 @@ func TestSeasonalVehicleIsLowConfidence(t *testing.T) {
 	avg := float64(last.Odometer-first.Odometer) / float64(daysBetween(first.Day, last.Day))
 	if !near(p.RatePerDay, avg, 0.01) || p.RatePerDay > 30 {
 		t.Fatalf("rate = %v, want the window average %v (not the 50/day in-season rate)", p.RatePerDay, avg)
+	}
+}
+
+// A car driven a few times a year: a drive with a fill-up at each end every few
+// months. After a while without a reading there is no estimate. A new reading
+// brings one back, at the pace of the whole year and with low confidence.
+func TestRarelyDrivenVehicle(t *testing.T) {
+	r := []Reading{
+		{day("2025-12-20"), 40_000}, {day("2025-12-21"), 40_200},
+		{day("2026-04-10"), 40_210}, {day("2026-04-11"), 40_400},
+		{day("2026-07-28"), 40_410}, {day("2026-07-29"), 40_600},
+	}
+	if p := Project(Input{Readings: r, Today: today}); p.Usable() || p.Reason != ReasonStale || !p.LastDay.Equal(day("2026-07-29")) {
+		t.Fatalf("before the new reading: got %s/%s, last %v", p.Confidence, p.Reason, p.LastDay)
+	}
+	r = append(r, Reading{day("2026-12-16"), 40_610}, Reading{day("2026-12-17"), 40_800})
+	p := Project(Input{Readings: r, Today: today})
+	if p.Confidence != ConfidenceLow || p.Reason != ReasonIrregular || p.Alerting() {
+		t.Fatalf("after the new reading: got %s/%s, want low/irregular", p.Confidence, p.Reason)
+	}
+	// 800 in a year is about 2 a day, not the 200 of a driving day.
+	if p.RatePerDay < 1 || p.RatePerDay > 800.0/362 {
+		t.Fatalf("rate = %v, want the pace of the whole year at most", p.RatePerDay)
 	}
 }
 

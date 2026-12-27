@@ -45,7 +45,7 @@ export function ReminderCard({ r, actions }: { r: Reminder; actions: React.React
             {byMileage && byDate && <span className="block">or {civilDate(r.due_date)}</span>}
             {left != null && (
               <span className="block">
-                {left >= 0 ? `${num(left)} ${u} left` : `${num(-left)} ${u} over`}{r.estimate ? " at last reading" : ""}
+                {left >= 0 ? `${num(left)} ${u} left` : `${num(-left)} ${u} over`}{r.estimate || r.estimate_unavailable === "stale" ? " at last reading" : ""}
               </span>
             )}
           </Fact>

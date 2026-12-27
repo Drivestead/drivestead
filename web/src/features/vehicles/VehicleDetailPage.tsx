@@ -786,7 +786,7 @@ export function ReminderList({ reminders, showVehicle }: { reminders: Reminder[]
       ) : (
         <div className="grid gap-6">
           {groups.map((g) => {
-            const projected = g.items.find((r) => !r.completed && r.estimate);
+            const projected = g.items.find((r) => !r.completed && (r.estimate || r.estimate_unavailable === "stale"));
             return (
               <section key={g.vehicleId} className="grid gap-2" aria-label={g.name}>
                 {(showVehicle || projected) && (

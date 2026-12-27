@@ -31,6 +31,7 @@ type reminderOut struct {
 	StatusEstimated     bool   `json:"status_estimated"`
 	DistanceRemaining   *int64 `json:"distance_remaining"`
 	EstimateUnavailable string `json:"estimate_unavailable"`
+	LastReadingDate     string `json:"last_reading_date"`
 	Estimate            *struct {
 		DueDate           string  `json:"due_date"`
 		DaysRemaining     int     `json:"days_remaining"`
@@ -225,5 +226,50 @@ func TestMileageProjectionLowData(t *testing.T) {
 			t.Errorf("reminder %d: estimate %+v estimated %v reason %q, want reason %q",
 				tc.id, r.Estimate, r.StatusEstimated, r.EstimateUnavailable, tc.reason)
 		}
+	}
+}
+
+// Without a reading for over 90 days there is no estimate, only what is on
+// record and the calendar. A new fill-up brings the estimate back.
+func TestMileageProjectionStopsWithoutReadings(t *testing.T) {
+	h := newHarness(t)
+	h.user("admin", RoleAdmin)
+	alice := h.user("alice", RoleUser)
+	now := time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC)
+	h.srv.now = func() time.Time { return now }
+
+	veh := alice.mustID("POST", "/api/vehicles", map[string]any{"make": "Subaru", "model": "Outback", "odometer_unit": "mi"})
+	fill := func(daysAgo, odo int) {
+		alice.mustID("POST", fmt.Sprintf("/api/vehicles/%d/fuel", veh), map[string]any{
+			"filled_at": now.AddDate(0, 0, -daysAgo).Unix(), "odometer": odo, "volume": f(10), "price_per_unit": f(3),
+			"volume_unit": "gal_us", "is_full": true})
+	}
+	for i := range 10 {
+		fill(91+(9-i)*7, 50_000+i*200) // the last one 91 days ago, at 51,800
+	}
+	add := func(body map[string]any) int64 {
+		return alice.mustID("POST", fmt.Sprintf("/api/vehicles/%d/reminders", veh), body)
+	}
+	oil := add(map[string]any{"title": "Oil change", "due_mode": "distance", "due_odometer": 54_000})
+	near := add(map[string]any{"title": "Wipers", "due_mode": "distance", "due_odometer": 52_000})
+	dated := add(map[string]any{"title": "Coolant", "due_mode": "either", "due_odometer": 60_000, "due_date": "2026-12-25"})
+
+	for _, tc := range []struct {
+		id     int64
+		status string
+	}{{oil, "ok"}, {near, "upcoming"}, {dated, "upcoming"}} {
+		r := reminderByID(t, alice, "/api/reminders", tc.id)
+		if r.Estimate != nil || r.EstimateUnavailable != "stale" || r.LastReadingDate != "2026-09-18" {
+			t.Errorf("reminder %d: estimate %+v reason %q since %q, want none, stale since 2026-09-18", tc.id, r.Estimate, r.EstimateUnavailable, r.LastReadingDate)
+		}
+		if r.Status != tc.status || r.StatusEstimated {
+			t.Errorf("reminder %d: status %s estimated %v, want %s from the record or calendar", tc.id, r.Status, r.StatusEstimated, tc.status)
+		}
+	}
+
+	fill(0, 51_900)
+	r := reminderByID(t, alice, "/api/reminders", oil)
+	if r.Estimate == nil || r.Estimate.Confidence != "low" || r.EstimateUnavailable != "" || r.LastReadingDate != "" {
+		t.Fatalf("after a new fill-up: estimate %+v reason %q, want a low-confidence estimate", r.Estimate, r.EstimateUnavailable)
 	}
 }

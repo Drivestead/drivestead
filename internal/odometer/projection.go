@@ -42,9 +42,11 @@ const (
 	// full year smooths out seasonal driving (less in winter, road trips in
 	// summer) instead of chasing the last few weeks.
 	WindowDays = 365
-	// MaxStaleDays: with no reading for this long, the car may be stored or
-	// sold; no estimate is made.
-	MaxStaleDays = 180
+	// MaxStaleDays: with no reading for longer than this, the car may be
+	// stored, sold or rarely driven; no estimate is made until a new reading.
+	// A gap this long between readings also keeps the estimate at low
+	// confidence.
+	MaxStaleDays = 90
 	// MinSpanDays: readings closer together than this say too little about
 	// a typical rate.
 	MinSpanDays = 14
@@ -116,13 +118,15 @@ func Project(in Input) Projection {
 		return none(ReasonArchived)
 	}
 	pts := dedupe(in.Readings, in.Today)
-	if len(pts) < 2 {
+	if len(pts) == 0 {
 		return none(ReasonTooFew)
 	}
 	last := pts[len(pts)-1]
 	stale := daysBetween(last.Day, in.Today)
 	if stale > MaxStaleDays {
-		return none(ReasonStale)
+		p := none(ReasonStale)
+		p.LastDay, p.LastReading = last.Day, last.Odometer
+		return p
 	}
 	// Keep the window ending at the latest reading.
 	from := last.Day.AddDate(0, 0, -WindowDays)
@@ -173,7 +177,7 @@ func grade(n, span, stale, gap int) (string, string) {
 		return ConfidenceHigh, ""
 	}
 	conf := ConfidenceLow
-	if n >= 3 && span >= 30 && stale <= 90 && gap <= 120 {
+	if n >= 3 && span >= 30 && stale <= MaxStaleDays && gap <= MaxStaleDays {
 		conf = ConfidenceMedium
 	}
 	switch {

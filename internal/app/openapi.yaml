@@ -1066,6 +1066,7 @@ components:
           type: string
           enum: [archived, too_few, short_history, stale, not_driven]
           description: Why an open distance-based schedule has no projection. Omitted otherwise.
+        last_reading_date: { type: string, format: date, description: "Date of the last odometer reading. Only sent when estimate_unavailable is stale." }
     ReminderEstimate:
       type: object
       properties:

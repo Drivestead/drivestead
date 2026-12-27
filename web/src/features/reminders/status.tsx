@@ -2,6 +2,7 @@ import { AlertTriangle, TrendingUp } from "lucide-react";
 import { civilDate, num } from "@/lib/format";
 import type { Reminder, ReminderEstimate } from "@/lib/types";
 import { Badge } from "@/components/ui/misc";
+import { oldReading } from "./schedule";
 
 export function StatusBadge({ status, estimated }: { status: Reminder["status"]; estimated?: boolean }) {
   const map = {
@@ -36,7 +37,7 @@ export function dueText(r: Reminder) {
   const parts: string[] = [];
   if (r.distance_remaining != null) {
     // With an estimate alongside, make clear this figure is from the last real reading.
-    const at = r.estimate ? " at last reading" : "";
+    const at = r.estimate || r.estimate_unavailable === "stale" ? " at last reading" : "";
     parts.push(r.distance_remaining >= 0 ? `${num(r.distance_remaining)} ${r.odometer_unit} to go${at}` : `${num(-r.distance_remaining)} ${r.odometer_unit} over`);
   }
   if (r.days_remaining != null)
@@ -49,12 +50,18 @@ export const reasonText: Record<string, string> = {
   archived: "the vehicle is archived",
   too_few: "it needs at least two odometer readings",
   short_history: "only a short history of readings",
-  stale: "there's no odometer reading from the last 6 months",
+  stale: "no recent mileage",
   not_driven: "no distance was logged recently",
   few_readings: "based on only a few readings",
   irregular: "long gaps between readings, so the rate may not hold",
   aging_readings: "the last reading was a while ago",
 };
+
+/** Asks for a newer odometer reading when the last one is too old for a good estimate, or for any. */
+export function readingPrompt(r: Reminder): string | null {
+  const last = oldReading(r);
+  return last && `No mileage logged since ${civilDate(last)}. Add a reading to see ${r.estimate ? "a better" : "an estimated"} date.`;
+}
 
 /**
  * One muted line explaining a vehicle's mileage projection: the estimated
@@ -63,7 +70,8 @@ export const reasonText: Record<string, string> = {
  */
 export function EstimateNote({ r }: { r: Reminder }) {
   const e = r.estimate;
-  if (!e) return null;
+  const prompt = readingPrompt(r);
+  if (!e) return prompt && <p className="text-xs text-muted-foreground">{prompt}</p>;
   const u = r.odometer_unit;
   const basis = `${e.readings} readings over ${e.span_days} days, last on ${civilDate(e.last_reading_date)}`;
   return (
@@ -73,6 +81,7 @@ export function EstimateNote({ r }: { r: Reminder }) {
         About {num(e.odometer)} {u} today at {num(e.rate_per_day, e.rate_per_day < 10 ? 1 : 0)} {u}/day,{" "}
         <span className={e.confidence === "low" ? "font-medium" : undefined}>{e.confidence} confidence</span>
         {e.reason && reasonText[e.reason] ? ` (${reasonText[e.reason]})` : ""}
+        {prompt && `. ${prompt}`}
         <span className="sr-only">. Basis: {basis}.</span>
       </span>
     </div>

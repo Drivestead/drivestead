@@ -38,6 +38,9 @@ type reminderDTO struct {
 	// EstimateUnavailable gives the reason code when an open distance-based
 	// reminder has no projection (too few readings, archived, stale, ...).
 	EstimateUnavailable string `json:"estimate_unavailable,omitempty"`
+	// LastReadingDate says since when, if the reason is stale. An estimate
+	// carries its own.
+	LastReadingDate string `json:"last_reading_date,omitempty"`
 	// Access is the caller's level on the vehicle: owner can edit/delete,
 	// log can mark done, view is read-only. Empty for internal use.
 	Access string `json:"access,omitempty"`
@@ -127,6 +130,9 @@ func (s *Server) evaluateReminders(ctx context.Context, u store.User, rows []sto
 				reached := in.OdoKnown && in.Odometer >= *rem.DueOdometer
 				if !proj.Usable() && !reached {
 					d.EstimateUnavailable = proj.Reason
+					if proj.Reason == odometer.ReasonStale {
+						d.LastReadingDate = proj.LastDay.Format(time.DateOnly)
+					}
 				}
 			}
 		}
