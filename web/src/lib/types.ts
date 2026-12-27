@@ -269,6 +269,8 @@ export interface Reminder {
   estimate: ReminderEstimate | null;
   /** Reason code when an open distance-based reminder has no projection. */
   estimate_unavailable?: string;
+  /** With reason "stale": the date of the last odometer reading. */
+  last_reading_date?: string;
   access?: AccessLevel;
 }
 
