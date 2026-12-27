@@ -41,21 +41,21 @@
 
   <main id="main">
     <section class="full dark hero" aria-labelledby="hero-title">
-      <p class="tagline">Home is where the car is.</p>
-      <h1 id="hero-title">Know what your vehicles cost to&nbsp;run.</h1>
-      <p class="lead">Drivestead keeps fuel, service, upgrades, expenses and documents for every vehicle in one place, on a server you control.</p>
-      <p class="actions">
-        <a class="button primary" href="https://github.com/Drivestead/drivestead">View on GitHub</a>
-        <a class="button" href="#quick-start" data-quickstart>Quick start</a>
-      </p>
-      <p class="guide-link"><a href="https://github.com/Drivestead/drivestead/blob/main/docs/SETUP.md">Read the setup guide</a></p>
-      <p class="eyebrow">Open source &middot; Self-hosted</p>
-      <picture class="screen screen-desk">
-          <source media="(max-width: 40rem) and (prefers-color-scheme: dark)" srcset="shots/phone-dashboard-dark.webp" width="640" height="1090">
-          <source media="(max-width: 40rem)" srcset="shots/phone-dashboard-light.webp" width="640" height="1090">
-          <source media="(prefers-color-scheme: dark)" srcset="shots/desk-dashboard-dark.webp">
-          <img src="shots/desk-dashboard-light.webp" alt="Drivestead dashboard showing the next service due, an expiring document, cost per mile, fuel spend and average MPG for two sample vehicles" width="1600" height="1000" fetchpriority="high">
-        </picture>
+      <div class="hero-copy">
+        <p class="tagline">Home is where the car is.</p>
+        <h1 id="hero-title">Know what your vehicles cost to&nbsp;run.</h1>
+        <p class="lead">Free, open source tracking for fuel, service, upgrades, expenses and documents, on a server you control.</p>
+        <p class="actions">
+          <a class="button primary" href="https://github.com/Drivestead/drivestead">View on GitHub</a>
+          <a class="button" href="#quick-start" data-quickstart>Quick start</a>
+        </p>
+      </div>
+      <picture class="screen hero-shot">
+        <source media="(max-width: 40rem) and (prefers-color-scheme: dark)" srcset="shots/crop-next-phone-dark.webp" width="640" height="620">
+        <source media="(max-width: 40rem)" srcset="shots/crop-next-phone-light.webp" width="640" height="620">
+        <source media="(prefers-color-scheme: dark)" srcset="shots/crop-next-dark.webp">
+        <img src="shots/crop-next-light.webp" alt="Drivestead dashboard showing the next service due, an expiring document, cost per mile, fuel spend and average MPG for two sample vehicles" width="1448" height="650" fetchpriority="high">
+      </picture>
     </section>
 
     <div class="lane" aria-hidden="true"></div>
@@ -63,7 +63,6 @@
     <div id="features">
     <section class="full row sand" aria-labelledby="fuel">
       <div class="row-text">
-        <p class="label">Fuel</p>
         <h2 id="fuel">Log a fill-up in seconds</h2>
         <p>A phone-first screen for the pump, with your vehicle and last odometer reading already there.</p>
         <ul>
@@ -85,7 +84,6 @@
 
     <section class="full row flip teal" aria-labelledby="maintenance">
       <div class="row-text">
-        <p class="label">Maintenance</p>
         <h2 id="maintenance">Stay ahead of maintenance</h2>
         <p>Schedule services by mileage, date or whichever comes first, and see what is coming up.</p>
         <ul>
@@ -99,15 +97,14 @@
         <picture class="screen screen-desk">
           <source media="(max-width: 40rem) and (prefers-color-scheme: dark)" srcset="shots/phone-service-dark.webp" width="640" height="1090">
           <source media="(max-width: 40rem)" srcset="shots/phone-service-light.webp" width="640" height="1090">
-          <source media="(prefers-color-scheme: dark)" srcset="shots/desk-service-dark.webp">
-          <img src="shots/desk-service-light.webp" alt="Scheduled service page showing oil change, tire rotation and inspection due dates for two sample vehicles" width="1600" height="1000" loading="lazy">
+          <source media="(prefers-color-scheme: dark)" srcset="shots/crop-service-dark.webp">
+          <img src="shots/crop-service-light.webp" alt="Scheduled service page showing oil change, tire rotation and inspection due dates for two sample vehicles" width="740" height="643" loading="lazy">
         </picture>
       </div>
     </section>
 
     <section class="full row sand" aria-labelledby="paperwork">
       <div class="row-text">
-        <p class="label">Records</p>
         <h2 id="paperwork">Everything about the car, together</h2>
         <p>See spending and economy at a glance, and find the insurance card when someone asks for it.</p>
         <ul>
@@ -128,9 +125,8 @@
     </section>
 
       <section class="full block" aria-labelledby="more">
-        <p class="label">And more</p>
         <h2 id="more">Also included</h2>
-        <ul class="grid">
+        <ul class="plain">
         <li><h3>Every vehicle</h3><p>Any number of them, each with photos, VIN, plate and notes. Archive the ones you sell and keep their history.</p></li>
         <li><h3>Upgrades and expenses</h3><p>Track planned and installed modifications, plus insurance, registration, parking, washes and other costs, one-off or recurring.</p></li>
         <li><h3>Share a vehicle</h3><p>Give another person on your server access to a car, without opening up the rest of your garage.</p></li>
@@ -143,10 +139,9 @@
 
     <section class="full block yellow" id="self-hosted" aria-labelledby="own">
       <div>
-        <p class="label">Self-hosted</p>
         <h2 id="own">Your server, your data</h2>
         <p class="band-lead">Drivestead is something you run yourself. There is no hosted service to sign up for.</p>
-        <ul class="grid">
+        <ul class="spec">
         <li><h3>One container</h3><p>The app and its SQLite database run together, with your data in one volume.</p></li>
         <li><h3>Behind your proxy</h3><p>Tested examples for Caddy, nginx, Nginx Proxy Manager, SWAG, Traefik and Cloudflare.</p></li>
         <li><h3>Backups built in</h3><p>Scheduled and verified, with optional encryption and copies to S3-compatible storage.</p></li>
@@ -160,7 +155,6 @@
     <div class="lane" aria-hidden="true"></div>
 
     <section class="full slim block" id="quick-start" aria-labelledby="qs">
-      <p class="label">Get started</p>
       <h2 id="qs">Quick start</h2>
       <p>You need Docker with the Compose plugin. These commands download the published image.</p>
       <div class="terminal">
@@ -178,7 +172,6 @@ docker compose logs drivestead | grep -i "setup"   <span class="comment"># one-t
     </section>
 
     <section class="full slim block" id="faq" aria-labelledby="faq-title">
-      <p class="label">Good to know</p>
       <h2 id="faq-title">Questions</h2>
       <details>
         <summary>Is it free?</summary>
@@ -213,7 +206,6 @@ docker compose logs drivestead | grep -i "setup"   <span class="comment"># one-t
     </div>
 
     <section class="full dark closing" aria-labelledby="get">
-      <p class="label">Open source</p>
       <h2 id="get">Get the code</h2>
       <p>Drivestead is free software under the <a href="https://github.com/Drivestead/drivestead/blob/main/LICENSE">GNU AGPL-3.0</a>. The source, documentation and issue tracker are on GitHub.</p>
       <p class="actions">
