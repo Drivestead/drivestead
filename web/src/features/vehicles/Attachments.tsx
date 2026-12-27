@@ -98,7 +98,7 @@ function Tile({ a, allowCover, onChange }: { a: Attachment; allowCover?: boolean
           </div>
         )}
       </a>
-      {a.is_cover && <span className="absolute left-1 top-1 rounded bg-primary px-1.5 py-0.5 text-[10px] font-bold text-primary-foreground">Cover photo</span>}
+      {a.is_cover && <span className="absolute left-1 top-1 rounded bg-primary px-1.5 py-0.5 text-[10px] font-semibold text-primary-foreground">Cover photo</span>}
       <div className="absolute inset-x-0 bottom-0 flex justify-end gap-1 bg-gradient-to-t from-black/60 p-1">
         {allowCover && a.kind === "photo" && !a.is_cover && (
           <button type="button" onClick={cover} className="rounded bg-black/50 p-1.5 text-white" aria-label="Set as cover"><Star className="size-4" /></button>

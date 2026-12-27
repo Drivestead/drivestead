@@ -1,7 +1,7 @@
 import * as React from "react";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router";
+import { useNavigate, useParams, useSearchParams } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Download, Eye, Send } from "lucide-react";
+import { Download, Eye, Send } from "lucide-react";
 import { ApiError, apiUrl, post, put } from "@/lib/api";
 import { useVehicles } from "@/lib/queries";
 import { civilDate, vehicleTitle } from "@/lib/format";
@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog } from "@/components/ui/dialog";
 import { Checkbox, Input, Select } from "@/components/ui/input";
+import { BackLink } from "@/components/ui/back-link";
 import { ErrorBox, Field, Loading, Notice, PageHeader, Spinner, Tabs } from "@/components/ui/misc";
 import { useReport, useReportRun, useReportRuns, useReports } from "./queries";
 import { EmailPreview } from "./EmailPreview";
@@ -41,12 +42,15 @@ export function ReportEditorPage() {
   const report = existing.data;
   return (
     <>
-      <Link to="/reports" className="mb-2 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="size-4" /> Reports</Link>
-      <PageHeader title={report ? report.name : "New report"} description={report ? scheduleText(report) : undefined} />
-      {id && (
-        <Tabs value={tab} onChange={(t) => setParams(t === "history" ? { tab: "history" } : {}, { replace: true })}
-          tabs={[{ value: "setup", label: "Setup" }, { value: "history", label: "History" }]} />
-      )}
+      <PageHeader
+        back={<BackLink to="/reports">Reports</BackLink>}
+        title={report ? report.name : "New report"}
+        description={report ? scheduleText(report) : undefined}
+        tabs={id && (
+          <Tabs value={tab} onChange={(t) => setParams(t === "history" ? { tab: "history" } : {}, { replace: true })}
+            tabs={[{ value: "setup", label: "Setup" }, { value: "history", label: "History" }]} />
+        )}
+      />
       {tab === "history" && id
         ? <RunHistory reportId={id} timezone={list.data!.timezone} />
         : <ReportForm key={report?.id ?? "new"} report={report} catalogue={list.data!.catalogue} groups={list.data!.groups}
@@ -117,7 +121,7 @@ function ReportForm({ report, catalogue, groups, emailReady, emailNote, timezone
   const activeVehicles = (vehicles.data ?? []).filter((v) => !v.archived || draft.vehicle_ids.includes(v.id));
 
   const previewPanel = (
-    <Card className="lg:sticky lg:top-20">
+    <Card className="lg:sticky lg:top-20 lg:border-t-0">
       <CardHeader className="flex-row items-center justify-between">
         <CardTitle>Preview</CardTitle>
         {preview.isFetching && <Spinner className="size-4" />}
@@ -133,8 +137,8 @@ function ReportForm({ report, catalogue, groups, emailReady, emailNote, timezone
   );
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]">
-      <form onSubmit={submit} className="grid gap-4" noValidate>
+    <div className="grid gap-x-10 gap-y-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]">
+      <form onSubmit={submit} className="sections grid content-start gap-4" noValidate>
         {formError && <ErrorBox error={new Error(formError)} />}
         <Card>
           <CardHeader><CardTitle>Report</CardTitle></CardHeader>
@@ -170,7 +174,7 @@ function ReportForm({ report, catalogue, groups, emailReady, emailNote, timezone
             {errors.metrics && <p className="text-xs font-medium text-destructive" role="alert">{errors.metrics}</p>}
             {byGroup.map(({ group, metrics }) => (
               <fieldset key={group} className="grid gap-2">
-                <legend className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{group}</legend>
+                <legend className="mb-1 text-sm font-semibold">{group}</legend>
                 <div className="grid gap-2 sm:grid-cols-2">
                   {metrics.map((m) => (
                     <Checkbox key={m.key} label={<span title={m.help || undefined}>{m.label}</span>}
@@ -293,7 +297,7 @@ function RunHistory({ reportId, timezone }: { reportId: number; timezone: string
         <CardContent className="pt-4">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b text-left text-xs uppercase tracking-wide text-muted-foreground">
+              <tr className="border-b text-left text-sm text-muted-foreground">
                 <th className="py-2 pr-2 font-medium">Period</th>
                 <th className="hidden py-2 pr-2 font-medium sm:table-cell">Generated</th>
                 <th className="py-2 pr-2 font-medium">Status</th>
@@ -305,7 +309,7 @@ function RunHistory({ reportId, timezone }: { reportId: number; timezone: string
                 <tr key={r.id} className="border-b last:border-0">
                   <td className="py-2 pr-2">{civilDate(r.period_start)} to {civilDate(r.period_end)}</td>
                   <td className="hidden py-2 pr-2 text-muted-foreground sm:table-cell">
-                    {zonedDateTime(r.created_at, timezone)} · {r.source === "schedule" ? "scheduled" : "sent manually"}
+                    {zonedDateTime(r.created_at, timezone)}, {r.source === "schedule" ? "scheduled" : "sent manually"}
                   </td>
                   <td className="py-2 pr-2"><span title={r.error ?? undefined}><StatusBadge status={r.status} /></span></td>
                   <td className="py-2 text-right">

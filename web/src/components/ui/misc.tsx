@@ -4,15 +4,16 @@ import { Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Label } from "./input";
 
-const badgeVariants = cva("inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold", {
+// A status is colored text. Only a plain tag has a background.
+const badgeVariants = cva("inline-flex items-center text-sm font-semibold", {
   variants: {
     variant: {
-      default: "bg-primary/15 text-primary",
-      secondary: "bg-secondary text-secondary-foreground",
-      success: "bg-success/15 text-success",
-      warning: "bg-warning/20 text-foreground",
-      destructive: "bg-destructive/15 text-destructive",
-      outline: "border text-foreground",
+      default: "text-foreground",
+      secondary: "rounded-sm bg-secondary px-1.5 text-xs font-medium text-secondary-foreground",
+      success: "text-success",
+      warning: "text-warning",
+      destructive: "text-destructive",
+      outline: "rounded-sm border border-input px-1.5 text-xs font-medium text-foreground",
     },
   },
   defaultVariants: { variant: "default" },
@@ -87,15 +88,27 @@ export function EmptyState({ icon, title, children }: { icon?: React.ReactNode; 
   );
 }
 
-export function PageHeader({ title, description, actions }: { title: React.ReactNode; description?: React.ReactNode; actions?: React.ReactNode }) {
+/** Full-width ink panel that continues the header. Uses the dark theme's colors in both themes. */
+export function Band({ children, className }: { children: React.ReactNode; className?: string }) {
+  return <section className={cn("dark band band-bleed -mt-4 mb-4 md:mb-6", className)}>{children}</section>;
+}
+
+/** The top of a page: title and buttons, with optional tabs along the bottom edge. */
+export function PageHeader({ title, description, actions, back, tabs }: {
+  title: React.ReactNode; description?: React.ReactNode; actions?: React.ReactNode; back?: React.ReactNode; tabs?: React.ReactNode;
+}) {
   return (
-    <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
-        {description && <p className="text-sm text-muted-foreground">{description}</p>}
+    <Band>
+      {back && <div className="max-md:-mb-2">{back}</div>}
+      <div className={cn("flex flex-wrap items-center justify-between gap-x-4 gap-y-2 pt-1 md:pt-3", tabs ? "pb-1 md:pb-3" : "pb-4 md:pb-6")}>
+        <div className="min-w-0">
+          <h1 className="text-2xl font-semibold leading-tight wrap-anywhere md:text-4xl">{title}</h1>
+          {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
+        </div>
+        {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
       </div>
-      {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
-    </div>
+      {tabs}
+    </Band>
   );
 }
 
@@ -103,8 +116,15 @@ export function PageHeader({ title, description, actions }: { title: React.React
 export function Tabs<T extends string>({
   tabs, value, onChange,
 }: { tabs: { value: T; label: React.ReactNode }[]; value: T; onChange: (v: T) => void }) {
+  const list = React.useRef<HTMLDivElement>(null);
+  // On a phone the tabs scroll sideways: keep the open one in view.
+  React.useEffect(() => {
+    const el = list.current;
+    const open = el?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (el && open) el.scrollLeft = open.offsetLeft - (el.clientWidth - open.clientWidth) / 2;
+  }, [value]);
   return (
-    <div role="tablist" className="no-scrollbar -mx-1 mb-4 flex gap-1 overflow-x-auto border-b px-1">
+    <div ref={list} role="tablist" className="no-scrollbar relative -mx-4 flex gap-1 overflow-x-auto px-1 md:-mx-3 md:px-0">
       {tabs.map((t) => (
         <button
           key={t.value}
@@ -113,7 +133,7 @@ export function Tabs<T extends string>({
           aria-selected={value === t.value}
           onClick={() => onChange(t.value)}
           className={cn(
-            "whitespace-nowrap border-b-2 px-3 py-2 text-sm font-medium transition-colors",
+            "min-h-11 whitespace-nowrap border-b-2 px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
             value === t.value ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground",
           )}
         >

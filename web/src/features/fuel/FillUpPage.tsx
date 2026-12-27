@@ -2,18 +2,17 @@ import * as React from "react";
 import { useForm, useWatch, type UseFormRegisterReturn } from "react-hook-form";
 import { useNavigate, useSearchParams, Link } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, Camera, Check, Fuel, ImagePlus, Star, X } from "lucide-react";
+import { AlertTriangle, Camera, Fuel, ImagePlus, Star, X } from "lucide-react";
 import { SubmitErrors } from "@/components/ui/submit-errors";
 import { ApiError, applyFieldErrors, post, put, upload } from "@/lib/api";
 import { shrinkPhoto } from "@/lib/photo";
 import { Attachments } from "@/features/vehicles/Attachments";
-import { useFuelDefaults, useVehicles, dataKeys } from "@/lib/queries";
+import { useFuel, useFuelDefaults, useVehicles, dataKeys } from "@/lib/queries";
 import type { FuelLog, Vehicle } from "@/lib/types";
-import { distanceLabel, fromLocalInput, moneyAmount, num, parseDecimal, toLocalInput, vehicleTitle, volumeLabel } from "@/lib/format";
+import { distanceLabel, economyLabel, economyOf, fromLocalInput, moneyAmount, num, parseDecimal, shortNames, toLocalInput, vehicleTitle } from "@/lib/format";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox, Input, Select, Textarea } from "@/components/ui/input";
-import { ALIGNED_FIELD, EmptyState, ErrorBox, Field, Loading, PageHeader } from "@/components/ui/misc";
+import { ALIGNED_FIELD, Band, EmptyState, ErrorBox, Field, Loading } from "@/components/ui/misc";
 import { useUser } from "@/features/auth/auth";
 
 type Values = {
@@ -85,20 +84,13 @@ function ReceiptPicker({ file, onChange }: { file: File | null; onChange: (f: Fi
   );
 }
 
-/**
- * Vehicle picker as one-tap buttons (native radios, so keyboard and screen
- * readers work). The default or last-used vehicle is preselected, so most
- * fill-ups need no tap here at all. The link below the buttons makes the
- * selected vehicle the default, or clears it.
- */
-function VehiclePicker({ vehicles, register, selected, defaultId }: {
-  vehicles: Vehicle[]; register: UseFormRegisterReturn; selected: number; defaultId: number | null;
-}) {
+/** Makes the selected vehicle the default, or clears it. */
+function DefaultToggle({ selected, defaultId }: { selected: number; defaultId: number | null }) {
   const qc = useQueryClient();
   const [busy, setBusy] = React.useState(false);
   const [err, setErr] = React.useState<unknown>(null);
   const isDefault = selected === defaultId;
-  const toggleDefault = async () => {
+  const toggle = async () => {
     setBusy(true);
     setErr(null);
     try {
@@ -111,26 +103,56 @@ function VehiclePicker({ vehicles, register, selected, defaultId }: {
     }
   };
   return (
-    <fieldset className="grid gap-1.5">
-      <legend className="mb-1.5 text-sm font-medium">Vehicle</legend>
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-        {vehicles.map((v) => (
-          <label key={v.id} className="min-w-0 cursor-pointer" title={vehicleTitle(v)}>
-            <input type="radio" value={String(v.id)} className="peer sr-only" {...register} />
-            <span className="flex min-h-11 items-center justify-center gap-1 rounded-2xl border py-1.5 bg-card px-3 text-center text-sm peer-checked:border-primary peer-checked:bg-primary/10 peer-checked:font-medium peer-checked:text-primary peer-focus-visible:ring-2 peer-focus-visible:ring-ring">
-              {v.id === defaultId && <Star className="size-3.5 shrink-0 fill-current" aria-label="Default" />}
-              <span className="line-clamp-2 break-words">{vehicleTitle(v)}</span>
-            </span>
-          </label>
-        ))}
-      </div>
-      <button type="button" onClick={toggleDefault} disabled={busy} aria-pressed={isDefault}
-        className="inline-flex min-h-11 items-center gap-1.5 justify-self-start text-sm text-muted-foreground hover:text-foreground">
-        <Star className={`size-4 ${isDefault ? "fill-current text-primary" : ""}`} aria-hidden />
+    <>
+      <button type="button" onClick={toggle} disabled={busy} aria-pressed={isDefault}
+        className="inline-flex min-h-11 items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
+        <Star className={`size-4 ${isDefault ? "fill-current text-foreground" : ""}`} aria-hidden />
         {isDefault ? "Default vehicle (tap to clear)" : "Always start with this vehicle"}
       </button>
       <ErrorBox error={err} />
-    </fieldset>
+    </>
+  );
+}
+
+/**
+ * Vehicle picker as one-tap buttons (native radios, so keyboard and screen
+ * readers work). The default or last-used vehicle is preselected, so most
+ * fill-ups need no tap here at all.
+ */
+function VehiclePicker({ vehicles, register, selected, defaultId }: {
+  vehicles: Vehicle[]; register: UseFormRegisterReturn; selected: number; defaultId: number | null;
+}) {
+  const names = shortNames(vehicles);
+  if (vehicles.length === 1) return <p className="pb-3 text-muted-foreground">{vehicleTitle(vehicles[0])}</p>;
+  // Past this many, buttons would push the form off a phone's screen.
+  if (vehicles.length > 6) {
+    return (
+      <>
+        <Select aria-label="Vehicle" className="max-w-md" {...register}>
+          {vehicles.map((v) => <option key={v.id} value={v.id}>{vehicleTitle(v)}{v.id === defaultId ? " (default)" : ""}</option>)}
+        </Select>
+        <DefaultToggle selected={selected} defaultId={defaultId} />
+      </>
+    );
+  }
+  return (
+    <>
+      <fieldset>
+        <legend className="sr-only">Vehicle</legend>
+        <div className="grid-pair grid gap-2 sm:grid-cols-2">
+          {vehicles.map((v) => (
+            <label key={v.id} className="min-w-0 cursor-pointer" title={vehicleTitle(v)}>
+              <input type="radio" value={String(v.id)} className="peer sr-only" {...register} />
+              <span className="flex h-full min-h-12 items-center justify-center gap-1 rounded-md border border-input px-2 py-1.5 text-center font-medium peer-checked:border-primary peer-checked:bg-primary peer-checked:text-primary-foreground peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring">
+                {v.id === defaultId && <Star className="size-3.5 shrink-0 fill-current" aria-label="Default" />}
+                <span className="line-clamp-2 wrap-anywhere">{names.get(v.id)}</span>
+              </span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <DefaultToggle selected={selected} defaultId={defaultId} />
+    </>
   );
 }
 
@@ -140,8 +162,8 @@ function Chips({ items, onPick, selected }: { items: string[]; onPick: (v: strin
   return (
     <div className="flex flex-wrap gap-2">
       {items.slice(0, 8).map((s) => (
-        <button key={s} type="button" onClick={() => onPick(s)}
-          className={`rounded-full border px-3 py-1.5 text-sm ${selected?.toLowerCase() === s.toLowerCase() ? "border-primary bg-primary/10 text-primary" : "bg-card hover:bg-accent"}`}>
+        <button key={s} type="button" aria-pressed={selected?.toLowerCase() === s.toLowerCase()} onClick={() => onPick(s)}
+          className={`rounded-md border px-3 py-1.5 text-sm ${selected?.toLowerCase() === s.toLowerCase() ? "border-primary bg-primary text-primary-foreground" : "border-input hover:bg-accent"}`}>
           {s}
         </button>
       ))}
@@ -180,6 +202,9 @@ export function FuelForm({ vehicleId, existing, onSaved }: { vehicleId: number; 
   const [err, setErr] = React.useState<string | null>(null);
   const [warnings, setWarnings] = React.useState<{ key: string; list: Warning[] } | null>(null);
   const [receipt, setReceipt] = React.useState<File | null>(null);
+  const [more, setMore] = React.useState(!!existing);
+  const [params] = useSearchParams();
+  const fromVehicle = Number(params.get("vehicle")) || null;
   const trip = user.fuel_tracking === "trip";
 
   const { register, handleSubmit, getValues, setValue, setError, clearErrors, getFieldState, control, formState } = useForm<Values>({
@@ -231,13 +256,29 @@ export function FuelForm({ vehicleId, existing, onSaved }: { vehicleId: number; 
   const unit = veh?.odometer_unit ?? "mi";
 
   // Live preview of the third value, mirroring the server's "any two of three".
+  // It shows in the box left empty, and is read out from the hint.
   const vol = parseDecimal(w.volume), price = parseDecimal(w.price_per_unit), total = parseDecimal(w.total_cost);
-  let preview = "";
-  if (vol && price && total === undefined) preview = `Total ≈ ${moneyAmount(vol * price, user.currency)}`;
-  else if (vol && total && price === undefined) preview = `Price ≈ ${moneyAmount(total / vol, user.currency, 3)}/${volumeLabel(w.volume_unit ?? "gal_us")}`;
-  else if (price && total && vol === undefined) preview = `Volume ≈ ${num(total / price, 3)} ${volumeLabel(w.volume_unit ?? "gal_us")}`;
+  const worked = {
+    volume: price && total && vol === undefined ? (total / price).toFixed(3) : undefined,
+    price: vol && total && price === undefined ? (total / vol).toFixed(3) : undefined,
+    total: vol && price && total === undefined ? (vol * price).toFixed(2) : undefined,
+  };
+  const volumeName = w.volume_unit === "l" ? "liter" : "gallon";
+  const preview = worked.total ? `Total: about ${moneyAmount(Number(worked.total), user.currency)}`
+    : worked.price ? `Price per ${volumeName}: about ${moneyAmount(Number(worked.price), user.currency, 3)}`
+    : worked.volume ? `Volume: about ${num(Number(worked.volume), 3)} ${volumeName}s` : "";
   const odo = parseDecimal(w.odometer);
   const sinceLast = odo !== undefined && prev?.last_odometer != null && !existing ? odo - prev.last_odometer : undefined;
+
+  // The economy this fill-up will show, when the one before it allows it: both
+  // full, nothing missed, and a reading or trip to measure from.
+  const log = useFuel(vid);
+  const last = existing ? undefined : log.data?.logs[0];
+  const driven = parseDecimal(w.trip_distance) ?? (odo !== undefined && last?.odometer != null ? odo - last.odometer : undefined);
+  const volume = vol ?? (total && price ? total / price : undefined);
+  const economy = driven && driven > 0 && volume && last?.is_full && w.is_full && !w.missed_previous
+    ? economyOf(driven, unit, volume, w.volume_unit ?? "gal_us", user.economy_unit) : undefined;
+  const amount = total ?? (vol && price ? vol * price : undefined);
 
   // Grade follows the chosen vehicle on a new fill-up, unless typed by hand.
   const lastGrade = prev?.last_fuel_grade ?? "";
@@ -313,111 +354,108 @@ export function FuelForm({ vehicleId, existing, onSaved }: { vehicleId: number; 
 
   const e = formState.errors;
   const numeric = { inputMode: "decimal" as const, autoComplete: "off", enterKeyHint: "next" as const };
-  const form = (
-    <form onSubmit={submit} className="grid gap-4" noValidate>
+  // Fields under "More" can't be seen while it is closed, so a problem there opens it.
+  const hiddenError = !!(e.filled_at || e.station || e.fuel_grade || e.notes || e.volume_unit);
+  const stations = defaults.data?.stations.map((s) => s.name) ?? [];
+  const odometerHint = prev?.last_odometer != null && (sinceLast !== undefined && sinceLast < 0
+    ? <span className="font-medium text-warning"><AlertTriangle className="mr-1 inline size-4" aria-hidden />Lower than the last reading ({num(prev.last_odometer)})</span>
+    : `Last: ${num(prev.last_odometer)}${sinceLast ? ` (+${num(sinceLast)})` : ""}`);
+
+  const odometerField = (
+    <Field label={trip && !existing ? "Odometer (optional)" : `Odometer (${distanceLabel(unit)})`} htmlFor="odometer" error={e.odometer?.message} hint={odometerHint || undefined}>
+      <Input id="odometer" inputMode="numeric" pattern="[0-9]*" autoComplete="off" autoFocus={!existing && !trip} {...register("odometer")} />
+    </Field>
+  );
+  const stationField = (
+    <Field label="Station (optional)" htmlFor="station" error={e.station?.message}>
+      <Input id="station" autoComplete="off" list="stations" {...register("station")} />
+      <datalist id="stations">{stations.map((s) => <option key={s} value={s} />)}</datalist>
+    </Field>
+  );
+  const fields = (
+    <>
       {err && <ErrorBox error={new Error(err)} />}
 
-      {!existing && activeVehicles.length > 1 && <VehiclePicker vehicles={activeVehicles} register={register("vehicle_id")} selected={vid} defaultId={defaults.data?.default_vehicle_id ?? null} />}
-
-      <div className="grid grid-cols-2 gap-3">
-        {!trip || existing?.odometer != null ? (
-          <Field label={`Odometer (${distanceLabel(unit)})`} htmlFor="odometer" error={e.odometer?.message}
-            hint={prev?.last_odometer != null ? (
-              sinceLast !== undefined && sinceLast < 0
-                ? <span className="font-medium text-foreground"><AlertTriangle className="mr-1 inline size-3.5 text-warning" aria-hidden />Lower than the last reading ({num(prev.last_odometer)})</span>
-                : `Last: ${num(prev.last_odometer)}${sinceLast !== undefined && sinceLast > 0 ? ` (+${num(sinceLast)})` : ""}`
-            ) : undefined}>
-            <Input id="odometer" inputMode="numeric" pattern="[0-9]*" autoComplete="off" autoFocus={!existing && !trip} {...register("odometer")} />
-          </Field>
-        ) : null}
-        {(trip || existing?.trip_distance != null) && (
-          <Field label={`Trip distance (${distanceLabel(unit)})`} htmlFor="trip_distance" error={e.trip_distance?.message} hint="Trip meter since last fill-up">
-            <Input id="trip_distance" {...numeric} autoFocus={!existing && trip} {...register("trip_distance")} />
-          </Field>
-        )}
-        {trip && !existing && (
-          <Field label={`Odometer (optional)`} htmlFor="odometer" error={e.odometer?.message}>
-            <Input id="odometer" inputMode="numeric" pattern="[0-9]*" autoComplete="off" {...register("odometer")} />
-          </Field>
-        )}
-      </div>
-
-      <div className="grid grid-cols-3 gap-3">
-        <Field label={`Volume (${volumeLabel(w.volume_unit ?? "gal_us")})`} htmlFor="volume" error={e.volume?.message} className={ALIGNED_FIELD}>
-          <Input id="volume" {...numeric} {...register("volume", { onChange: reprice })} />
+      {(trip || existing?.trip_distance != null) && (
+        <Field label={`Trip distance (${distanceLabel(unit)})`} htmlFor="trip_distance" error={e.trip_distance?.message} hint="Trip meter since last fill-up">
+          <Input id="trip_distance" {...numeric} autoFocus={!existing && trip} {...register("trip_distance")} />
         </Field>
-        <Field label={`Price per ${w.volume_unit === "l" ? "liter" : "gallon"}`} htmlFor="price_per_unit" error={e.price_per_unit?.message} className={ALIGNED_FIELD}>
-          <Input id="price_per_unit" {...numeric} placeholder={prev?.last_price_per_unit?.toFixed(3)} {...register("price_per_unit", { onChange: () => { priceTyped.current = true; setRepriced(false); } })} />
+      )}
+      {(!trip || !existing || existing.odometer != null) && odometerField}
+
+      <div className="grid-pair grid gap-3">
+        <Field label={w.volume_unit === "l" ? "Liters" : "Gallons"} htmlFor="volume" error={e.volume?.message} className={ALIGNED_FIELD}>
+          <Input id="volume" {...numeric} placeholder={worked.volume} {...register("volume", { onChange: reprice })} />
         </Field>
-        <Field label="Total" htmlFor="total_cost" error={e.total_cost?.message} className={ALIGNED_FIELD}>
-          <Input id="total_cost" {...numeric} {...register("total_cost", { onChange: reprice })} />
+        <Field label={`Price per ${volumeName}`} htmlFor="price_per_unit" error={e.price_per_unit?.message} className={ALIGNED_FIELD}>
+          <Input id="price_per_unit" {...numeric} placeholder={worked.price ?? prev?.last_price_per_unit?.toFixed(3)} {...register("price_per_unit", { onChange: () => { priceTyped.current = true; setRepriced(false); } })} />
         </Field>
       </div>
-      <p className="-mt-2 text-xs text-muted-foreground">{repriced ? "Price worked out from volume and total." : "Enter any two; the third is calculated."} {preview && <strong className="text-foreground">{preview}</strong>}</p>
-
-      <div className="grid gap-3 rounded-md border p-3">
-        <Checkbox label="Filled the tank completely" {...register("is_full")} />
-        <Checkbox label="I missed logging the previous fill-up" {...register("missed_previous")} />
-      </div>
-
-      <Field label="Station (optional)" htmlFor="station" error={e.station?.message}>
-        <Input id="station" autoComplete="off" list="stations" placeholder="Type or tap a recent one" {...register("station")} />
-        <datalist id="stations">{defaults.data?.stations.map((s) => <option key={s.id} value={s.name} />)}</datalist>
-        <Chips items={defaults.data?.stations.map((s) => s.name) ?? []} selected={w.station} onPick={(s) => setValue("station", s)} />
+      <Field label="Total" htmlFor="total_cost" error={e.total_cost?.message}
+        hint={<>{repriced ? "Price worked out from volume and total." : "Enter any two of these. The third is worked out."} <span className="sr-only" aria-live="polite">{preview}</span></>}>
+        <Input id="total_cost" {...numeric} placeholder={worked.total} {...register("total_cost", { onChange: reprice })} />
       </Field>
 
-      <Field label="Fuel grade / quality (optional)" htmlFor="fuel_grade" error={e.fuel_grade?.message}>
-        <Input id="fuel_grade" autoComplete="off" list="grades" placeholder="e.g. 87, Premium, E85" {...register("fuel_grade")} />
-        <datalist id="grades">{defaults.data?.grades.map((s) => <option key={s.id} value={s.name} />)}</datalist>
-        <Chips items={defaults.data?.grades.map((s) => s.name) ?? []} selected={w.fuel_grade} onPick={(s) => setValue("fuel_grade", s)} />
-      </Field>
+      <Checkbox className="min-h-11" label="Filled the tank completely" {...register("is_full")} />
+
+      {stations.length > 0 ? (
+        <fieldset>
+          <legend className="mb-2 text-sm font-medium">Station</legend>
+          <Chips items={stations} selected={w.station} onPick={(s) => setValue("station", w.station?.toLowerCase() === s.toLowerCase() ? "" : s)} />
+        </fieldset>
+      ) : stationField}
 
       {!existing && <ReceiptPicker file={receipt} onChange={setReceipt} />}
 
-      <details className="rounded-md border p-3">
-        <summary className="cursor-pointer text-sm font-medium">More: date, units, notes</summary>
-        <div className="mt-3 grid gap-3">
-          <Field label="Date & time" htmlFor="filled_at">
+      <details className="border-t pt-1" open={more || hiddenError} onToggle={(ev) => setMore(ev.currentTarget.open)}>
+        <summary className="cursor-pointer py-3 font-medium">
+          {stations.length > 0 ? "Date, grade, other station, units, notes" : "Date, grade, units, notes"}
+        </summary>
+        <div className="mt-1 grid gap-4 pb-2">
+          <Checkbox className="min-h-11" label="I missed logging the previous fill-up" {...register("missed_previous")} />
+          <Field label="Date and time" htmlFor="filled_at" error={e.filled_at?.message}>
             <Input id="filled_at" type="datetime-local" {...register("filled_at")} />
           </Field>
-          <Field label="Volume unit" htmlFor="volume_unit">
+          {stations.length > 0 && stationField}
+          <Field label="Fuel grade (optional)" htmlFor="fuel_grade" error={e.fuel_grade?.message}>
+            <Input id="fuel_grade" autoComplete="off" list="grades" placeholder="e.g. 87, Premium, E85" {...register("fuel_grade")} />
+            <datalist id="grades">{defaults.data?.grades.map((s) => <option key={s.id} value={s.name} />)}</datalist>
+            <Chips items={defaults.data?.grades.map((s) => s.name) ?? []} selected={w.fuel_grade} onPick={(s) => setValue("fuel_grade", s, { shouldDirty: true })} />
+          </Field>
+          <Field label="Volume unit" htmlFor="volume_unit" error={e.volume_unit?.message}>
             <Select id="volume_unit" {...register("volume_unit")}>
               <option value="gal_us">US gallons</option>
               <option value="l">Liters</option>
             </Select>
           </Field>
-          <Field label="Notes" htmlFor="notes"><Textarea id="notes" {...register("notes")} /></Field>
+          <Field label="Notes" htmlFor="notes" error={e.notes?.message}><Textarea id="notes" {...register("notes")} /></Field>
         </div>
       </details>
 
       {!showConfirm && <SubmitErrors errors={e} />}
-
-      {showConfirm ? (
-        <div className="grid gap-3 rounded-md border border-warning/60 bg-warning/10 p-3" role="alert">
-          <div className="flex gap-2 text-sm">
-            <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
-            <div className="grid gap-1.5">
-              <p className="font-medium">Double-check this fill-up</p>
-              {warnings!.list.map((x) => <p key={x.code}>{x.message}</p>)}
-            </div>
-          </div>
-          <div className="grid grid-cols-2 gap-2">
-            <Button type="button" variant="outline" size="lg" onClick={() => document.getElementById(warnings!.list[0].field)?.focus()}>Fix it</Button>
-            <Button type="button" size="lg" disabled={formState.isSubmitting} onClick={confirmSave}>Save anyway</Button>
-          </div>
-        </div>
-      ) : (
-        <Button type="submit" size="lg" disabled={formState.isSubmitting} className="w-full">
-          <Check /> {existing ? "Save changes" : "Save fill-up"}
-        </Button>
-      )}
-    </form>
+    </>
+  );
+  const saveButtons = showConfirm ? (
+    <div role="alert" className="grid gap-3">
+      <div className="flex gap-2">
+        <AlertTriangle className="mt-1 size-4 shrink-0 text-warning" aria-hidden />
+        <div>{warnings!.list.map((x) => <p key={x.code} className="font-medium">{x.message}</p>)}</div>
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <Button variant="outline" size="lg" onClick={() => document.getElementById(warnings!.list[0].field)?.focus()}>Fix it</Button>
+        <Button size="lg" disabled={formState.isSubmitting} onClick={confirmSave}>Save anyway</Button>
+      </div>
+    </div>
+  ) : (
+    <Button type="submit" size="lg" disabled={formState.isSubmitting} className="w-full">
+      {existing ? "Save changes" : `Save fill-up${amount ? `, ${moneyAmount(amount, user.currency)}` : ""}`}
+    </Button>
   );
 
   if (existing) {
     return (
       <>
-        {form}
+        <form onSubmit={submit} className="grid gap-4" noValidate>{fields}{saveButtons}</form>
         <div className="mt-4 grid gap-2 border-t pt-4">
           <span className="text-sm font-medium">Receipt</span>
           <Attachments vehicleId={existing.vehicle_id} fuelLogId={existing.id} kind="receipt" canUpload={existing.can_edit !== false} />
@@ -426,9 +464,30 @@ export function FuelForm({ vehicleId, existing, onSaved }: { vehicleId: number; 
     );
   }
   return (
-    <div className="mx-auto max-w-lg">
-      <PageHeader title="Add fill-up" description={veh ? vehicleTitle(veh) : undefined} />
-      <Card><CardContent className="pt-4">{form}</CardContent></Card>
-    </div>
+    <form onSubmit={submit} className="fill-up" noValidate>
+      <Band>
+        <div className="mx-auto max-w-lg">
+          <div className="flex items-center justify-between md:mb-2 md:pt-2">
+            <h1 className="text-2xl font-semibold">Fill-up</h1>
+            <Link to={fromVehicle ? `/vehicles/${fromVehicle}` : "/"} className="inline-flex min-h-11 items-center underline underline-offset-4">Cancel</Link>
+          </div>
+          <VehiclePicker vehicles={activeVehicles} register={register("vehicle_id")} selected={vid} defaultId={defaults.data?.default_vehicle_id ?? null} />
+        </div>
+      </Band>
+      <div className="mx-auto grid max-w-lg gap-4">
+        {fields}
+        {/* Pinned to the bottom on a phone, where it takes the place of the bottom bar. */}
+        <div className="max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-30 max-lg:border-t max-lg:bg-background max-lg:px-4 max-lg:pb-[max(env(safe-area-inset-bottom),0.75rem)] max-lg:pt-3">
+          <div className="mx-auto max-w-lg">
+            {!showConfirm && driven != null && driven > 0 && (
+              <p className="mb-2 text-center tabular-nums" aria-live="polite">
+                {num(driven)} {distanceLabel(unit)} since last time{economy !== undefined && `, ${num(economy, 1)} ${economyLabel(user.economy_unit)}`}
+              </p>
+            )}
+            {saveButtons}
+          </div>
+        </div>
+      </div>
+    </form>
   );
 }

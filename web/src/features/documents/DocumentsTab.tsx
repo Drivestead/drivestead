@@ -54,7 +54,7 @@ export function DocumentsTab({ v }: { v: Vehicle }) {
           {isOwner ? "Add your registration or insurance card to get a reminder before it expires." : "The owner hasn't added any documents to this vehicle."}
         </EmptyState>
       ) : (
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-x-10 gap-y-3 md:grid-cols-2">
           {docs.map((d) => (
             <DocCard key={d.id} d={d} saved={saved.has(d.id)} onEdit={() => setEditing({ doc: d })}
               onView={(file) => setViewing({ doc: d, file })} />
@@ -119,7 +119,7 @@ function DocCard({ d, saved, onEdit, onView }: { d: VehicleDocument; saved: bool
   };
 
   return (
-    <Card className={d.status === "overdue" || d.status === "due" ? "border-destructive/50" : d.status === "upcoming" ? "border-warning/60" : undefined}>
+    <Card>
       <CardContent className="grid grid-cols-1 gap-3 pt-4">
         <div className="flex items-start justify-between gap-2">
           <div className="flex min-w-0 items-start gap-2">

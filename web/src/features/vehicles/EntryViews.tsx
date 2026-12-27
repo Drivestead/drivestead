@@ -23,10 +23,10 @@ export interface Entry {
 export function EntryViews({ view, entries }: { view: ViewMode; entries: Entry[] }) {
   if (view === "list") {
     return (
-      <Card className="overflow-hidden">
+      <Card>
         <ul className="divide-y">
           {entries.map((e) => (
-            <li key={e.key} className="flex items-center gap-3 px-3 py-2">
+            <li key={e.key} className="flex items-center gap-3 py-3">
               <div className="min-w-0 flex-1 wrap-anywhere">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                   <span className="font-semibold">{e.title}</span>
@@ -47,7 +47,7 @@ export function EntryViews({ view, entries }: { view: ViewMode; entries: Entry[]
     );
   }
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
+    <div className="grid gap-x-10 sm:grid-cols-2">
       {entries.map((e) => (
         <Card key={e.key} className="flex flex-col">
           <CardContent className="flex flex-1 flex-col pt-4 wrap-anywhere">

@@ -5,7 +5,7 @@ import { useForm } from "react-hook-form";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router";
 import QRCode from "qrcode";
-import { Check, Download, KeyRound, Link2, LogOut, Pencil, ShieldCheck, Smartphone, Trash2, X } from "lucide-react";
+import { Check, Download, KeyRound, LogOut, Pencil, Smartphone, Trash2, X } from "lucide-react";
 import { ApiError, apiUrl, applyFieldErrors, del, get, patch, post, put } from "@/lib/api";
 import { dataKeys, useExpenseCategories, useFuelDefaults, useServiceTypes } from "@/lib/queries";
 import { clockTime, date, dateTime, duration } from "@/lib/format";
@@ -28,18 +28,19 @@ export function SettingsPage() {
   const [tab, setTab] = React.useState<Tab>(params.get("tab") === "security" ? "security" : "profile");
   return (
     <>
-      <PageHeader title="Settings" />
-      <Tabs<Tab>
-        value={tab}
-        onChange={setTab}
-        tabs={[
-          { value: "profile", label: "Profile" },
-          { value: "security", label: "Security" },
-          { value: "preferences", label: "Preferences" },
-          { value: "data", label: "Data" },
-        ]}
-      />
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
+      <PageHeader title="Settings" tabs={
+        <Tabs<Tab>
+          value={tab}
+          onChange={setTab}
+          tabs={[
+            { value: "profile", label: "Profile" },
+            { value: "security", label: "Security" },
+            { value: "preferences", label: "Preferences" },
+            { value: "data", label: "Data" },
+          ]}
+        />
+      } />
+      <div className="sections grid grid-cols-[minmax(0,1fr)] gap-4">
         {tab === "profile" && <><UsernameCard /><EmailCard /><PasswordCard /></>}
         {tab === "security" && <><MFACard /><PasskeysCard /><IdentitiesCard /><TrustedDevicesCard /><SessionsCard /></>}
         {tab === "preferences" && <><PreferencesCard /><NotificationsCard /></>}
@@ -354,7 +355,7 @@ function MFACard() {
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
-          <ShieldCheck className="size-5" /> Two-factor authentication
+          Two-factor authentication
           {s.method === "none" ? <Badge variant="warning">Off</Badge> : <Badge variant="success">{s.method === "totp" ? "Authenticator app" : "Email sign-in codes"}</Badge>}
         </CardTitle>
       </CardHeader>
@@ -473,7 +474,7 @@ function IdentitiesCard() {
   const linked = (p: string) => ids.data?.some((i) => i.provider === p);
   return (
     <Card>
-      <CardHeader><CardTitle className="flex items-center gap-2"><Link2 className="size-5" /> Single sign-on</CardTitle></CardHeader>
+      <CardHeader><CardTitle>Single sign-on</CardTitle></CardHeader>
       <CardContent className="grid gap-3 text-sm">
         <ErrorBox error={err} />
         {ids.data?.length ? (
@@ -575,7 +576,7 @@ function TrustedDevicesCard() {
                     </div>
                   )}
                   <div className="text-xs text-muted-foreground">
-                    Last used {dateTime(d.last_used_at)} from {d.last_ip ?? "unknown IP"} · added {date(d.created_at)} ·
+                    Last used {dateTime(d.last_used_at)} from {d.last_ip ?? "unknown IP"}, added {date(d.created_at)},
                     expires {date(d.expires_at)}
                   </div>
                 </div>
@@ -666,7 +667,7 @@ function SessionsCard() {
                   {s.current && <Badge>This device</Badge>}
                 </div>
                 <div className="text-xs text-muted-foreground">
-                  {s.ip ?? "unknown IP"} · via {s.auth_method} · signed in {dateTime(s.created_at)} · last active {dateTime(s.last_seen_at)}
+                  {s.ip ?? "unknown IP"}, via {s.auth_method}, signed in {dateTime(s.created_at)}, last active {dateTime(s.last_seen_at)}
                 </div>
               </li>
             ))}

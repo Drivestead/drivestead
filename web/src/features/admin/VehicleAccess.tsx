@@ -107,7 +107,7 @@ export function VehicleAccessForm({ user, onDone }: { user: User; onDone: () => 
           <div className="grid max-h-80 gap-3 overflow-y-auto">
             {[...byOwner.entries()].map(([owner, list]) => (
               <div key={owner}>
-                <div className="mb-1 text-xs font-semibold uppercase text-muted-foreground">Owned by {owner}</div>
+                <div className="mb-1 text-sm font-semibold">Owned by {owner}</div>
                 <ul className="grid gap-1">
                   {list.map((v) => (
                     <li key={v.id} className="flex items-center justify-between gap-2 rounded-md border px-3 py-2 text-sm">

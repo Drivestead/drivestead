@@ -33,7 +33,7 @@ function left(w: Warranty) {
   return [
     w.days_remaining != null && `${num(w.days_remaining)} days`,
     w.distance_remaining != null && `${num(Math.max(w.distance_remaining, 0))} ${distanceLabel(w.odometer_unit)}`,
-  ].filter(Boolean).join(" · ");
+  ].filter(Boolean).join(", ");
 }
 
 function WarrantyBadge({ w }: { w: Warranty }) {
@@ -172,21 +172,21 @@ export function WarrantiesPanel({ v }: { v?: Vehicle }) {
           Add one for a part, a repair, an upgrade or the whole vehicle, and get told before it runs out.
         </EmptyState>
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-x-10 sm:grid-cols-2">
           {list.map((w) => (
-            <Card key={w.id} className={w.status === "ending" && !w.removed ? "border-warning/60" : undefined}>
-              <CardContent className="flex items-start gap-2 p-4">
+            <Card key={w.id}>
+              <CardContent className="flex items-start gap-2 pb-4 pt-4">
                 <div className="min-w-0 flex-1 text-sm wrap-anywhere">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-base font-semibold">{w.name}</span>
                     <WarrantyBadge w={w} />
                   </div>
                   <div className="text-muted-foreground">
-                    {!v && <><Link to={`/vehicles/${w.vehicle_id}?tab=warranties`} className="hover:underline">{w.vehicle_name}</Link> · </>}
+                    {!v && <><Link to={`/vehicles/${w.vehicle_id}?tab=warranties`} className="hover:underline">{w.vehicle_name}</Link>, </>}
                     {w.record_name ? [w.record_name, w.record_date && civilDate(w.record_date)].filter(Boolean).join(", ") : "Whole vehicle"}
                   </div>
                   <div>{w.status === "expired" ? "Ended" : "Ends"} {ends(w)}</div>
-                  {!w.removed && left(w) && <div className="text-muted-foreground">{left(w)} left{w.estimate && ` · ${estimateText(w.estimate)}`}</div>}
+                  {!w.removed && left(w) && <div className="text-muted-foreground">{left(w)} left{w.estimate && `, ${estimateText(w.estimate)}`}</div>}
                   {w.notes && <p className="mt-1 whitespace-pre-wrap">{w.notes}</p>}
                 </div>
                 {w.can_edit && (

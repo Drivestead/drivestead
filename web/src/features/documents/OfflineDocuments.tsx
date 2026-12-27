@@ -43,7 +43,7 @@ export function OfflineDocuments({ onRetry }: { onRetry: () => void }) {
         <OfflineDoc d={open} onBack={() => setOpen(null)} />
       ) : (
         <>
-          <h1 className="text-2xl font-bold tracking-tight">Saved documents</h1>
+          <h1 className="text-2xl font-semibold">Saved documents</h1>
           <p className="mb-4 text-sm text-muted-foreground">You're offline. These documents are saved on this device. Everything else needs a connection.</p>
           {docs.length === 0 ? (
             <EmptyState icon={<CloudOff className="size-8" />} title="Nothing saved on this device">

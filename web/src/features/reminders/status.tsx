@@ -2,7 +2,6 @@ import { AlertTriangle, TrendingUp } from "lucide-react";
 import { civilDate, num } from "@/lib/format";
 import type { Reminder, ReminderEstimate } from "@/lib/types";
 import { Badge } from "@/components/ui/misc";
-import { cn } from "@/lib/utils";
 
 export function StatusBadge({ status, estimated }: { status: Reminder["status"]; estimated?: boolean }) {
   const map = {
@@ -16,10 +15,10 @@ export function StatusBadge({ status, estimated }: { status: Reminder["status"];
   return (
     <Badge
       variant={m.v}
-      className={cn("whitespace-nowrap", est && "border border-dashed border-current")}
+      className="whitespace-nowrap"
       title={est ? "Estimated from your recent driving, not a recorded odometer reading" : undefined}
     >
-      {status !== "ok" && <AlertTriangle className="mr-1 size-3" aria-hidden />}
+      {status !== "ok" && <AlertTriangle className="mr-1 size-3.5" aria-hidden />}
       {m.t}
       {est && <span className="ml-1 font-normal">(est.)</span>}
     </Badge>
@@ -43,7 +42,7 @@ export function dueText(r: Reminder) {
   if (r.days_remaining != null)
     parts.push(r.days_remaining >= 0 ? `in ${r.days_remaining} days` : `${-r.days_remaining} days late`);
   if (r.estimate) parts.push(estimateText(r.estimate));
-  return parts.join(" · ");
+  return parts.join(", ");
 }
 
 export const reasonText: Record<string, string> = {
@@ -71,7 +70,7 @@ export function EstimateNote({ r }: { r: Reminder }) {
     <div className="flex items-start gap-1 text-xs text-muted-foreground" title={basis}>
       <TrendingUp className="mt-0.5 size-3 shrink-0" aria-hidden />
       <span>
-        About {num(e.odometer)} {u} today at {num(e.rate_per_day, e.rate_per_day < 10 ? 1 : 0)} {u}/day ·{" "}
+        About {num(e.odometer)} {u} today at {num(e.rate_per_day, e.rate_per_day < 10 ? 1 : 0)} {u}/day,{" "}
         <span className={e.confidence === "low" ? "font-medium" : undefined}>{e.confidence} confidence</span>
         {e.reason && reasonText[e.reason] ? ` (${reasonText[e.reason]})` : ""}
         <span className="sr-only">. Basis: {basis}.</span>

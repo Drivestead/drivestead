@@ -35,7 +35,7 @@ export function ViewToggle({ label, view, onChange }: { label: string; view: Vie
     // The outline is a ring (box-shadow), not a border, and the buttons fill the
     // group edge to edge: on touch screens the global 44px min-height makes the
     // buttons taller, and the group now grows with them instead of overflowing.
-    <div role="group" aria-label={label} className="inline-flex overflow-hidden rounded-md bg-card ring-1 ring-input ring-inset">
+    <div role="group" aria-label={label} className="inline-flex overflow-hidden rounded-md ring-1 ring-input ring-inset">
       {opts.map(({ value, label, Icon }) => (
         <button
           key={value}
@@ -47,7 +47,7 @@ export function ViewToggle({ label, view, onChange }: { label: string; view: Vie
           className={cn(
             "inline-flex h-10 w-10 items-center justify-center text-muted-foreground transition-colors pointer-coarse:w-11",
             "hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-            view === value && "bg-primary/15 text-primary hover:bg-primary/15 hover:text-primary",
+            view === value && "bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground",
           )}
         >
           <Icon className="size-4" aria-hidden="true" />

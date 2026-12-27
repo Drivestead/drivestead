@@ -93,3 +93,27 @@ export const toCents = (s: string | undefined | null) => {
 };
 
 export const centsToInput = (c: number | null | undefined) => (c == null ? "" : (c / 100).toFixed(2));
+
+export const distanceWord = (u: string) => (u === "km" ? "kilometer" : "mile");
+
+/**
+ * "Honda Civic" for each vehicle. Where two would read the same, the year and
+ * trim are added, so they can always be told apart.
+ */
+export function shortNames(vehicles: readonly { id: number; year: number | null; make: string; model: string; trim?: string | null }[]): Map<number, string> {
+  const short = (v: { make: string; model: string }) => `${v.make} ${v.model}`.trim();
+  const seen = new Map<string, number>();
+  for (const v of vehicles) seen.set(short(v), (seen.get(short(v)) ?? 0) + 1);
+  return new Map(vehicles.map((v) => [v.id, short(v) && seen.get(short(v)) === 1 ? short(v) : vehicleTitle(v)]));
+}
+
+const KM_PER_MILE = 1.609344, LITERS_PER_GALLON = 3.785411784;
+
+/** Fuel economy in the given unit, for the hint shown while a fill-up is typed. The server works out the saved figure. */
+export function economyOf(distance: number, distanceUnit: string, volume: number, volumeUnit: string, unit: string): number {
+  const km = distanceUnit === "km" ? distance : distance * KM_PER_MILE;
+  const liters = volumeUnit === "l" ? volume : volume * LITERS_PER_GALLON;
+  if (unit === "l_100km") return (liters / km) * 100;
+  if (unit === "km_l") return km / liters;
+  return km / KM_PER_MILE / (liters / LITERS_PER_GALLON);
+}
