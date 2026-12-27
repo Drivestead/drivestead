@@ -100,7 +100,13 @@
 
 @layer base {
   * { @apply border-border; }
-  html { -webkit-text-size-adjust: 100%; }
+  /* A grid without columns has one that grows with its widest content, past the
+     edge of the screen when text is enlarged. */
+  .grid { grid-auto-columns: minmax(0, 1fr); }
+  /* The padding keeps whatever gets focus clear of the header, with room for
+     its label, and of the bottom bar below 64rem. */
+  html { -webkit-text-size-adjust: 100%; scroll-padding-block: 6rem; }
+  @media (min-width: 64rem) { html { scroll-padding-bottom: 1rem; } }
   body {
     @apply bg-background text-foreground antialiased;
     font-size: 1.0625rem;
@@ -153,8 +159,9 @@
   font-variant-numeric: tabular-nums;
 }
 .fill-up input::placeholder { font-weight: 500; }
-/* Keeps a focused field clear of the pinned Save button. */
-.fill-up :is(input, select, textarea, summary, button) { scroll-margin-bottom: 9rem; }
+/* The pinned Save bar is taller than the bottom bar, more so with a warning in it. */
+.fill-up :is(input, select, textarea, summary, button) { scroll-margin-bottom: 4rem; }
+.fill-up:has(.save-warning) :is(input, select, textarea, summary, button) { scroll-margin-bottom: 9rem; }
 
 /* Two side by side, or one when enlarged text leaves no room for two. */
 @utility grid-pair { grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); }

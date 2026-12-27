@@ -37,7 +37,7 @@ export function ProxyTab() {
   return (
     <div className="grid gap-4">
       <Card>
-        <CardHeader className="flex flex-row items-center justify-between gap-2">
+        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
           <CardTitle>Proxy check</CardTitle>
           <Button variant="outline" size="sm" onClick={() => q.refetch()} disabled={q.isFetching}>
             <RefreshCw className={q.isFetching ? "size-4 animate-spin" : "size-4"} /> Check again
@@ -57,7 +57,7 @@ export function ProxyTab() {
               {r.warnings.map((w) => (
                 <li key={w.code} className="flex gap-2 rounded-md border border-warning/50 bg-warning/10 p-3">
                   <TriangleAlert className="mt-0.5 size-4 shrink-0" />
-                  <span>{w.message}</span>
+                  <span className="min-w-0 wrap-anywhere">{w.message}</span>
                 </li>
               ))}
             </ul>

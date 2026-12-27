@@ -62,28 +62,32 @@ const SORTS: { value: `${FuelSortKey}:${FuelSort["dir"]}`; label: string }[] = [
  * The log on a phone: two lines a fill-up, under a heading for each month when
  * it is in date order. Tapping a row edits it.
  */
-export function PhoneFuelLog({ logs, sort, onSort, unit, distance, currency, onEdit, note }: {
-  logs: FuelRow[]; sort: FuelSort; onSort: (s: FuelSort) => void; unit: string; distance: string; currency: string;
+export function PhoneFuelLog({ logs, limit, sort, onSort, unit, distance, currency, onEdit, note }: {
+  logs: FuelRow[]; limit: number; sort: FuelSort; onSort: (s: FuelSort) => void; unit: string; distance: string; currency: string;
   onEdit: (l: FuelLog) => void; note: (l: FuelLog) => React.ReactNode;
 }) {
   const byMonth = sort.key === "date";
-  const groups: { name: string; cents: number; rows: FuelRow[] }[] = [];
-  for (const l of logs) {
-    const name = byMonth ? new Date(l.filled_at * 1000).toLocaleDateString(undefined, { month: "long", year: "numeric" }) : "";
-    if (groups.at(-1)?.name !== name) groups.push({ name, cents: 0, rows: [] });
+  const groups: { month: number; name: string; cents: number; rows: FuelRow[] }[] = [];
+  for (const [i, l] of logs.entries()) {
+    const at = new Date(l.filled_at * 1000);
+    const month = byMonth ? at.getFullYear() * 12 + at.getMonth() : 0;
+    if (groups.at(-1)?.month !== month) {
+      groups.push({ month, name: at.toLocaleDateString(undefined, { month: "long", year: "numeric" }), cents: 0, rows: [] });
+    }
     const g = groups.at(-1)!;
-    g.rows.push(l);
+    // A month cut short by the limit still shows its full total.
+    if (i < limit) g.rows.push(l);
     g.cents += l.total_cost_cents;
   }
   return (
-    <div className="sm:hidden">
+    <div>
       <Select aria-label="Sort fill-ups" className="mb-4 w-auto" value={`${sort.key}:${sort.dir}`}
         onChange={(e) => { const [key, dir] = e.target.value.split(":"); onSort({ key, dir } as FuelSort); }}>
         {SORTS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
       </Select>
       <div className="grid grid-cols-1 gap-6">
-        {groups.map((g) => (
-          <section key={g.name}>
+        {groups.filter((g) => g.rows.length > 0).map((g) => (
+          <section key={g.month}>
             {byMonth && (
               <h3 className="flex justify-between gap-3 border-b-2 border-foreground pb-1 font-semibold">
                 <span>{g.name}</span><span className="tabular-nums">{money(g.cents, currency)}</span>
@@ -110,7 +114,12 @@ function PhoneRow({ l, byMonth, unit, distance, currency, onEdit, note }: {
   ].filter(Boolean).join(", ");
   const content = (
     <>
-      {byMonth && <span className="w-9 shrink-0 text-2xl font-semibold tabular-nums">{new Date(l.filled_at * 1000).getDate()}</span>}
+      {byMonth && (
+        <>
+          <span className="sr-only">{date(l.filled_at)}, </span>
+          <span className="w-9 shrink-0 text-2xl font-semibold tabular-nums" aria-hidden>{new Date(l.filled_at * 1000).getDate()}</span>
+        </>
+      )}
       <span className="min-w-0 flex-1">
         <span className="block truncate font-medium">{l.station ?? "Fill-up"}</span>
         <span className="block text-sm text-muted-foreground tabular-nums">{facts}</span>
@@ -122,11 +131,11 @@ function PhoneRow({ l, byMonth, unit, distance, currency, onEdit, note }: {
       </span>
     </>
   );
-  const row = "flex min-w-0 flex-1 items-center gap-3 py-3 text-left";
+  const row = "flex min-w-0 flex-1 items-center gap-3 py-3 text-left relative";
   return (
     <li className="flex items-center gap-1">
       {l.can_edit
-        ? <button type="button" className={`${row} rounded-sm focus-visible:outline-2 focus-visible:outline-ring`} onClick={() => onEdit(l)} aria-label={`Edit fill-up, ${date(l.filled_at)}, ${money(l.total_cost_cents, currency)}`}>{content}</button>
+        ? <button type="button" className={`${row} rounded-sm focus-visible:outline-2 focus-visible:outline-ring`} onClick={() => onEdit(l)}><span className="sr-only">Edit fill-up, </span>{content}</button>
         : <div className={row}>{content}</div>}
       {!!l.receipts?.length && (
         <a href={apiUrl(`api/attachments/${l.receipts[0].id}/file`)} target="_blank" rel="noreferrer"

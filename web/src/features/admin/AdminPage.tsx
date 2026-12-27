@@ -288,7 +288,7 @@ function SMTPForm({ settings }: { settings: SystemSettings["smtp"] }) {
           <Button type="submit" disabled={formState.isSubmitting} className="justify-self-start">Save email settings</Button>
         </form>
         <div className="mt-6 flex flex-wrap items-end gap-2 border-t pt-4">
-          <Field label="Send a test to" htmlFor="s_test"><Input id="s_test" type="email" value={testTo} onChange={(e) => setTestTo(e.target.value)} className="w-72" /></Field>
+          <Field label="Send a test to" htmlFor="s_test"><Input id="s_test" type="email" value={testTo} onChange={(e) => setTestTo(e.target.value)} className="w-72 max-w-full" /></Field>
           <Button variant="outline" onClick={test} disabled={!testTo}>Send test email</Button>
         </div>
       </CardContent>
@@ -331,14 +331,14 @@ function ApiTab() {
             Keys act as the user they belong to, never with admin rights. See the{" "}
             <a className="text-primary underline" href={apiUrl("api/openapi.yaml")} target="_blank" rel="noreferrer">OpenAPI description</a>.
           </p>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             {sys.data?.api_enabled ? <Badge variant="success">Enabled</Badge> : <Badge variant="secondary">Disabled</Badge>}
             <Button variant="outline" size="sm" onClick={toggle} disabled={!sys.data}>{sys.data?.api_enabled ? "Turn off API access" : "Turn on API access"}</Button>
           </div>
         </CardContent>
       </Card>
       <Card>
-        <CardHeader className="flex flex-row items-center justify-between">
+        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
           <CardTitle>API keys</CardTitle>
           <Button size="sm" onClick={() => setCreating(true)}><Plus /> New key</Button>
         </CardHeader>

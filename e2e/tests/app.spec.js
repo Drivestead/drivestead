@@ -180,7 +180,11 @@ test("log two fill-ups and see the economy", async () => {
   }
   // The newest fill-up can be opened from the log, on either size.
   await openVehicle("Fuel");
-  await page.getByRole("button", { name: /^Edit fill-up/ }).filter({ visible: true }).first().click();
+  if (phone) {
+    // The whole row is one button: its name must hold what the row shows.
+    await expect(page.getByRole("button", { name: /^Edit fill-up, .*1,300 mi.*30\.0 MPG.*\$35\.00/ })).toBeVisible();
+  }
+  await page.getByRole("button", { name: /^Edit fill-up/ }).first().click();
   await expect(dialog().getByLabel(/^Odometer/)).toHaveValue("1300");
   await dialog().getByRole("button", { name: "Close" }).click();
   await openVehicle("Overview");
@@ -217,6 +221,57 @@ test("the menu: light or dark, Escape, and the way to other pages", async () => 
   await page.getByRole("link", { name: "Insights", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Insights" })).toBeVisible();
   await expect(theme).toBeHidden();
+});
+
+test("a fill-up warning keeps the field and both buttons in view", async () => {
+  await page.goto(`/fuel/new?vehicle=${sharedId}`);
+  await page.getByLabel(/^Odometer/).fill("900"); // below the last reading
+  await page.getByLabel(/^Gallons/).fill("10");
+  await page.getByLabel(/^Price per/).fill("3.50");
+  await page.getByRole("button", { name: /^Save fill-up/ }).click();
+  await expect(page.getByRole("button", { name: "Save anyway" })).toBeInViewport({ ratio: 1 });
+  await page.getByRole("button", { name: "Fix it" }).click();
+  const odometer = page.getByLabel(/^Odometer/);
+  await expect(odometer).toBeFocused();
+  // In the viewport isn't enough: the header covers the top of it.
+  await expect.poll(async () => {
+    const [field, header] = await Promise.all([odometer.boundingBox(), page.locator("header").boundingBox()]);
+    return field && header ? field.y - (header.y + header.height) : -1;
+  }).toBeGreaterThanOrEqual(0);
+});
+
+test("changing the vehicle on Home keeps the page in place", async () => {
+  await page.goto("/");
+  const filter = page.getByRole("combobox", { name: "Vehicle filter" });
+  await filter.focus();
+  // Slow enough to see what the page does while it waits.
+  await page.route("**/api/dashboard?vehicle_id=*", async (route) => {
+    await new Promise((done) => setTimeout(done, 700));
+    await route.continue();
+  });
+  const waiting = page.waitForRequest("**/api/dashboard?vehicle_id=*");
+  const answered = page.waitForResponse("**/api/dashboard?vehicle_id=*");
+  await filter.selectOption({ index: 1 });
+  await waiting;
+  await expect(page.getByText(/spent in \d{4}/)).toBeVisible({ timeout: 300 });
+  await answered;
+  await expect(filter).toBeFocused();
+  await page.unroute("**/api/dashboard?vehicle_id=*");
+});
+
+test("a tab left open during an update loads the new version", async ({ browser }, info) => {
+  // A second browser without the service worker, which would answer from its cache.
+  const other = await browser.newContext({ ...info.project.use, storageState: await page.context().storageState(), serviceWorkers: "block" });
+  const p = await other.newPage();
+  await p.goto("/vehicles");
+  // The file's name changed with the update, so the first request for it fails.
+  let missing = 0;
+  await p.route("**/assets/InsightsPage-*.js", (route) => (missing++ ? route.continue() : route.fulfill({ status: 404 })));
+  await openMenu(p);
+  await p.getByRole("link", { name: "Insights", exact: true }).click();
+  await expect(p.getByRole("heading", { name: "Insights" })).toBeVisible();
+  expect(missing).toBeGreaterThan(1);
+  await other.close();
 });
 
 test("upload a vehicle photo", async () => {

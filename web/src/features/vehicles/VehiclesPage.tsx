@@ -51,7 +51,7 @@ function VehicleGrid({ vehicles }: { vehicles: Vehicle[] }) {
                   <SharedBadge v={v} />
                 </div>
               </div>
-              <div className={cn("pt-2 wrap-anywhere", faded)}>
+              <div className={cn("pt-2 wrap-anywhere", v.archived && "text-muted-foreground")}>
                 <div className="text-lg font-semibold leading-tight group-hover:underline">{vehicleTitle(v)}</div>
                 <div className="text-sm text-muted-foreground">
                   {v.plate ? `${v.plate}, ` : ""}{odometerText(v)}
@@ -84,10 +84,10 @@ function VehicleList({ vehicles }: { vehicles: Vehicle[] }) {
                 to={`/vehicles/${v.id}`}
                 className={cn(
                   "flex items-center -mx-2 gap-3 rounded-md px-2 py-2.5 transition-colors hover:bg-accent/60 focus-visible:outline-2 focus-visible:outline-ring",
-                  v.archived && "opacity-60",
+                  v.archived && "text-muted-foreground",
                 )}
               >
-                <Thumb v={v} className="aspect-video w-16 shrink-0 rounded-md sm:w-20" iconClassName="size-6" />
+                <Thumb v={v} className={cn("aspect-video w-16 shrink-0 rounded-md sm:w-20", v.archived && "opacity-60")} iconClassName="size-6" />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
                     <span className="truncate font-semibold">{vehicleTitle(v)}</span>
