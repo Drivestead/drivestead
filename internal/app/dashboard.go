@@ -38,6 +38,11 @@ type vehicleStats struct {
 	ExpenseCents     int64    `json:"expense_cents"`           // other expenses, all time
 	TotalCents       int64    `json:"total_cents"`             // fuel + service + upgrades + other expenses, all time
 	Access           string   `json:"access"`                  // owner, log or view
+	// LastEntryAt is when the newest fill-up, service, upgrade or expense took
+	// place (Unix time; the start of the day for those with only a date). Left
+	// out are planned upgrades, expenses a schedule added by itself, and dates
+	// in the future. Null without entries.
+	LastEntryAt *int64 `json:"last_entry_at"`
 }
 
 // handleDashboard returns the home-page statistics. Optional ?vehicle_id=.
@@ -141,6 +146,21 @@ func (s *Server) handleDashboard(w http.ResponseWriter, r *http.Request) {
 		var yearFuel, yearOther int64
 		filled := false
 		var tripThisYear float64
+		var lastEntry *int64
+		entered := func(t time.Time) {
+			// A day of leeway, so a phone's fast clock doesn't hide a fill-up.
+			if at := t.Unix(); !t.IsZero() && !t.After(now.AddDate(0, 0, 1)) && (lastEntry == nil || at > *lastEntry) {
+				lastEntry = &at
+			}
+		}
+		enteredOn := func(day *string) {
+			if day == nil || *day > now.Format(time.DateOnly) {
+				return
+			}
+			if t, err := time.ParseInLocation(time.DateOnly, *day, loc); err == nil {
+				entered(t)
+			}
+		}
 		see := func(odo *int64, t time.Time) {
 			if odo == nil {
 				return
@@ -158,6 +178,7 @@ func (s *Server) handleDashboard(w http.ResponseWriter, r *http.Request) {
 		for _, l := range vLogs {
 			t := time.Unix(l.FilledAt, 0).In(loc)
 			fuelCents += l.TotalCostCents
+			entered(t)
 			see(l.Odometer, t)
 			if b := idx[t.Format("2006-01")]; b != nil {
 				b.FuelCents += l.TotalCostCents
@@ -183,6 +204,7 @@ func (s *Server) handleDashboard(w http.ResponseWriter, r *http.Request) {
 			}
 			t, _ := time.ParseInLocation(time.DateOnly, sv.ServiceDate, loc)
 			svcCents += sv.CostCents
+			enteredOn(&sv.ServiceDate)
 			see(sv.Odometer, t)
 			if b := idx[sv.ServiceDate[:7]]; b != nil {
 				b.ServiceCents += sv.CostCents
@@ -193,7 +215,15 @@ func (s *Server) handleDashboard(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		for _, ug := range upgs {
-			if ug.VehicleID != veh.ID || ug.Status == "planned" || ug.CostCents == nil {
+			if ug.VehicleID != veh.ID || ug.Status == "planned" {
+				continue
+			}
+			enteredOn(ug.InstallDate)
+			enteredOn(ug.RemovedDate)
+			if ug.InstallDate == nil && ug.RemovedDate == nil {
+				entered(time.Unix(ug.CreatedAt, 0).In(loc))
+			}
+			if ug.CostCents == nil {
 				continue
 			}
 			upgCents += *ug.CostCents
@@ -214,6 +244,9 @@ func (s *Server) handleDashboard(w http.ResponseWriter, r *http.Request) {
 			}
 			t, _ := time.ParseInLocation(time.DateOnly, ex.ExpenseDate, loc)
 			expCents += ex.AmountCents
+			if ex.OccurrenceDate == nil {
+				enteredOn(&ex.ExpenseDate)
+			}
 			see(ex.Odometer, t)
 			if b := idx[ex.ExpenseDate[:7]]; b != nil {
 				b.ExpenseCents += ex.AmountCents
@@ -267,7 +300,7 @@ func (s *Server) handleDashboard(w http.ResponseWriter, r *http.Request) {
 		}
 
 		vs := vehicleStats{VehicleID: veh.ID, Name: vehicleName(veh), OdometerUnit: veh.OdometerUnit, Access: av.Level.String(),
-			LastEconomy: sum.Last, AvgEconomy: sum.Average, ExpenseCents: expCents,
+			LastEconomy: sum.Last, AvgEconomy: sum.Average, ExpenseCents: expCents, LastEntryAt: lastEntry,
 			TotalCents: fuelCents + svcCents + upgCents + expCents}
 		if maxOdo > 0 {
 			vs.CurrentOdometer = maxOdo

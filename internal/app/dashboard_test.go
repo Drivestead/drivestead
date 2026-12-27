@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"testing"
+	"time"
 )
 
 // The per-vehicle cost per distance must cover only the odometer span that has
@@ -84,4 +85,78 @@ func TestDashboardSplitsDistanceAfterGap(t *testing.T) {
 	if d.YTD.Distance != 0 || !d.YTD.Estimated || d.YTD.Cost != nil || !d.YTD.NoFuel {
 		t.Errorf("ytd = %+v", d.YTD)
 	}
+}
+
+// The home page shows the vehicles used last. Only what someone did counts:
+// not plans, not expenses a schedule added, not dates still to come.
+func TestDashboardLastEntry(t *testing.T) {
+	h := newHarness(t)
+	pinNow(h, "2026-12-15T12:00:00Z")
+	h.user("admin", RoleAdmin)
+	alice := h.user("alice", RoleUser)
+	now := h.srv.now().UTC()
+	day := func(offset int) string { return now.AddDate(0, 0, offset).Format(time.DateOnly) }
+	start := func(offset int) int64 {
+		d := now.AddDate(0, 0, offset)
+		return time.Date(d.Year(), d.Month(), d.Day(), 0, 0, 0, 0, time.UTC).Unix()
+	}
+	add := func() int64 {
+		return alice.mustID("POST", "/api/vehicles", map[string]any{"make": "Test", "model": "Car", "odometer_unit": "mi"})
+	}
+	lastEntry := func(veh int64) *int64 {
+		t.Helper()
+		st, b := alice.do("GET", "/api/dashboard", nil)
+		var d struct {
+			Vehicles []struct {
+				ID   int64  `json:"vehicle_id"`
+				Last *int64 `json:"last_entry_at"`
+			} `json:"vehicles"`
+		}
+		if err := json.Unmarshal(b, &d); st != 200 || err != nil {
+			t.Fatalf("dashboard: %d %v %s", st, err, b)
+		}
+		for _, v := range d.Vehicles {
+			if v.ID == veh {
+				return v.Last
+			}
+		}
+		t.Fatalf("vehicle %d missing: %s", veh, b)
+		return nil
+	}
+	want := func(what string, veh, at int64) {
+		t.Helper()
+		if got := lastEntry(veh); got == nil || *got != at {
+			t.Errorf("%s: last entry = %v, want %d", what, got, at)
+		}
+	}
+
+	veh := add()
+	if got := lastEntry(veh); got != nil {
+		t.Errorf("without entries: last entry = %d, want null", *got)
+	}
+	alice.mustID("POST", fmt.Sprintf("/api/vehicles/%d/upgrades", veh), map[string]any{
+		"name": "Roof rack", "category": "Exterior", "status": "planned"})
+	if got := lastEntry(veh); got != nil {
+		t.Errorf("planned upgrade: last entry = %d, want null", *got)
+	}
+	filled := now.AddDate(0, 0, -20).Unix()
+	alice.mustID("POST", fmt.Sprintf("/api/vehicles/%d/fuel", veh), map[string]any{
+		"filled_at": filled, "odometer": 1000, "volume": f(10), "price_per_unit": f(3), "volume_unit": "gal_us", "is_full": true})
+	want("fill-up", veh, filled)
+	// No cost: it still counts as an entry.
+	alice.mustID("POST", fmt.Sprintf("/api/vehicles/%d/upgrades", veh), map[string]any{
+		"name": "Floor mats", "category": "Interior", "status": "installed", "install_date": day(-9)})
+	want("installed upgrade", veh, start(-9))
+	loan := alice.expenses(veh).category(t, "Loan payment")
+	alice.mustID("POST", fmt.Sprintf("/api/vehicles/%d/expense-recurrences", veh), map[string]any{
+		"category_id": loan, "amount_cents": 35000, "interval_months": 1, "start_date": day(-2)})
+	want("expense added by a schedule", veh, start(-9))
+	expense := func(date string) {
+		alice.mustID("POST", fmt.Sprintf("/api/vehicles/%d/expenses", veh), map[string]any{
+			"category_id": loan, "expense_date": date, "amount_cents": 500})
+	}
+	expense(day(-5))
+	want("expense", veh, start(-5))
+	expense(day(30))
+	want("expense in the future", veh, start(-5))
 }

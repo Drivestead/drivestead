@@ -368,6 +368,8 @@ export interface Dashboard {
     expense_cents: number;
     total_cents: number;
     access: AccessLevel;
+    /** When the newest fill-up, service, upgrade or expense took place. */
+    last_entry_at: number | null;
   }[];
   months: MonthBucket[];
   reminders: Reminder[];
