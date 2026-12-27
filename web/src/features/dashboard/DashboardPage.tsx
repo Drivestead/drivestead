@@ -54,10 +54,10 @@ export function DashboardPage() {
       {all.error ? <ErrorBox error={all.error} /> : !all.data ? <Loading /> : (
         <div className="grid grid-cols-[minmax(0,1fr)] gap-10">
           <Attention reminders={all.data.reminders} />
-          {dash.error ? <div className="grid gap-4">{filter}<ErrorBox error={dash.error} /></div> : dash.data ? (
+          {dash.data || dash.error ? (
             <div className="grid grid-cols-[minmax(0,1fr)] gap-10" aria-busy={dash.isPlaceholderData}>
-              <YearSpend d={dash.data} filter={filter} />
-              <Charts d={dash.data} />
+              <YearSpend d={dash.data} error={dash.error} filter={filter} />
+              {dash.data && <Charts d={dash.data} />}
             </div>
           ) : <Loading />}
         </div>

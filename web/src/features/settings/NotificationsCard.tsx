@@ -160,7 +160,7 @@ export function NotificationsCard() {
             ) : !pushSupported() ? (
               <Notice>This browser doesn't support notifications.</Notice>
             ) : (
-              <Button type="button" className="justify-self-start" disabled={busy || !status.data} onClick={turnOn}>
+              <Button type="button" className="h-auto min-h-10 whitespace-normal justify-self-start" disabled={busy || !status.data} onClick={turnOn}>
                 <Bell /> Turn on notifications
               </Button>
             ))}

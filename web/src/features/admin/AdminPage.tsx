@@ -93,10 +93,10 @@ function UsersTab() {
       {users.isLoading ? <Loading /> : users.error ? <ErrorBox error={users.error} /> : (
         <div className="grid gap-2">
           {users.data!.map((u) => (
-            <Card key={u.id} className={u.disabled ? "opacity-60" : ""}>
+            <Card key={u.id} className={u.disabled ? "text-muted-foreground" : ""}>
               <CardContent className="flex flex-wrap items-center justify-between gap-3 py-3">
                 <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2 font-medium">
+                  <div className="flex flex-wrap items-center gap-2 font-medium wrap-anywhere">
                     {u.username}
                     {u.role === "admin" && <Badge>Admin</Badge>}
                     {u.disabled && <Badge variant="destructive">Disabled</Badge>}
@@ -348,8 +348,8 @@ function ApiTab() {
               {keys.data.map((k) => {
                 const expired = k.expires_at < now;
                 return (
-                  <li key={k.id} className={`flex flex-wrap items-center justify-between gap-2 py-2 ${k.revoked_at || expired ? "opacity-60" : ""}`}>
-                    <div>
+                  <li key={k.id} className={`flex flex-wrap items-center justify-between gap-2 py-2 ${k.revoked_at || expired ? "text-muted-foreground" : ""}`}>
+                    <div className="min-w-0 wrap-anywhere">
                       <div className="flex flex-wrap items-center gap-2 font-medium">
                         {k.name}
                         <Badge variant="outline">{k.scope}</Badge>
