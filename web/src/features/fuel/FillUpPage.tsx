@@ -472,7 +472,7 @@ export function FuelForm({ vehicleId, existing, onSaved }: { vehicleId: number; 
     );
   }
   return (
-    <form onSubmit={submit} className="fill-up" noValidate>
+    <form onSubmit={submit} className="fill-up max-lg:-mb-28 max-lg:flex max-lg:min-h-[calc(100dvh-4.5rem)] max-lg:flex-col" noValidate>
       <Band>
         <div className="mx-auto max-w-lg">
           <div className="flex items-center justify-between md:mb-2 md:pt-2">
@@ -482,18 +482,18 @@ export function FuelForm({ vehicleId, existing, onSaved }: { vehicleId: number; 
           <VehiclePicker vehicles={activeVehicles} register={register("vehicle_id")} selected={vid} defaultId={defaults.data?.default_vehicle_id ?? null} />
         </div>
       </Band>
-      <div className="mx-auto grid max-w-lg gap-4">
-        {fields}
-        {/* Pinned to the bottom on a phone, where it takes the place of the bottom bar. */}
-        <div className="max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-30 max-lg:border-t max-lg:bg-background max-lg:px-4 max-lg:pb-[max(env(safe-area-inset-bottom),0.75rem)] max-lg:pt-3">
-          <div className="mx-auto max-w-lg">
-            {!showConfirm && driven != null && driven > 0 && (
-              <p className="mb-2 text-center tabular-nums" aria-live="polite">
-                {num(driven)} {distanceLabel(unit)} since last time{economy !== undefined && `, ${num(economy, 1)} ${economyLabel(user.economy_unit)}`}
-              </p>
-            )}
-            {saveButtons}
-          </div>
+      <div className="mx-auto grid w-full max-w-lg gap-4 pb-4">{fields}</div>
+      {/* Stays at the bottom of a phone's screen, where it takes the place of the
+          bottom bar. Sticky, not fixed: the form can always scroll clear of it,
+          however tall a warning makes it. */}
+      <div className="max-lg:sticky max-lg:bottom-0 max-lg:z-30 max-lg:-mx-4 max-lg:mt-auto max-lg:border-t max-lg:bg-background max-lg:px-4 max-lg:pb-[max(env(safe-area-inset-bottom),0.75rem)] max-lg:pt-3">
+        <div className="mx-auto max-w-lg">
+          {!showConfirm && driven != null && driven > 0 && (
+            <p className="mb-2 text-center tabular-nums" aria-live="polite">
+              {num(driven)} {distanceLabel(unit)} since last time{economy !== undefined && `, ${num(economy, 1)} ${economyLabel(user.economy_unit)}`}
+            </p>
+          )}
+          {saveButtons}
         </div>
       </div>
     </form>

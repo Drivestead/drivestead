@@ -230,6 +230,16 @@ test("a fill-up warning keeps the field and both buttons in view", async () => {
   await page.getByLabel(/^Price per/).fill("3.50");
   await page.getByRole("button", { name: /^Save fill-up/ }).click();
   await expect(page.getByRole("button", { name: "Save anyway" })).toBeInViewport({ ratio: 1 });
+  if (phone) {
+    // The end of the form can still be scrolled clear of the warning.
+    const details = page.locator(".fill-up summary");
+    const save = page.getByRole("alert").filter({ hasText: "previous fill-up" });
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await expect.poll(async () => {
+      const [a, b] = await Promise.all([details.boundingBox(), save.boundingBox()]);
+      return a && b ? b.y - (a.y + a.height) : -1;
+    }).toBeGreaterThanOrEqual(0);
+  }
   await page.getByRole("button", { name: "Fix it" }).click();
   const odometer = page.getByLabel(/^Odometer/);
   await expect(odometer).toBeFocused();
@@ -257,12 +267,20 @@ test("changing the vehicle on Home keeps the page in place", async () => {
   await answered;
   await expect(filter).toBeFocused();
   await page.unroute("**/api/dashboard?vehicle_id=*");
+  // A failed request leaves the filter in place too, to choose again.
+  await page.route("**/api/dashboard?vehicle_id=*", (route) => route.fulfill({ status: 404, json: { error: "Not found" } }));
+  await filter.selectOption({ index: 2 });
+  await expect(page.getByRole("heading", { name: "Spending", exact: true })).toBeVisible();
+  await expect(filter).toBeFocused();
+  await page.unroute("**/api/dashboard?vehicle_id=*");
 });
 
 test("a tab left open during an update loads the new version", async ({ browser }, info) => {
   // A second browser without the service worker, which would answer from its cache.
   const other = await browser.newContext({ ...info.project.use, storageState: await page.context().storageState(), serviceWorkers: "block" });
   const p = await other.newPage();
+  // On a test server without a network the browser calls itself offline, and then the app doesn't reload.
+  await p.addInitScript(() => Object.defineProperty(navigator, "onLine", { get: () => true }));
   await p.goto("/vehicles");
   // The file's name changed with the update, so the first request for it fails.
   let missing = 0;

@@ -1,9 +1,22 @@
 import * as React from "react";
 import { distanceLabel, distanceWord, economyLabel, money, moneyAmount, num, volumeLabel } from "@/lib/format";
 import type { Dashboard } from "@/lib/types";
+import { ErrorBox } from "@/components/ui/misc";
 
-/** The year's spending: a total, one bar, and four labelled amounts. */
-export function YearSpend({ d, filter }: { d: Dashboard; filter: React.ReactNode }) {
+/** The year's spending: a total, one bar, and four labelled amounts. Without figures the filter still stands, to try another vehicle. */
+export function YearSpend({ d, error, filter }: { d?: Dashboard; error?: unknown; filter: React.ReactNode }) {
+  return (
+    <section>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-xl font-semibold">{d ? `${money(d.ytd.total_cents, d.units.currency)} spent in ${d.ytd.year}` : "Spending"}</h2>
+        {filter}
+      </div>
+      {d ? <Figures d={d} /> : <div className="mt-4"><ErrorBox error={error} /></div>}
+    </section>
+  );
+}
+
+function Figures({ d }: { d: Dashboard }) {
   const y = d.ytd, cur = d.units.currency, per = `a ${distanceWord(d.units.distance)}`;
   const distance = `${num(y.distance)} ${distanceLabel(d.units.distance)}`;
   const parts = [
@@ -14,11 +27,7 @@ export function YearSpend({ d, filter }: { d: Dashboard; filter: React.ReactNode
   ];
   const about = y.distance_estimated || y.cost_estimated;
   return (
-    <section>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-xl font-semibold">{money(y.total_cents, cur)} spent in {y.year}</h2>
-        {filter}
-      </div>
+    <>
       <div className="mt-2 grid gap-1 text-muted-foreground">
         {y.cost_per_distance != null ? (
           <p>
@@ -50,6 +59,6 @@ export function YearSpend({ d, filter }: { d: Dashboard; filter: React.ReactNode
           </div>
         ))}
       </dl>
-    </section>
+    </>
   );
 }

@@ -354,7 +354,7 @@ function MFACard() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex items-center gap-2">
+        <CardTitle className="flex flex-wrap items-center gap-x-2">
           Two-factor authentication
           {s.method === "none" ? <Badge variant="warning">Off</Badge> : <Badge variant="success">{s.method === "totp" ? "Authenticator app" : "Email sign-in codes"}</Badge>}
         </CardTitle>
@@ -374,7 +374,7 @@ function MFACard() {
               Email me a code at each sign-in
             </Button>
           )}
-          {s.method !== "none" && <Button variant="outline" onClick={() => setDialog("codes")}>Get new recovery codes</Button>}
+          {s.method !== "none" && <Button variant="outline" className="h-auto min-h-10 whitespace-normal" onClick={() => setDialog("codes")}>Get new recovery codes</Button>}
           {s.method !== "none" && <Button variant="ghost" onClick={() => setDialog("disable")}>Turn off two-factor</Button>}
         </div>
         {(!s.email_available || !s.email_verified) && s.method !== "email" && (
@@ -654,7 +654,7 @@ function SessionsCard() {
     <Card>
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
         <CardTitle>Active sessions</CardTitle>
-        <Button variant="outline" size="sm" onClick={() => { setMsg(null); setAsking(true); }}><LogOut /> Sign out other devices</Button>
+        <Button variant="outline" size="sm" className="h-auto min-h-9 whitespace-normal" onClick={() => { setMsg(null); setAsking(true); }}><LogOut /> Sign out other devices</Button>
       </CardHeader>
       <CardContent className="text-sm">
         {msg && <Notice className="mb-3">{msg}</Notice>}
@@ -807,7 +807,7 @@ function ExportCard() {
         <p className="text-muted-foreground">Download your records as CSV for spreadsheets.{user.role === "admin" && " Full backups (all users, photos and settings) are under Admin → Backup."}</p>
         <div className="flex flex-wrap gap-2">
           {kinds.map(([k, label]) => (
-            <Button key={k} variant="outline" asChild><a href={apiUrl(`api/export/${k}`)} download><Download /> {label}</a></Button>
+            <Button key={k} variant="outline" className="h-auto min-h-10 whitespace-normal" asChild><a href={apiUrl(`api/export/${k}`)} download><Download /> {label}</a></Button>
           ))}
         </div>
       </CardContent>
