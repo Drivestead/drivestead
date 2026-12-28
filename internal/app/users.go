@@ -30,6 +30,7 @@ type prefsIn struct {
 	ReminderOverdueDistance int64  `json:"reminder_overdue_distance"`
 	ReminderOverdueDays     int64  `json:"reminder_overdue_days"`
 	NotifyEmail             bool   `json:"notify_email"`
+	HideArchived            *bool  `json:"hide_archived"` // left out: unchanged
 }
 
 func (s *Server) handlePutPrefs(w http.ResponseWriter, r *http.Request) {
@@ -74,12 +75,16 @@ func (s *Server) handlePutPrefs(w http.ResponseWriter, r *http.Request) {
 	if in.NotifyEmail {
 		notify = 1
 	}
+	hideArchived := principal(r).User.HideArchived
+	if in.HideArchived != nil {
+		hideArchived = b2i(*in.HideArchived)
+	}
 	u, err := s.db.W.UpdateUserSettings(r.Context(), store.UpdateUserSettingsParams{
 		DistanceUnit: in.DistanceUnit, VolumeUnit: in.VolumeUnit, EconomyUnit: in.EconomyUnit,
 		Currency: in.Currency, Timezone: in.Timezone, FuelTracking: in.FuelTracking,
 		ReminderLeadDistance: in.ReminderLeadDistance, ReminderLeadDays: in.ReminderLeadDays,
 		ReminderOverdueDistance: in.ReminderOverdueDistance, ReminderOverdueDays: in.ReminderOverdueDays,
-		NotifyEmail: notify, Now: s.unix(), ID: uid(r),
+		NotifyEmail: notify, HideArchived: hideArchived, Now: s.unix(), ID: uid(r),
 	})
 	if err != nil {
 		s.dbErr(w, r, err)

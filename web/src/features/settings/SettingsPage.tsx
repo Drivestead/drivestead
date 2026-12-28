@@ -699,7 +699,7 @@ function PreferencesCard() {
   const [ok, setOk] = React.useState(false);
   const [err, setErr] = React.useState<string | null>(null);
   type V = Omit<Record<keyof Pick<User, "distance_unit" | "volume_unit" | "economy_unit" | "currency" | "timezone" | "fuel_tracking">, string>, never> & {
-    reminder_lead_distance: string; reminder_lead_days: string; reminder_overdue_distance: string; reminder_overdue_days: string; notify_email: boolean;
+    reminder_lead_distance: string; reminder_lead_days: string; reminder_overdue_distance: string; reminder_overdue_days: string; notify_email: boolean; hide_archived: boolean;
   };
   const { register, handleSubmit, setError, formState, setValue, watch } = useForm<V>({
     defaultValues: {
@@ -707,7 +707,7 @@ function PreferencesCard() {
       currency: user.currency, timezone: user.timezone, fuel_tracking: user.fuel_tracking,
       reminder_lead_distance: String(user.reminder_lead_distance), reminder_lead_days: String(user.reminder_lead_days),
       reminder_overdue_distance: String(user.reminder_overdue_distance), reminder_overdue_days: String(user.reminder_overdue_days),
-      notify_email: user.notify_email,
+      notify_email: user.notify_email, hide_archived: user.hide_archived,
     },
   });
   const submit = handleSubmit(async (v) => {
@@ -761,6 +761,15 @@ function PreferencesCard() {
               <option value="trip">Trip distance per fill-up</option>
             </Select>
           </Field>
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader><CardTitle>Archived vehicles</CardTitle></CardHeader>
+        <CardContent className="grid gap-1">
+          <Checkbox className="min-h-11" label="Hide archived vehicles" aria-describedby="hide_archived_hint" {...register("hide_archived")} />
+          <p id="hide_archived_hint" className="text-sm text-muted-foreground">
+            The Vehicles page keeps them under a closed line at the end. Home leaves out their services, documents and the entry in the vehicle filter. What they cost stays in the totals.
+          </p>
         </CardContent>
       </Card>
       <Card>

@@ -683,6 +683,39 @@ test("past imports are closed until opened, and can be undone", async () => {
   await expect(page.getByText(/undone/)).toBeVisible();
 });
 
+test("a preference hides archived vehicles", async () => {
+  const name = "2015 E2E Oldtimer";
+  await page.goto("/vehicles?new=1");
+  await dialog().getByLabel("Year").fill("2015");
+  await dialog().getByLabel("Make").fill("E2E");
+  await dialog().getByLabel("Model").fill("Oldtimer");
+  await dialog().getByRole("button", { name: "Add vehicle" }).click();
+  await expect(page.getByRole("heading", { name: "E2E Oldtimer" })).toBeVisible();
+  await page.getByRole("button", { name: "Edit vehicle" }).click();
+  await dialog().getByLabel(/^Archived/).check();
+  await dialog().getByRole("button", { name: "Save vehicle" }).click();
+  await expect(dialog()).toBeHidden();
+
+  const option = page.getByLabel("Vehicle filter").locator("option", { hasText: name });
+  await page.goto("/");
+  await expect(option).toHaveCount(1);
+  await page.goto("/settings");
+  await tab("Preferences").click();
+  await page.getByLabel("Hide archived vehicles").check();
+  await page.getByRole("button", { name: "Save preferences" }).click();
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  await page.goto("/");
+  await expect(page.getByLabel("Vehicle filter")).toBeVisible();
+  await expect(option).toHaveCount(0);
+  await page.goto("/vehicles");
+  const old = page.getByRole("link", { name: new RegExp(name) });
+  await expect(page.getByRole("link", { name: /Sharedcar/ })).toBeVisible();
+  await expect(old).toBeHidden();
+  await page.getByText("Archived (1)").click();
+  await old.click();
+  await expect(page.getByRole("heading", { name: "E2E Oldtimer" })).toBeVisible();
+});
+
 test("the main pages load", async () => {
   for (const path of ["/", "/vehicles", "/service", "/service?tab=warranties", "/search", "/reports", "/insights", "/settings"]) {
     await page.goto(path);

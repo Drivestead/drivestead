@@ -405,6 +405,7 @@ type User struct {
 	CreatedAt               int64
 	UpdatedAt               int64
 	DefaultVehicleID        *int64
+	HideArchived            int64
 }
 
 type UserIdentity struct {

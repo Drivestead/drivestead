@@ -47,6 +47,7 @@ UPDATE users SET
   reminder_overdue_distance = @reminder_overdue_distance,
   reminder_overdue_days = @reminder_overdue_days,
   notify_email = @notify_email,
+  hide_archived = @hide_archived,
   updated_at = @now
 WHERE id = @id
 RETURNING *;
