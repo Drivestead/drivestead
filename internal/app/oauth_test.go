@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -576,5 +577,88 @@ func TestAppSigninCleanupAndLimits(t *testing.T) {
 	}
 	if st, out, _ := h.public(t, "POST", "/oauth/register", "application/json", `{"redirect_uris":["https://a.example/c"]}`); st != 429 {
 		t.Fatalf("over the cap: %d %v", st, out)
+	}
+}
+
+// A code or refresh token sent many times at once works once at most, and the
+// approval does not survive it.
+func TestAppSigninRaces(t *testing.T) {
+	h := newHarness(t)
+	admin := h.user("admin", RoleAdmin)
+	signinOn(t, admin)
+	id := h.register(t, "A", appRedirect)
+	race := func(form url.Values) (ok int, access string) {
+		var mu sync.Mutex
+		var wg sync.WaitGroup
+		for range 8 {
+			wg.Go(func() {
+				res, err := http.PostForm(h.url+"/oauth/token", form)
+				if err != nil {
+					return
+				}
+				defer res.Body.Close()
+				var out struct {
+					Access string `json:"access_token"`
+				}
+				_ = json.NewDecoder(res.Body).Decode(&out)
+				mu.Lock()
+				defer mu.Unlock()
+				if res.StatusCode == 200 {
+					ok, access = ok+1, out.Access
+				}
+			})
+		}
+		wg.Wait()
+		return ok, access
+	}
+	ok, access := race(codeForm(id, h.approve(t, admin, id, appRedirect), appRedirect))
+	if ok > 1 || (access != "" && h.mcpStatus(t, access) != 401) {
+		t.Fatalf("raced code: %d successes", ok)
+	}
+	_, _, refresh := h.connectApp(t, admin)
+	var client string
+	if err := h.srv.db.Read.QueryRow("SELECT client_id FROM oauth_grants").Scan(&client); err != nil {
+		t.Fatal(err)
+	}
+	ok, access = race(refreshForm(client, refresh))
+	if ok > 1 || (access != "" && h.mcpStatus(t, access) != 401) {
+		t.Fatalf("raced refresh: %d successes", ok)
+	}
+}
+
+func TestAppSigninSpecDetails(t *testing.T) {
+	h := newHarness(t)
+	admin := h.user("admin", RoleAdmin)
+	signinOn(t, admin)
+	id := h.register(t, "A", appRedirect)
+	// redirect_uri is optional at the token endpoint (OAuth 2.1).
+	f := codeForm(id, h.approve(t, admin, id, appRedirect), appRedirect)
+	f.Del("redirect_uri")
+	f.Set("resource", strings.Replace(h.url, "http://", "HTTP://", 1)+"/mcp")
+	st, out := h.token(t, f)
+	if st != 200 {
+		t.Fatalf("token: %d %v", st, out)
+	}
+	access := out["access_token"].(string)
+	for _, res := range []string{h.url + "/MCP", h.url + "/mcp/", h.url + "/mcp#x", h.url + "/mcp?a=1", "https://other.example/mcp"} {
+		f := refreshForm(id, out["refresh_token"].(string))
+		f.Set("resource", res)
+		if st, got := h.token(t, f); st != 400 || got["error"] != "invalid_target" {
+			t.Errorf("resource %q: %d %v", res, st, got)
+		}
+	}
+	// A token in the address, or for a request from another site, is refused.
+	if st, _, _ := h.public(t, "POST", "/mcp?access_token="+access, "application/json", listTools); st != 400 {
+		t.Fatalf("token in query: %d", st)
+	}
+	if st, _, _ := h.post(t, access, listTools, func(r *http.Request) { r.Header.Set("Origin", "https://evil.example") }); st != 403 {
+		t.Fatalf("foreign origin: %d", st)
+	}
+	// Guessed tokens lock the network out.
+	for range 25 {
+		h.mcpStatus(t, accessTokenPrefix+strings.Repeat("x", 43))
+	}
+	if st := h.mcpStatus(t, access); st != 429 {
+		t.Fatalf("after guesses: %d", st)
 	}
 }

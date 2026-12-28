@@ -408,7 +408,19 @@ func oneOfEach(v url.Values) bool {
 
 func (s *Server) resourceOK(v url.Values) bool {
 	for _, res := range v["resource"] {
-		if res != s.mcpResource() {
+		// Scheme and host may be written in either case; nothing else may
+		// differ.
+		u, err := url.Parse(res)
+		if err != nil || strings.Contains(res, "#") {
+			return false
+		}
+		u.Scheme, u.Host = strings.ToLower(u.Scheme), strings.ToLower(u.Host)
+		want, err := url.Parse(s.mcpResource())
+		if err != nil {
+			return false
+		}
+		want.Scheme, want.Host = strings.ToLower(want.Scheme), strings.ToLower(want.Host)
+		if u.String() != want.String() {
 			return false
 		}
 	}
@@ -580,7 +592,9 @@ func (s *Server) redeemCode(w http.ResponseWriter, r *http.Request, v url.Values
 	verifier := v.Get("code_verifier")
 	sum := sha256.Sum256([]byte(verifier))
 	if row.OauthCode.ExpiresAt <= now || g.ExpiresAt <= now || row.User.DisabledAt != nil ||
-		v.Get("redirect_uri") != row.OauthCode.RedirectUri || !isPKCEValue(verifier) ||
+		// OAuth 2.1 drops redirect_uri here; PKCE binds the code. An app that
+		// still sends it must send the same one.
+		(v.Has("redirect_uri") && v.Get("redirect_uri") != row.OauthCode.RedirectUri) || !isPKCEValue(verifier) ||
 		!auth.EqualTokens(base64.RawURLEncoding.EncodeToString(sum[:]), row.OauthCode.Challenge) {
 		invalidGrant(w)
 		return

@@ -221,7 +221,12 @@ func (s *Server) authenticateAssistant(w http.ResponseWriter, r *http.Request) *
 	if len(authz) == 0 {
 		return fail(http.StatusUnauthorized, "use Authorization: Bearer <AI assistant key>")
 	}
-	if token, ok := appToken(authz); ok && signin {
+	token, isApp := appToken(authz)
+	if isApp && !signin {
+		// Sign-in was switched off; its apps aren't guessing keys.
+		return fail(http.StatusUnauthorized, "sign-in for apps is turned off")
+	}
+	if isApp {
 		p, known := s.authenticateApp(r.Context(), token)
 		if p.Principal == nil {
 			// An expired token is an app's normal cue to refresh, not a
