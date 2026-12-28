@@ -33,6 +33,18 @@ func (s *Server) routes(mux *http.ServeMux) {
 	// method is routed here so that none falls through to the frontend.
 	mux.HandleFunc(mcpPath, s.handleMCP)
 
+	// Sign-in for AI apps (oauth.go). Public, and 404 while switched off.
+	mux.HandleFunc("GET /.well-known/oauth-protected-resource", s.handleResourceMetadata)
+	mux.HandleFunc("GET /.well-known/oauth-protected-resource"+mcpPath, s.handleResourceMetadata)
+	mux.HandleFunc("GET /.well-known/oauth-authorization-server", s.handleAuthServerMetadata)
+	mux.HandleFunc("POST /oauth/register", s.handleOAuthRegister)
+	mux.HandleFunc("GET /oauth/authorize", s.handleOAuthAuthorize)
+	mux.HandleFunc("POST /oauth/token", s.handleOAuthToken)
+	mux.HandleFunc("POST /oauth/revoke", s.handleOAuthRevoke)
+	// Unknown ones are 404s, never the SPA.
+	mux.HandleFunc("/oauth/", func(w http.ResponseWriter, _ *http.Request) { notFound(w) })
+	mux.HandleFunc("/.well-known/", func(w http.ResponseWriter, _ *http.Request) { notFound(w) })
+
 	// Health (also reachable outside the base path, see Handler).
 	mux.HandleFunc("GET /healthz", s.handleHealthz)
 	mux.HandleFunc("GET /readyz", s.handleReadyz)
@@ -88,6 +100,13 @@ func (s *Server) routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/account/identities", sess(s.handleListIdentities))
 	mux.HandleFunc("DELETE /api/account/identities/{id}", sess(s.handleUnlinkIdentity))
 	mux.HandleFunc("POST /api/account/identities/link", sess(s.handleLinkIdentityConfirm))
+
+	mux.HandleFunc("GET /api/oauth/consent", sess(s.handleGetConsent))
+	mux.HandleFunc("POST /api/oauth/consent", sess(s.handlePostConsent))
+	mux.HandleFunc("POST /api/oauth/consent/passkey/begin", sess(s.handleConsentPasskeyBegin))
+	mux.HandleFunc("POST /api/oauth/consent/passkey/finish", sess(s.handleConsentPasskeyFinish))
+	mux.HandleFunc("GET /api/account/apps", sess(s.handleListApps))
+	mux.HandleFunc("DELETE /api/account/apps/{id}", sess(s.handleDisconnectApp))
 
 	// Data (session or API key).
 	mux.HandleFunc("GET /api/me", user(s.handleWhoAmI))
@@ -195,7 +214,10 @@ func (s *Server) routes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/admin/settings/smtp/test", admin(s.handleTestSMTP))
 	mux.HandleFunc("PUT /api/admin/settings/api", admin(s.handlePutAPIEnabled)) // step-up
 	mux.HandleFunc("PUT /api/admin/settings/features", admin(s.handlePutFeature))
-	mux.HandleFunc("PUT /api/admin/settings/mcp", admin(s.handlePutMCPEnabled)) // step-up
+	mux.HandleFunc("PUT /api/admin/settings/mcp", admin(s.handlePutMCPEnabled))       // step-up
+	mux.HandleFunc("PUT /api/admin/settings/app-signin", admin(s.handlePutAppSignin)) // step-up
+	mux.HandleFunc("GET /api/admin/apps", admin(s.handleAdminListApps))
+	mux.HandleFunc("DELETE /api/admin/apps/{id}", admin(s.handleAdminDisconnectApp))
 	mux.HandleFunc("GET /api/admin/users", admin(s.handleAdminListUsers))
 	mux.HandleFunc("POST /api/admin/users", admin(s.handleAdminCreateUser))        // step-up
 	mux.HandleFunc("PATCH /api/admin/users/{id}", admin(s.handleAdminUpdateUser))  // step-up unless only disabling

@@ -11,6 +11,7 @@ import { useUser } from "@/features/auth/auth";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, useConfirm } from "@/components/ui/dialog";
+import { ConnectedAppList, useConnectedApps } from "@/features/connect/ConnectedApps";
 import { Checkbox, Input, Select } from "@/components/ui/input";
 import { Badge, ErrorBox, Field, Loading, Notice, PageHeader, Tabs } from "@/components/ui/misc";
 import { StepUpProvider } from "./StepUp";
@@ -30,6 +31,8 @@ type SystemSettings = {
   api_enabled: boolean;
   mcp_enabled: boolean;
   mcp_url: string;
+  app_signin_enabled: boolean;
+  app_signin_possible: boolean;
   sso: { oidc_enabled: boolean; saml_enabled: boolean; password_login_enabled: boolean };
   version: string;
 };
@@ -325,6 +328,12 @@ function ApiTab() {
     try { await put("api/admin/settings/mcp", { enabled: !sys.data!.mcp_enabled }); qc.invalidateQueries({ queryKey: ["admin", "settings"] }); }
     catch (e) { setErr(e); }
   };
+  const toggleSignin = async () => {
+    setErr(null);
+    try { await put("api/admin/settings/app-signin", { enabled: !sys.data!.app_signin_enabled }); qc.invalidateQueries({ queryKey: ["admin", "settings"] }); }
+    catch (e) { setErr(e); }
+  };
+  const apps = useConnectedApps(true);
   const revoke = async (k: ApiKey) => {
     if (!confirm(`Revoke "${k.name}"? Anything using it stops working immediately.`)) return;
     try { await del(`api/admin/api-keys/${k.id}`); qc.invalidateQueries({ queryKey: ["admin", "api-keys"] }); } catch (e) { setErr(e); }
@@ -367,6 +376,30 @@ function ApiTab() {
               send the key as <code className="rounded bg-muted px-1">Authorization: Bearer &lt;key&gt;</code>.{" "}
               <a className="text-primary underline" href="https://github.com/Drivestead/drivestead/blob/main/docs/AI-ASSISTANTS.md" target="_blank" rel="noreferrer">Setup for each app</a>.
             </p>
+          )}
+          {sys.data?.mcp_enabled && (
+            <div className="grid gap-3 border-t pt-3">
+              <div>
+                <p className="font-medium">Sign-in for cloud apps</p>
+                <p className="text-muted-foreground">
+                  For apps that can&rsquo;t take a key, such as Claude, ChatGPT and Gemini. It opens sign-in addresses anyone
+                  can reach. Each user approves their own apps.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-3">
+                {sys.data.app_signin_enabled ? <Badge variant="success">Enabled</Badge> : <Badge variant="secondary">Disabled</Badge>}
+                <Button variant="outline" size="sm" onClick={toggleSignin} disabled={!sys.data.app_signin_possible && !sys.data.app_signin_enabled}>
+                  {sys.data.app_signin_enabled ? "Turn off app sign-in" : "Allow apps to sign in"}
+                </Button>
+              </div>
+              {!sys.data.app_signin_possible && <p className="text-muted-foreground">Needs an https:// address.</p>}
+            </div>
+          )}
+          {!!apps.data?.length && (
+            <div className="border-t pt-3">
+              <p className="font-medium">Connected apps</p>
+              <ConnectedAppList apps={apps.data} admin />
+            </div>
           )}
         </CardContent>
       </Card>

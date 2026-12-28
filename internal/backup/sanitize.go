@@ -46,6 +46,11 @@ func prepareRestored(ctx context.Context, stagedPath, livePath string) error {
 	for _, t := range []struct{ table, stmt string }{
 		{"sessions", "DELETE FROM sessions"},
 		{"trusted_devices", "DELETE FROM trusted_devices"},
+		// Connected apps sign in again.
+		{"oauth_tokens", "DELETE FROM oauth_tokens"},
+		{"oauth_codes", "DELETE FROM oauth_codes"},
+		{"oauth_grants", "DELETE FROM oauth_grants"},
+		{"oauth_clients", "DELETE FROM oauth_clients"},
 	} {
 		ok, err := hasTable(ctx, db, t.table)
 		if err != nil {

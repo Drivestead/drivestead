@@ -78,3 +78,10 @@ export async function passkeyStepUp(): Promise<void> {
   const credential = await assert(c);
   await post("api/admin/step-up/passkey/finish", { challenge: c.challenge, credential });
 }
+
+/** Confirm one "Allow" on the app permission page with a passkey. */
+export async function passkeyConsent(): Promise<void> {
+  const c = await post<Ceremony>("api/oauth/consent/passkey/begin");
+  const credential = await assert(c);
+  await post("api/oauth/consent/passkey/finish", { challenge: c.challenge, credential });
+}
