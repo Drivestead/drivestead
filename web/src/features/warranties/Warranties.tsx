@@ -1,4 +1,5 @@
 import * as React from "react";
+import { useShown } from "@/lib/features";
 import { useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { Link } from "react-router";
@@ -209,18 +210,19 @@ export function WarrantiesPanel({ v }: { v?: Vehicle }) {
 
 /** For the Service and Upgrades tabs: each record's warranties and a button to add one. */
 export function useRecordWarranties(vehicleId: number, link: RecordKey) {
+  const shown = useShown()("warranties");
   const warranties = useWarranties(vehicleId);
   const vehicles = useVehicles();
   const vehicle = vehicles.data?.find((x) => x.id === vehicleId);
   const [adding, setAdding] = React.useState<number | null>(null);
   return {
-    lines: (id: number) => (warranties.data ?? []).filter((w) => w[link] === id).map((w) => (
+    lines: (id: number) => (shown && warranties.data ? warranties.data : []).filter((w) => w[link] === id).map((w) => (
       <span key={w.id} className="flex items-center gap-1 text-sm text-muted-foreground">
         <ShieldCheck className="size-3.5 shrink-0" aria-hidden />
         <span className="min-w-0">{w.name}: {w.status === "expired" ? "warranty ended" : "under warranty until"} {ends(w)}</span>
       </span>
     )),
-    button: (id: number) => (
+    button: (id: number) => shown && (
       <Button variant="ghost" size="icon" aria-label="Add warranty" title="Add warranty" onClick={() => setAdding(id)}><ShieldPlus /></Button>
     ),
     dialog: (

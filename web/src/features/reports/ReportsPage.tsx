@@ -1,4 +1,5 @@
 import * as React from "react";
+import { HiddenNote } from "@/components/HiddenNote";
 import { Link, useNavigate } from "react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { FileChartColumn, History, Pencil, Plus, Send, Trash2 } from "lucide-react";
@@ -45,6 +46,7 @@ export function ReportsPage() {
         title="Reports"
         actions={<Button disabled={full} title={full ? `Up to ${data.max_reports} reports` : undefined} onClick={() => navigate("/reports/new")}><Plus /> New report</Button>}
       />
+      <HiddenNote feature="reports" />
       <p className="mb-4 text-sm text-muted-foreground">Pick the figures, vehicles and period, then get them by email on a schedule or on demand.</p>
       {!data.email_ready && data.email_note && (
         <Notice className="mb-4">{data.email_note} Until then, reports are saved in their history but not emailed.</Notice>

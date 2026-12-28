@@ -96,6 +96,10 @@ func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, http.StatusUnauthorized, "not signed in")
 		return
 	}
+	hidden, err := hiddenFeatures(r.Context(), s.db.R)
+	if err != nil {
+		s.log.Error("load hidden features", "err", err)
+	}
 	httpx.JSON(w, http.StatusOK, map[string]any{
 		"user":        toUserDTO(p.User),
 		"csrf_token":  p.Session.CsrfToken,
@@ -104,6 +108,8 @@ func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
 		"email_ready": s.emailConfigured(r.Context()),
 		// The administration pages are closed until the admin adds a second factor.
 		"admin_needs_2fa": s.adminNeeds2FA(p),
+		// Left out of the menus; see features.go.
+		"hidden_features": hidden,
 	})
 }
 

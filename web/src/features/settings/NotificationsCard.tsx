@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bell, BellOff, Smartphone, Trash2 } from "lucide-react";
 import { del, get, post, put } from "@/lib/api";
 import { date, dateTime } from "@/lib/format";
+import { useShown } from "@/lib/features";
 import { browserSubscription, confirmPush, enablePush, needsHomeScreen, pushSupported } from "@/lib/push";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -35,6 +36,7 @@ function AlertChoices() {
   const choices = useQuery({ queryKey: ["notifications"], queryFn: () => get<Choices>("api/account/notifications"), staleTime: 0 });
   const [err, setErr] = React.useState<unknown>(null);
   const [busy, setBusy] = React.useState(false);
+  const shown = useShown();
   if (choices.isLoading) return <Loading />;
   if (choices.error || !choices.data) return <ErrorBox error={choices.error} />;
   const d = choices.data;
@@ -89,7 +91,7 @@ function AlertChoices() {
         </tbody>
       </table>
       <p className="text-xs text-muted-foreground">
-        Scheduled reports are set up on the Reports page. Sign-in codes and security emails, such as a locked account or a changed password, are always sent.
+        {shown("reports") && "Scheduled reports are set up on the Reports page. "}Sign-in codes and security emails, such as a locked account or a changed password, are always sent.
       </p>
     </div>
   );

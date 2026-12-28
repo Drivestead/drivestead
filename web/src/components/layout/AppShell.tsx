@@ -10,6 +10,7 @@ import { useOfflineDocsSync } from "@/features/documents/OfflineDocuments";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Loading } from "@/components/ui/misc";
+import { useShown } from "@/lib/features";
 import { useUser } from "@/features/auth/auth";
 import { PullToRefresh } from "./PullToRefresh";
 import { getTheme, setTheme, type Theme } from "./theme";
@@ -55,6 +56,7 @@ const MENU_ITEM = "flex h-12 w-full items-center px-4 text-left hover:bg-accent 
 function PhoneMenu({ admin, onSignOut }: { admin: boolean; onSignOut: () => void }) {
   const ref = React.useRef<HTMLDetailsElement>(null);
   const [theme, nextTheme] = useThemeSwitch();
+  const shown = useShown();
   const close = () => ref.current?.removeAttribute("open");
   React.useEffect(() => {
     const outside = (e: PointerEvent) => { if (!ref.current?.contains(e.target as Node)) close(); };
@@ -77,8 +79,8 @@ function PhoneMenu({ admin, onSignOut }: { admin: boolean; onSignOut: () => void
       </summary>
       <div className="absolute right-0 top-12 w-60 max-w-[calc(100vw-2rem)] overflow-hidden rounded-lg border bg-card shadow-xl">
         <div className="py-1.5">
-          <Link className={MENU_ITEM} to="/insights" onClick={close}>Insights</Link>
-          <Link className={MENU_ITEM} to="/reports" onClick={close}>Reports</Link>
+          {shown("insights") && <Link className={MENU_ITEM} to="/insights" onClick={close}>Insights</Link>}
+          {shown("reports") && <Link className={MENU_ITEM} to="/reports" onClick={close}>Reports</Link>}
           {admin && <Link className={MENU_ITEM} to="/admin" onClick={close}>Admin</Link>}
           {/* Stays open: a tap goes to the next of the three. */}
           <button type="button" className={cn(MENU_ITEM, "justify-between gap-3")} onClick={nextTheme}>
@@ -95,6 +97,7 @@ function PhoneMenu({ admin, onSignOut }: { admin: boolean; onSignOut: () => void
 
 export function AppShell() {
   const user = useUser();
+  const shown = useShown();
   const qc = useQueryClient();
   const navigate = useNavigate();
   // The fill-up form pins its own Save button where the bottom bar would be.
@@ -118,7 +121,7 @@ export function AppShell() {
             <Logo className="h-[min(1.25rem,7vw)] sm:h-6" />
           </Link>
           <nav className="ml-6 hidden gap-1 lg:flex" aria-label="Main">
-            {[...headerNav, ...(user.role === "admin" ? [{ to: "/admin", label: "Admin", end: false }] : [])].map((n) => (
+            {[...headerNav.filter((n) => shown(n.to.slice(1))), ...(user.role === "admin" ? [{ to: "/admin", label: "Admin", end: false }] : [])].map((n) => (
               <NavLink key={n.to} to={n.to} end={n.end}
                 className={({ isActive }) => cn("rounded-md px-3 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring",
                   isActive ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:text-foreground")}>

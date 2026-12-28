@@ -9,6 +9,7 @@ import { Check, Download, KeyRound, LogOut, Pencil, Smartphone, Trash2, X } from
 import { ApiError, apiUrl, applyFieldErrors, del, get, patch, post, put } from "@/lib/api";
 import { dataKeys, useExpenseCategories, useFuelDefaults, useServiceTypes } from "@/lib/queries";
 import { clockTime, date, dateTime, duration } from "@/lib/format";
+import { useShown } from "@/lib/features";
 import type { Me, User } from "@/lib/types";
 import { useAuthConfig, useMe, useUser } from "@/features/auth/auth";
 import { Button } from "@/components/ui/button";
@@ -25,6 +26,7 @@ type Tab = "profile" | "security" | "preferences" | "data";
 
 export function SettingsPage() {
   const [params] = useSearchParams();
+  const shown = useShown();
   const [tab, setTab] = React.useState<Tab>(params.get("tab") === "security" ? "security" : "profile");
   return (
     <>
@@ -44,7 +46,7 @@ export function SettingsPage() {
         {tab === "profile" && <><UsernameCard /><EmailCard /><PasswordCard /></>}
         {tab === "security" && <><MFACard /><PasskeysCard /><IdentitiesCard /><TrustedDevicesCard /><SessionsCard /></>}
         {tab === "preferences" && <><PreferencesCard /><NotificationsCard /></>}
-        {tab === "data" && <><ImportCard /><ExportCard /><ServiceTypesCard /><ExpenseCategoriesCard /><QuickPickCard /></>}
+        {tab === "data" && <><ImportCard /><ExportCard /><ServiceTypesCard />{shown("expenses") && <ExpenseCategoriesCard />}<QuickPickCard /></>}
       </div>
       <LegalNotice className="mt-6" />
     </>

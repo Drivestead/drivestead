@@ -8,6 +8,8 @@ import { ErrorBox, Loading, PageHeader, Tabs } from "@/components/ui/misc";
 import { ReminderList } from "@/features/vehicles/VehicleDetailPage";
 import { useSearchParams } from "react-router";
 import { WarrantiesPanel } from "@/features/warranties/Warranties";
+import { useShown } from "@/lib/features";
+import { HiddenNote } from "@/components/HiddenNote";
 import { ReminderForm } from "./ReminderForm";
 
 type Tab = "scheduled" | "warranties";
@@ -16,6 +18,8 @@ type Tab = "scheduled" | "warranties";
 export function ServicePage() {
   const [params, setParams] = useSearchParams();
   const tab: Tab = params.get("tab") === "warranties" ? "warranties" : "scheduled";
+  // Hidden, but opened by a link such as a notification's: the tab is there until you leave it.
+  const withWarranties = useShown()("warranties") || tab === "warranties";
   const reminders = useReminders();
   const [adding, setAdding] = React.useState(false);
   const [showDone, setShowDone] = React.useState(false);
@@ -25,7 +29,7 @@ export function ServicePage() {
       <PageHeader
         title="Service"
         actions={tab === "scheduled" && <Button onClick={() => setAdding(true)}><Plus /> Schedule service</Button>}
-        tabs={
+        tabs={withWarranties &&
           <Tabs<Tab>
             value={tab}
             onChange={(t) => setParams(t === "scheduled" ? {} : { tab: t }, { replace: true })}
@@ -35,6 +39,7 @@ export function ServicePage() {
       />
       {tab === "warranties" ? (
         <>
+          <HiddenNote feature="warranties" />
           <p className="mb-4 text-sm text-muted-foreground">What's still covered, on every vehicle. Choose how you're told under Settings, Preferences.</p>
           <WarrantiesPanel />
         </>

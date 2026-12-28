@@ -542,6 +542,49 @@ test("search finds records across vehicles", async () => {
   await expect(page.getByLabel("Search all vehicles")).toHaveValue("fuel stop");
 });
 
+test("an admin hides features and brings them back", async () => {
+  const box = (/** @type {string} */ name) => page.getByRole("checkbox", { name, exact: true });
+  const nav = (/** @type {string} */ name) => phone
+    ? page.locator("details").getByRole("link", { name, exact: true })
+    : page.getByRole("banner").getByRole("link", { name, exact: true });
+  const names = ["Reports", "Warranties", "Photos"];
+  await page.goto("/admin");
+  await tab("Features").click();
+  await expect(page.getByRole("checkbox", { checked: true })).toHaveCount(7);
+  for (const name of names) {
+    await box(name).click();
+    await expect(box(name)).not.toBeChecked();
+  }
+
+  await page.goto(`/vehicles/${sharedId}`);
+  if (phone) await openMenu(page);
+  await expect(nav("Insights")).toBeVisible();
+  await expect(nav("Reports")).toHaveCount(0);
+  await expect(tab("Documents")).toBeVisible();
+  await expect(tab("Warranties")).toHaveCount(0);
+  await expect(tab("Photos")).toHaveCount(0);
+  await page.goto("/service");
+  await expect(page.getByRole("button", { name: "Schedule service" })).toBeVisible();
+  await expect(tab("Warranties")).toHaveCount(0);
+
+  // Old links, such as a notification's, still open the page.
+  await page.goto("/service?tab=warranties");
+  await expect(page.getByText("Warranties is hidden from the menus")).toBeVisible();
+  await expect(tab("Warranties")).toBeVisible();
+  await page.goto("/reports");
+  await expect(page.getByText("E2E monthly").first()).toBeVisible();
+  await page.getByRole("link", { name: "Show it again" }).click();
+
+  for (const name of names) {
+    await box(name).click();
+    await expect(box(name)).toBeChecked();
+  }
+  await page.goto("/service");
+  await expect(tab("Warranties")).toBeVisible();
+  if (phone) await openMenu(page);
+  await expect(nav("Reports")).toBeVisible();
+});
+
 test("notification settings", async () => {
   // Turning them on needs a real push service, which this run can't reach.
   await page.goto("/settings");

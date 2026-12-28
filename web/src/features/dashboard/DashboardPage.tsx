@@ -5,6 +5,7 @@ import { Car } from "lucide-react";
 import { APP_NAME } from "@/lib/brand";
 import { useDashboard, useDocuments, useReminders, useVehicles } from "@/lib/queries";
 import { economyLabel, moneyAmount, moneyTick, num, vehicleTitle } from "@/lib/format";
+import { useShown } from "@/lib/features";
 import { cn } from "@/lib/utils";
 import type { Dashboard, Reminder } from "@/lib/types";
 import { Button } from "@/components/ui/button";
@@ -77,12 +78,13 @@ function Attention({ reminders: due }: { reminders: Reminder[] }) {
   const vehicles = useVehicles();
   const reminders = useReminders();
   const documents = useDocuments();
+  const shown = useShown();
   const active = new Set(vehicles.data?.filter((v) => !v.archived).map((v) => v.id));
   const next = nextService((reminders.data ?? []).filter((r) => active.has(r.vehicle_id)));
   // The next service comes first, so don't list it a second time.
   const others = due.filter((r) => r.id !== next?.id).slice(0, 5);
   const rank = { overdue: 0, due: 1, upcoming: 2, ok: 3 } as const;
-  const expiring = (documents.data ?? [])
+  const expiring = (shown("documents") && documents.data ? documents.data : [])
     .filter((x) => x.status !== "ok")
     .sort((a, b) => rank[a.status] - rank[b.status] || (a.days_remaining ?? 0) - (b.days_remaining ?? 0))
     .slice(0, 5);
