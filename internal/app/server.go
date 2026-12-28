@@ -63,7 +63,8 @@ type Server struct {
 	push         pushState
 	passkeys     passkeyState
 
-	mcp mcpState // AI assistant access (mcp.go)
+	mcp   mcpState    // AI assistant access (mcp.go)
+	oauth *oauthState // sign-in for AI apps (oauth.go)
 
 	// System page (systemstats.go).
 	startedAt        time.Time
@@ -124,6 +125,7 @@ func New(ctx context.Context, o Options) (*Server, error) {
 		ssoLimiter:       auth.NewRateLimiter(20, 10),
 		restartFn:        o.Restart,
 		mcp:              newMCPState(),
+		oauth:            newOAuthState(),
 	}
 	if s.mail == nil {
 		s.mail = smtpMailer{}
@@ -146,12 +148,22 @@ func (s *Server) Handler() http.Handler {
 	s.routes(mux)
 
 	var h http.Handler = mux
+	// Apps look for this at the root of the host, with the path after it
+	// (RFC 8414), so it is answered outside the base path too.
 	if bp := s.cfg.BasePath(); bp != "" {
 		inner := http.StripPrefix(bp, mux)
 		h = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			switch {
 			case r.URL.Path == "/healthz" || r.URL.Path == "/readyz":
 				mux.ServeHTTP(w, r) // health checks stay at the root for Docker
+			case r.URL.Path == "/.well-known/oauth-authorization-server"+bp:
+				r2 := r.Clone(r.Context())
+				r2.URL.Path, r2.URL.RawPath = "/.well-known/oauth-authorization-server", ""
+				mux.ServeHTTP(w, r2)
+			case r.URL.Path == "/.well-known/oauth-protected-resource"+bp+mcpPath:
+				r2 := r.Clone(r.Context())
+				r2.URL.Path, r2.URL.RawPath = "/.well-known/oauth-protected-resource"+mcpPath, ""
+				mux.ServeHTTP(w, r2)
 			case r.URL.Path == bp:
 				http.Redirect(w, r, bp+"/", http.StatusMovedPermanently)
 			default:
@@ -205,6 +217,8 @@ func (s *Server) Background(ctx context.Context) {
 			s.sensitiveLimiter.Sweep()
 			s.ssoLimiter.Sweep()
 			s.mcp.sweep(s.now())
+			s.oauth.sweep(s.now())
+			s.sweepOAuth(ctx)
 			s.challenges.sweep()
 			s.passkeys.logins.sweep()
 			s.passkeys.limiter.Sweep()

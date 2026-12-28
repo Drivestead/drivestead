@@ -203,6 +203,42 @@ type NotificationPref struct {
 	Push   int64
 }
 
+type OauthClient struct {
+	ID           string
+	Name         string
+	RedirectUris string
+	CreatedAt    int64
+	ApprovedAt   *int64
+}
+
+type OauthCode struct {
+	Hash        []byte
+	GrantID     int64
+	RedirectUri string
+	Challenge   string
+	ExpiresAt   int64
+	UsedAt      *int64
+}
+
+type OauthGrant struct {
+	ID           int64
+	UserID       int64
+	ClientID     string
+	RedirectHost string
+	CreatedAt    int64
+	ActivatedAt  *int64
+	LastUsedAt   *int64
+	ExpiresAt    int64
+}
+
+type OauthToken struct {
+	Hash      []byte
+	GrantID   int64
+	Kind      string
+	ExpiresAt int64
+	UsedAt    *int64
+}
+
 type Passkey struct {
 	ID           int64
 	UserID       int64

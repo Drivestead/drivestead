@@ -19,6 +19,7 @@ import { Checkbox, Input, Select } from "@/components/ui/input";
 import { ALIGNED_FIELD_SM, Badge, ErrorBox, Field, Loading, Notice, PageHeader, Spinner, Tabs } from "@/components/ui/misc";
 import { ImportCard } from "./ImportCard";
 import { NotificationsCard } from "./NotificationsCard";
+import { ConnectedAppList, useConnectedApps } from "@/features/connect/ConnectedApps";
 import { PasskeysCard } from "./PasskeysCard";
 import { PasswordPrompt } from "./PasswordPrompt";
 
@@ -44,12 +45,27 @@ export function SettingsPage() {
       } />
       <div className="sections grid grid-cols-[minmax(0,1fr)] gap-4">
         {tab === "profile" && <><UsernameCard /><EmailCard /><PasswordCard /></>}
-        {tab === "security" && <><MFACard /><PasskeysCard /><IdentitiesCard /><TrustedDevicesCard /><SessionsCard /></>}
+        {tab === "security" && <><MFACard /><PasskeysCard /><ConnectedAppsCard /><IdentitiesCard /><TrustedDevicesCard /><SessionsCard /></>}
         {tab === "preferences" && <><PreferencesCard /><NotificationsCard /></>}
         {tab === "data" && <><ImportCard /><ExportCard /><ServiceTypesCard />{shown("expenses") && <ExpenseCategoriesCard />}<QuickPickCard /></>}
       </div>
       <LegalNotice className="mt-6" />
     </>
+  );
+}
+
+/** Shown once an app is connected. */
+function ConnectedAppsCard() {
+  const q = useConnectedApps(false);
+  if (!q.data?.length) return q.error ? <ErrorBox error={q.error} /> : null;
+  return (
+    <Card>
+      <CardHeader><CardTitle>Connected apps</CardTitle></CardHeader>
+      <CardContent className="grid gap-3 text-sm">
+        <p className="text-muted-foreground">Apps that can read your records.</p>
+        <ConnectedAppList apps={q.data} admin={false} />
+      </CardContent>
+    </Card>
   );
 }
 

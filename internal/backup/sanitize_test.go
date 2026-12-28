@@ -35,6 +35,10 @@ func TestRestoreKeepsOnlyLiveCredentials(t *testing.T) {
 		exec(`INSERT INTO passkeys (user_id, user_handle, credential_id, data, name, created_at) VALUES (1, x'aa', x'0` + n + `', 'old', 'k` + n + `', 0)`)
 		exec(`INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth, name, device_id, session_hash, created_at) VALUES (1, 'e` + n + `', 'p', 'a', 'n', 1, x'02', 0)`)
 	}
+	exec(`INSERT INTO oauth_clients (id, name, redirect_uris, created_at) VALUES ('c', 'app', '[]', 0)`)
+	exec(`INSERT INTO oauth_grants (id, user_id, client_id, redirect_host, created_at, expires_at) VALUES (1, 1, 'c', 'a.example', 0, 0)`)
+	exec(`INSERT INTO oauth_codes (hash, grant_id, redirect_uri, challenge, expires_at) VALUES (x'01', 1, 'u', 'c', 0)`)
+	exec(`INSERT INTO oauth_tokens (hash, grant_id, kind, expires_at) VALUES (x'02', 1, 'refresh', 0)`)
 	exec(`VACUUM INTO '` + old + `'`)
 	// Since the backup: one of each removed, the other passkey used.
 	exec(`DELETE FROM passkeys WHERE credential_id = x'02'`)
@@ -60,6 +64,12 @@ func TestRestoreKeepsOnlyLiveCredentials(t *testing.T) {
 			t.Fatal(err)
 		}
 		defer got.Close()
+		for _, table := range []string{"oauth_clients", "oauth_grants", "oauth_codes", "oauth_tokens"} {
+			var n int
+			if err := got.QueryRow("SELECT count(*) FROM " + table).Scan(&n); err != nil || n != 0 {
+				t.Errorf("%s after a restore: %d %v", table, n, err)
+			}
+		}
 		var p, s, stale int
 		if err := got.QueryRowContext(ctx, `SELECT (SELECT count(*) FROM passkeys), (SELECT count(*) FROM push_subscriptions),
 			(SELECT count(*) FROM push_subscriptions WHERE device_id IS NOT NULL OR session_hash IS NOT NULL)`).Scan(&p, &s, &stale); err != nil {

@@ -427,8 +427,8 @@ func (s *Server) handleRevokeAllDevices(w http.ResponseWriter, r *http.Request) 
 
 // --- revocation hooks ---
 
-// signOutOthers ends every other session and forgets every other trusted
-// device, keeping the caller's session and the device it runs on. Used
+// signOutOthers ends every other session, disconnects the user's apps and
+// forgets every other trusted device, keeping the caller's session and the device it runs on. Used
 // after password and MFA changes and by "sign out other sessions". Every step
 // is tried; an error means some access may remain.
 func (s *Server) signOutOthers(ctx context.Context, p *Principal) (sessions, devices int64, err error) {
@@ -441,8 +441,9 @@ func (s *Server) signOutOthers(ctx context.Context, p *Principal) (sessions, dev
 	}
 	devices, derr := s.db.W.DeleteOtherUserDevices(ctx, store.DeleteOtherUserDevicesParams{UserID: p.User.ID, KeepID: keep})
 	perr := s.db.W.DeleteOtherUserPush(ctx, store.DeleteOtherUserPushParams{UserID: p.User.ID, SessionHash: p.Session.TokenHash, KeepDevice: &keep})
+	aerr := s.db.W.DeleteUserOAuthGrants(ctx, p.User.ID) // connected apps too
 	sessions, serr := s.db.W.DeleteOtherUserSessions(ctx, store.DeleteOtherUserSessionsParams{UserID: p.User.ID, TokenHash: p.Session.TokenHash})
-	if err = errors.Join(derr, perr, serr); err != nil {
+	if err = errors.Join(derr, perr, aerr, serr); err != nil {
 		s.log.Error("sign out other sessions", "user_id", p.User.ID, "err", err)
 	}
 	return sessions, devices, err
@@ -453,8 +454,9 @@ func (s *Server) signOutOthers(ctx context.Context, p *Principal) (sessions, dev
 func (s *Server) signOutEverywhere(ctx context.Context, userID int64) error {
 	perr := s.db.W.DeleteUserPush(ctx, userID)
 	_, derr := s.db.W.DeleteUserDevices(ctx, userID)
+	aerr := s.db.W.DeleteUserOAuthGrants(ctx, userID)
 	serr := s.db.W.DeleteUserSessions(ctx, userID)
-	err := errors.Join(perr, derr, serr)
+	err := errors.Join(perr, derr, aerr, serr)
 	if err != nil {
 		s.log.Error("sign out everywhere", "user_id", userID, "err", err)
 	}

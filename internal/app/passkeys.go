@@ -39,6 +39,7 @@ const (
 	challengeRegister  = "passkey_register"
 	challengeLogin     = "passkey_login"
 	challengeStepUp    = "passkey_stepup"
+	challengeConsent   = "passkey_consent"
 	maxLoginChallenges = 500
 )
 
@@ -443,6 +444,26 @@ func (s *Server) savePasskeyUse(ctx context.Context, userID int64, cred *webauth
 // --- admin step-up ---
 
 func (s *Server) handlePasskeyStepUpBegin(w http.ResponseWriter, r *http.Request) {
+	s.beginPasskeyConfirm(w, r, challengeStepUp)
+}
+
+// handleConsentPasskeyBegin and Finish confirm one "Allow" on the app
+// permission page (apps.go).
+func (s *Server) handleConsentPasskeyBegin(w http.ResponseWriter, r *http.Request) {
+	s.beginPasskeyConfirm(w, r, challengeConsent)
+}
+
+func (s *Server) handleConsentPasskeyFinish(w http.ResponseWriter, r *http.Request) {
+	p, ok := s.finishPasskeyConfirm(w, r, challengeConsent)
+	if !ok {
+		return
+	}
+	s.oauth.consent.grant(p.Session.TokenHash, s.now().Add(consentConfirmLife))
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// beginPasskeyConfirm asks a signed-in user to prove it's them.
+func (s *Server) beginPasskeyConfirm(w http.ResponseWriter, r *http.Request, kind string) {
 	p := principal(r)
 	if !s.passkeyAllowed(p.User) {
 		httpx.Error(w, http.StatusForbidden, "passkeys aren't available for this account")
@@ -462,28 +483,39 @@ func (s *Server) handlePasskeyStepUpBegin(w http.ResponseWriter, r *http.Request
 		s.dbErr(w, r, err)
 		return
 	}
-	id := s.challenges.put(&challenge{kind: challengeStepUp, userID: p.User.ID, webauthn: session, sessionHash: string(p.Session.TokenHash)})
+	id := s.challenges.put(&challenge{kind: kind, userID: p.User.ID, webauthn: session, sessionHash: string(p.Session.TokenHash)})
 	httpx.JSON(w, http.StatusOK, ceremony{Challenge: id, Options: options})
 }
 
 func (s *Server) handlePasskeyStepUpFinish(w http.ResponseWriter, r *http.Request) {
+	p, ok := s.finishPasskeyConfirm(w, r, challengeStepUp)
+	if !ok {
+		return
+	}
+	s.stepUp.grant(p.Session.TokenHash, s.now().Add(stepUpWindow))
+	s.audit(r, &p.User.ID, p.User.Username, "step_up", authMethodPasskey)
+	httpx.JSON(w, http.StatusOK, s.stepUpStatusFor(p))
+}
+
+// finishPasskeyConfirm checks the passkey's answer, writing any error.
+func (s *Server) finishPasskeyConfirm(w http.ResponseWriter, r *http.Request, kind string) (*Principal, bool) {
 	var in assertionIn
 	if err := httpx.Decode(w, r, &in); err != nil {
 		badRequest(w, err.Error())
-		return
+		return nil, false
 	}
 	p := principal(r)
 	key := fmt.Sprint(p.User.ID)
 	ok, _, wait := s.reauthLimiter.Take(key)
 	if !ok {
 		tooMany(w, wait)
-		return
+		return nil, false
 	}
-	c := s.challenges.take(in.Challenge, challengeStepUp)
+	c := s.challenges.take(in.Challenge, kind)
 	if c == nil || c.userID != p.User.ID || c.sessionHash != string(p.Session.TokenHash) || !s.passkeyAllowed(p.User) {
 		s.reauthLimiter.Release(key)
 		httpx.Error(w, http.StatusBadRequest, "that took too long; try again")
-		return
+		return nil, false
 	}
 	fail := func() {
 		s.audit(r, &p.User.ID, p.User.Username, "reauth_fail", "passkey")
@@ -492,27 +524,25 @@ func (s *Server) handlePasskeyStepUpFinish(w http.ResponseWriter, r *http.Reques
 	parsed, err := protocol.ParseCredentialRequestResponseBytes(in.Credential)
 	if err != nil {
 		fail()
-		return
+		return nil, false
 	}
 	pu, err := s.loadPasskeyUser(r.Context(), p.User)
 	if err != nil {
 		s.reauthLimiter.Release(key)
 		s.dbErr(w, r, err)
-		return
+		return nil, false
 	}
 	cred, err := s.passkeys.wa.ValidateLogin(pu, *c.webauthn, parsed)
 	if err != nil || cred.Authenticator.CloneWarning {
 		fail()
-		return
+		return nil, false
 	}
 	if err := s.savePasskeyUse(r.Context(), p.User.ID, cred); err != nil {
 		s.dbErr(w, r, err)
-		return
+		return nil, false
 	}
 	s.reauthLimiter.Reset(key)
-	s.stepUp.grant(p.Session.TokenHash, s.now().Add(stepUpWindow))
-	s.audit(r, &p.User.ID, p.User.Username, "step_up", authMethodPasskey)
-	httpx.JSON(w, http.StatusOK, s.stepUpStatusFor(p))
+	return p, true
 }
 
 // removeOwnPasskeys is for a user securing their own account. Call it after

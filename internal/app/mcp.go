@@ -4,7 +4,8 @@ package app
 // the Model Context Protocol (Streamable HTTP, stateless).
 //
 // It is read-only, off until an admin turns it on, and takes only
-// "AI assistant" keys: a kind of API key that works here and nowhere else.
+// "AI assistant" keys (a kind of API key that works here and nowhere else) or,
+// if apps may sign in, their access tokens (oauth.go).
 // Cookies are ignored, so a browser session never authorises anything here.
 // The tools are in mcp_tools.go.
 
@@ -13,6 +14,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -180,12 +182,21 @@ func (s *Server) handleMCP(w http.ResponseWriter, r *http.Request) {
 	}).ServeHTTP(w, r)
 }
 
-// authenticateAssistant accepts an AI assistant key in the Authorization
-// header and nothing else. On failure it writes the response.
+// authenticateAssistant accepts an AI assistant key or a signed-in app's
+// access token in the Authorization header, and nothing else. On failure it writes the response.
 func (s *Server) authenticateAssistant(w http.ResponseWriter, r *http.Request) *Principal {
+	signin := false
 	fail := func(status int, msg string) *Principal {
 		if status == http.StatusUnauthorized {
-			w.Header().Set("WWW-Authenticate", `Bearer realm="drivestead-mcp"`)
+			challenge := `Bearer realm="drivestead-mcp"`
+			if signin {
+				// Tells an app where to sign in (RFC 9728).
+				challenge += `, resource_metadata="` + s.resourceMeta() + `", scope="` + oauthScope + `"`
+				if r.Header.Get("Authorization") != "" {
+					challenge += `, error="invalid_token"`
+				}
+			}
+			w.Header().Set("WWW-Authenticate", challenge)
 		}
 		httpx.Error(w, status, msg)
 		return nil
@@ -202,9 +213,28 @@ func (s *Server) authenticateAssistant(w http.ResponseWriter, r *http.Request) *
 	if err != nil || !enabled {
 		return fail(http.StatusForbidden, "AI assistant access is turned off by the administrator")
 	}
+	signin, err = s.appSigninEnabled(r.Context())
+	if err != nil {
+		return fail(http.StatusInternalServerError, "internal error")
+	}
 	authz := r.Header.Values("Authorization")
 	if len(authz) == 0 {
 		return fail(http.StatusUnauthorized, "use Authorization: Bearer <AI assistant key>")
+	}
+	if token, ok := appToken(authz); ok && signin {
+		p, known := s.authenticateApp(r.Context(), token)
+		if p.Principal == nil {
+			// An expired token is an app's normal cue to refresh, not a
+			// guess.
+			if !known {
+				s.loginIPLimiter.Fail("api:" + from)
+			}
+			return fail(http.StatusUnauthorized, "invalid or expired token")
+		}
+		if !s.mcp.limiter.Allow(p.limitKey) {
+			return fail(http.StatusTooManyRequests, "rate limit exceeded")
+		}
+		return p.Principal
 	}
 	row, ok := s.lookupAssistantKey(r.Context(), authz)
 	if !ok {
@@ -229,6 +259,44 @@ func (s *Server) authenticateAssistant(w http.ResponseWriter, r *http.Request) *
 	k := row.ApiKey
 	k.Scope = "read" // whatever is stored, nothing here writes
 	return &Principal{User: row.User, APIKey: &k}
+}
+
+// appToken returns the access token in an Authorization header.
+func appToken(authz []string) (string, bool) {
+	if len(authz) != 1 {
+		return "", false
+	}
+	scheme, token, ok := strings.Cut(authz[0], " ")
+	token = strings.TrimSpace(token)
+	return token, ok && strings.EqualFold(scheme, "Bearer") && strings.HasPrefix(token, accessTokenPrefix)
+}
+
+type appPrincipal struct {
+	*Principal
+	limitKey string
+}
+
+// authenticateApp checks an app's access token. known reports that the token
+// exists, even if it can no longer be used.
+func (s *Server) authenticateApp(ctx context.Context, token string) (_ appPrincipal, known bool) {
+	row, err := s.db.R.GetOAuthToken(ctx, oauthHash(token))
+	if err != nil {
+		if !errors.Is(err, sql.ErrNoRows) {
+			s.log.Error("app token lookup", "err", err)
+		}
+		return appPrincipal{}, false
+	}
+	now, g := s.unix(), row.OauthGrant
+	if row.OauthToken.Kind != "access" || row.OauthToken.ExpiresAt <= now || g.ExpiresAt <= now || row.User.DisabledAt != nil {
+		return appPrincipal{}, true
+	}
+	if g.LastUsedAt == nil || now-*g.LastUsedAt > 60 {
+		_ = s.db.W.TouchOAuthGrant(ctx, store.TouchOAuthGrantParams{Now: &now, ID: g.ID})
+	}
+	// Stands in for an API key: read only, never admin, named in the audit
+	// log. The negative ID keeps it apart from real keys.
+	k := &store.ApiKey{ID: -g.ID, UserID: row.User.ID, Name: row.ClientName, Scope: "read"}
+	return appPrincipal{&Principal{User: row.User, APIKey: k}, fmt.Sprintf("app:%d", g.ID)}, true
 }
 
 func (s *Server) lookupAssistantKey(ctx context.Context, authz []string) (store.GetAPIKeyByPrefixRow, bool) {

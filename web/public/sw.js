@@ -4,7 +4,7 @@
 // and must be fresh); the network is always tried first for navigations.
 // Documents saved for offline use live in a separate cache that the app
 // itself manages and wipes (see src/lib/offlineDocs.ts).
-const CACHE = "vet-shell-v5";
+const CACHE = "vet-shell-v6";
 const SHELL = ["./", "manifest.webmanifest", "icons/icon.svg", "icons/favicon.svg", "icons/icon-192.png"];
 const KEEP = new Set([CACHE, "vet-docs-v1"]);
 
@@ -45,6 +45,8 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(req.url);
   if (req.method !== "GET" || url.origin !== self.location.origin) return;
   if (url.pathname.includes("/api/")) return; // never cache API data
+  // App sign-in answers with redirects and JSON, not the app shell.
+  if (url.pathname.includes("/oauth/") || url.pathname.includes("/.well-known/")) return;
   if (req.mode === "navigate") {
     // Network first. Keep the latest shell for offline starts; every route
     // serves the same index.html.

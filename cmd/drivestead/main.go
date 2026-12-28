@@ -372,6 +372,9 @@ func resetPassword(args []string) error {
 		if _, err := d.W.DeleteUserPasskeys(ctx, u.ID); err != nil {
 			return err
 		}
+		if err := d.W.DeleteUserOAuthGrants(ctx, u.ID); err != nil {
+			return err
+		}
 		_ = d.W.DeleteUserSessions(ctx, u.ID)
 		fmt.Printf("password reset for %q; all sessions and trusted devices signed out, passkeys removed\n", u.Username)
 		s.CommandLineNotice(ctx, u, "Your "+brand.Name+" password was changed",
@@ -399,6 +402,9 @@ func resetMFA(args []string) error {
 		_, _ = d.W.DeleteUserDevices(ctx, u.ID)
 		_ = d.W.DeleteUserPush(ctx, u.ID)
 		if _, err := d.W.DeleteUserPasskeys(ctx, u.ID); err != nil {
+			return err
+		}
+		if err := d.W.DeleteUserOAuthGrants(ctx, u.ID); err != nil {
 			return err
 		}
 		_ = d.W.DeleteUserSessions(ctx, u.ID)

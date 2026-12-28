@@ -1,6 +1,7 @@
 import { APP_NAME } from "@/lib/brand";
 import { AdminNeeds2FA } from "@/features/admin/AdminNeeds2FA";
 import { createBrowserRouter, Navigate, Outlet, RouterProvider } from "react-router";
+import { connectPath, pendingConnect } from "@/lib/connect";
 import { Loading, ErrorBox } from "@/components/ui/misc";
 import { Button } from "@/components/ui/button";
 import { ApiError } from "@/lib/api";
@@ -22,6 +23,7 @@ const ReportsPage = lazyPage(() => import("@/features/reports/ReportsPage").then
 const ReportEditorPage = lazyPage(() => import("@/features/reports/ReportEditorPage").then((m) => m.ReportEditorPage));
 const InsightsPage = lazyPage(() => import("@/features/insights/InsightsPage").then((m) => m.InsightsPage));
 const SearchPage = lazyPage(() => import("@/features/search/SearchPage").then((m) => m.SearchPage));
+const ConnectPage = lazyPage(() => import("@/features/connect/ConnectPage").then((m) => m.ConnectPage));
 const AdminPage = lazyPage(() => import("@/features/admin/AdminPage").then((m) => m.AdminPage));
 
 function RequireAuth() {
@@ -43,6 +45,9 @@ function RequireAuth() {
     );
   }
   if (!me.data) return <Navigate to="/login" replace />;
+  // An app was asking to connect before this sign-in: back to its question.
+  const asking = pendingConnect();
+  if (asking) return <Navigate to={connectPath(asking)} replace />;
   return <Outlet />;
 }
 
@@ -70,6 +75,7 @@ const router = createBrowserRouter(
   [
     { path: "/login", element: <LoginPage /> },
     { path: "/setup", element: <SetupPage /> },
+    { path: "/connect", element: <ConnectPage />, errorElement: <PageError /> },
     {
       element: <RequireAuth />,
       errorElement: <PageError />,

@@ -557,3 +557,8 @@ export interface ReportRun {
   result?: ReportResult;
   view?: ReportLayout;
 }
+
+export type ConnectedApp = {
+  id: number; name: string; host: string; local: boolean; username: string;
+  created_at: number; last_used_at: number | null;
+};

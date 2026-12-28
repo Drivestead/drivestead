@@ -65,11 +65,11 @@ Not tested with Drivestead yet.
 
 Ollama only runs the model. An app such as Open WebUI makes the connection.
 
-1. **Admin Settings → Integrations**, add a server.
+1. **Admin Settings → Integrations**, add one under **Connectors**.
 2. **Type:** MCP (Streamable HTTP). **URL:** your `/mcp` address. **Auth:** Bearer, with the key.
 3. In a chat, enable the tools. Pick a model that handles tool calls well; small ones often don't.
 
-Everyone in Open WebUI who can use this connection sees the records of the key's user, so limit it with Open WebUI's access control. Not tested with Open WebUI itself yet.
+Everyone in Open WebUI who can use this connection sees the records of the key's user, so limit it with Open WebUI's access control.
 
 ### Other apps
 

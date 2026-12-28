@@ -93,11 +93,14 @@ func (s *Server) handleGetSystemSettings(w http.ResponseWriter, r *http.Request)
 	}
 	apiOn, _ := s.apiEnabled(r.Context())
 	mcpOn, _ := s.mcpEnabled(r.Context())
+	appSigninOn, _ := s.appSigninEnabled(r.Context())
 	httpx.JSON(w, http.StatusOK, map[string]any{
-		"smtp":        smtpSettingsDTO{Settings: ms, PasswordSet: ms.Password != ""},
-		"api_enabled": apiOn,
-		"mcp_enabled": mcpOn,
-		"mcp_url":     s.cfg.Origin() + s.cfg.BasePath() + mcpPath,
+		"smtp":                smtpSettingsDTO{Settings: ms, PasswordSet: ms.Password != ""},
+		"api_enabled":         apiOn,
+		"mcp_enabled":         mcpOn,
+		"mcp_url":             s.mcpResource(),
+		"app_signin_enabled":  appSigninOn,
+		"app_signin_possible": s.appSigninPossible(),
 		"sso": map[string]any{
 			"oidc_enabled":           s.cfg.OIDC.Enabled(),
 			"saml_enabled":           s.cfg.SAML.Enabled(),
@@ -245,4 +248,46 @@ func (s *Server) handlePutMCPEnabled(w http.ResponseWriter, r *http.Request) {
 	}
 	s.audit(r, &actor, "", event, "")
 	httpx.JSON(w, http.StatusOK, map[string]bool{"mcp_enabled": in.Enabled})
+}
+
+func (s *Server) handlePutAppSignin(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Enabled bool `json:"enabled"`
+	}
+	if err := httpx.Decode(w, r, &in); err != nil {
+		badRequest(w, err.Error())
+		return
+	}
+	// Turning it off reduces access and stays instant. Connected apps are
+	// paused, not removed.
+	if in.Enabled {
+		if !s.requireStepUp(w, r) {
+			return
+		}
+		if !s.appSigninPossible() {
+			httpx.Error(w, http.StatusUnprocessableEntity, "apps can sign in only when the app's address starts with https://")
+			return
+		}
+		on, err := s.mcpEnabled(r.Context())
+		if err != nil {
+			s.dbErr(w, r, err)
+			return
+		}
+		if !on {
+			httpx.Error(w, http.StatusConflict, "turn on AI assistants first")
+			return
+		}
+	}
+	actor := uid(r)
+	if err := s.db.W.SetSystemSetting(r.Context(), store.SetSystemSettingParams{
+		Key: settingAppSignin, Value: strconv.FormatBool(in.Enabled), UpdatedAt: s.unix(), UpdatedBy: &actor}); err != nil {
+		s.dbErr(w, r, err)
+		return
+	}
+	event := "app_signin_disabled"
+	if in.Enabled {
+		event = "app_signin_enabled"
+	}
+	s.audit(r, &actor, "", event, "")
+	httpx.JSON(w, http.StatusOK, map[string]bool{"app_signin_enabled": in.Enabled})
 }
