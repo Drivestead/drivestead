@@ -22,6 +22,8 @@ Don't leave the list empty behind a proxy either: every visitor then seems to co
 
 Sign in as an admin and open **Admin → Reverse Proxy**. It shows the IP the app sees for you, where it came from, the headers that arrived and any warnings. "Your IP" should be your own address, not the proxy's. This matters because lockouts, rate limits and the audit log all use it.
 
+For the ports to open on your firewall, and which feature needs which, see [Network requirements](SETUP.md#network-requirements).
+
 ## Rules for any proxy
 
 - **Don't add security headers.** Drivestead sends its own Content-Security-Policy, HSTS, X-Frame-Options and others. A second copy can conflict and break the app.

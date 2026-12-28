@@ -118,7 +118,7 @@ To try it on your own machine without HTTPS, set `DRIVESTEAD_BASE_URL=http://loc
 
 To build from source instead, clone the repository, copy `.env.example` to `.env` and run `docker compose up -d --build`.
 
-See [docs/SETUP.md](docs/SETUP.md) for the full guide. It covers every setting, reverse proxy examples, SSO, email, backups, upgrades and the admin command line.
+See [docs/SETUP.md](docs/SETUP.md) for the full guide. [Network requirements](docs/SETUP.md#network-requirements) lists the ports to open and the feature each one is for. It covers every setting, reverse proxy examples, SSO, email, backups, upgrades and the admin command line.
 
 ## Security
 

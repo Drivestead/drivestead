@@ -5,24 +5,81 @@ This guide covers deploying Drivestead with Docker. It includes deployment throu
 ## Contents
 
 1. [Requirements](#requirements)
-2. [Deploy with Dockhand](#deploy-with-dockhand)
-3. [Deploy with plain Docker Compose](#deploy-with-plain-docker-compose)
-4. [First run](#first-run)
-5. [Reverse proxy (Nginx Proxy Manager)](#reverse-proxy-nginx-proxy-manager)
-6. [Configuration reference](#configuration-reference)
-7. [Email (SMTP)](#email-smtp)
-8. [Single sign-on](#single-sign-on)
-9. [Backups and restore](#backups-and-restore)
-10. [Upgrading](#upgrading)
-11. [Admin command line](#admin-command-line)
-12. [Testing checklist](#testing-checklist)
-13. [Troubleshooting](#troubleshooting)
+2. [Network requirements](#network-requirements)
+3. [Deploy with Dockhand](#deploy-with-dockhand)
+4. [Deploy with plain Docker Compose](#deploy-with-plain-docker-compose)
+5. [First run](#first-run)
+6. [Reverse proxy (Nginx Proxy Manager)](#reverse-proxy-nginx-proxy-manager)
+7. [Configuration reference](#configuration-reference)
+8. [Email (SMTP)](#email-smtp)
+9. [Single sign-on](#single-sign-on)
+10. [Backups and restore](#backups-and-restore)
+11. [Upgrading](#upgrading)
+12. [Admin command line](#admin-command-line)
+13. [Testing checklist](#testing-checklist)
+14. [Troubleshooting](#troubleshooting)
 
 ## Requirements
 
 - A Docker host on amd64 or arm64, running Docker Engine 24+ with the Compose plugin.
 - About 64 MB of RAM at idle. The compose file caps the container at 512 MB.
 - For real use, a reverse proxy that terminates TLS, such as Nginx Proxy Manager, Traefik or Caddy. The app speaks plain HTTP on port 8080 inside the container.
+
+## Network requirements
+
+What to open on the firewall in front of your server, and what each port is for. All of it is TCP unless it says otherwise. "Out" means a connection your server starts; replies don't need a rule of their own.
+
+**Drivestead makes no outbound connections unless you turn on email, push notifications, cloud copies or single sign-on.** It has no telemetry, update check or map and font downloads. The rows that need the internet without those features belong to the reverse proxy and to installing the app.
+
+### Always required
+
+| Direction | Port | From → to | For |
+|---|---|---|---|
+| In | 443 | Your users → reverse proxy | The app, over HTTPS. With a Cloudflare Tunnel, nothing is opened inbound; see below. |
+| Internal | 8080, plain HTTP | Reverse proxy → Drivestead | The proxy handing requests to the app. **Never open this to the internet.** Use a shared Docker network or `127.0.0.1`. |
+
+The proxy also needs a certificate. If it gets one from Let's Encrypt by itself:
+
+| Direction | Port | From → to | For |
+|---|---|---|---|
+| In | 80 | Internet → reverse proxy | The HTTP-01 check, and sending `http://` visitors to HTTPS. Let's Encrypt [recommends keeping it open](https://letsencrypt.org/docs/allow-port-80/). Not needed with the DNS-01 check, or TLS-ALPN-01, which uses 443. |
+| Out | 443 | Reverse proxy → the certificate authority (and your DNS provider with DNS-01) | Getting and renewing the certificate. |
+| Out | 53, UDP and TCP | Reverse proxy → your DNS resolver | Finding the certificate authority. |
+
+Behind Cloudflare's proxied DNS (orange cloud), allow 80 and 443 in from [Cloudflare's ranges](https://www.cloudflare.com/ips/) only. If the proxy offers HTTP/3, it uses UDP 443. That is optional, and browsers fall back to TCP.
+
+**With a Cloudflare Tunnel** no inbound port is needed at all, and Cloudflare handles the visitors' certificate. Instead, `cloudflared` needs:
+
+| Direction | Port | From → to | For |
+|---|---|---|---|
+| Out | 7844, UDP (QUIC) or TCP (HTTP/2) | `cloudflared` → `region1.v2.argotunnel.com`, `region2.v2.argotunnel.com` | The tunnel. Cloudflare keeps the [full list](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/configure-tunnels/tunnel-with-firewall/). |
+| Out | 53, UDP and TCP | `cloudflared` → your DNS resolver | Finding those hosts. |
+
+### Only for the features you use
+
+Each of these connections is made by the Drivestead container.
+
+| Feature | Direction | Port | To | Notes |
+|---|---|---|---|---|
+| Any feature below | Out | 53, UDP and TCP | Your DNS resolver | Not needed if you only use IP addresses or relays on the same Docker network. |
+| [Email](#email-smtp) | Out | 587 (STARTTLS) or 465 (TLS) | Your mail provider's SMTP host | The port you enter under **Admin → Email (SMTP)**. Covers sign-in codes, reminders, reports and security emails. |
+| [Push notifications](#push-notifications) | Out | 443 | `fcm.googleapis.com`, `jmt*.google.com` (Chrome, Android), `*.push.apple.com` (Safari, iPhone), `*.push.services.mozilla.com` (Firefox), `*.notify.windows.com` (Edge) | Only the ones for the browsers your users turn on. |
+| [Cloud copies of backups](#cloud-copies-s3-compatible-storage) | Out | 443, or the port in the endpoint | Your storage provider's S3 endpoint, such as `s3.<region>.backblazeb2.com` | One host name per provider: the bucket name is in the path, not in front of the host. TLS only. |
+| [OpenID Connect sign-in](#openid-connect-authentik-keycloak-authelia-entra-id) | Out | 443, or the port in the issuer address | Your identity provider | Reads its settings and keys, and exchanges the sign-in code. |
+| [SAML sign-in](#saml-20) | Out | 443, or the port in the metadata address | Your identity provider | Only with `DRIVESTEAD_SAML_IDP_METADATA_URL`. With `DRIVESTEAD_SAML_IDP_METADATA_PATH` there is no outbound connection. |
+
+Single sign-on needs nothing extra inbound: the provider answers through the user's browser, which has to reach both the provider and Drivestead. Everything else, including passkeys, authenticator-app codes, imports, exports, PDFs and local backups, needs no network access.
+
+If the container isn't allowed out, [push](#push-notifications) and [cloud copies](#cloud-copies-s3-compatible-storage) can each go through a small relay. Email can use any SMTP relay on your network.
+
+### Only while installing or updating
+
+These are made by the Docker host, not by the app.
+
+| Task | Direction | Port | To |
+|---|---|---|---|
+| Pull the published image | Out | 443 | `ghcr.io`, `pkg-containers.githubusercontent.com` |
+| Build the image yourself | Out | 443 | `github.com`, Docker Hub (`registry-1.docker.io`, `auth.docker.io` and the download hosts it names), `gcr.io`, the npm registry (`registry.npmjs.org`) and the Go module proxy (`proxy.golang.org`, `sum.golang.org`) |
 
 ## Deploy with Dockhand
 
