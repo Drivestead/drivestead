@@ -10,6 +10,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - On phones and tablets, Insights, Reports, Admin, light or dark, and Sign out are in the menu at the top right.
 - The fuel log on phones groups fill-ups by month. Logs of more than 200 fill-ups show the first 200, with a button for the rest. The fill-up form has larger fields, one-tap vehicle and station buttons, and a Save button that stays in reach.
 - A vehicle's **Spending (all time)** card now includes upgrades (installed and removed, not planned) and shows a total. The purchase price stays separate.
+- In the installed app on a phone, pulling a page down from the top refreshes its data, with a small car on the way. The gap that opens has the header's color. Pages with forms, and browser tabs, are left alone.
 
 ### Fixed
 

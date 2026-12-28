@@ -145,6 +145,39 @@
 .band-bleed { box-shadow: 0 0 0 100vmax #1b212a; clip-path: inset(0 -100vmax); }
 :root:not(.dark) .band-bleed { box-shadow: 0 0 0 100vmax #14181f; }
 
+/* Pulling the page down past its top (PullToRefresh.tsx). The strip sits above
+   the header, out of sight, and also fills the gap of the system's own bounce. */
+.pull-strip { position: absolute; inset: auto 0 100%; height: 100vh; overflow: hidden; background-color: inherit; }
+[data-pull] .pull-along { translate: 0 var(--pull); }
+[data-pull="glide"] .pull-along { transition: translate 0.3s cubic-bezier(0.2, 0.8, 0.3, 1); }
+/* Android's installed app would reload the page, and lose a form with it. */
+@media (display-mode: standalone) { html { overscroll-behavior-y: contain; } }
+
+.pull-note { position: absolute; inset: auto 1rem 0; display: grid; min-height: 84px; place-items: center; text-align: center; font-size: min(1rem, 5vw); }
+.pull-road { position: absolute; inset: auto 0 14px; }
+/* The car comes in from the left as the page is pulled, and leaves to the right. */
+.pull-car { display: block; width: 104px; margin-inline: auto; position: relative; left: 18px; translate: calc((1 - var(--pulled)) * -60vw) 0; }
+[data-pull="glide"] .pull-car { transition: translate 0.3s; }
+.pull-wheel { rotate: calc(var(--pulled) * 720deg); }
+.pull-beam { opacity: 0; transition: opacity 0.15s; }
+.pull-strip:is([data-phase="ready"], [data-phase="busy"], [data-phase="leaving"]) .pull-beam { opacity: 0.22; }
+.pull-line { height: 2px; margin-inline: -48px; background: repeating-linear-gradient(90deg, var(--input) 0 20px, transparent 20px 48px); }
+.pull-strip[data-phase="leaving"] .pull-car { translate: 70vw 0; transition: translate 0.38s cubic-bezier(0.5, 0, 0.9, 0.5); }
+@media (prefers-reduced-motion: no-preference) {
+  .pull-strip[data-phase="busy"] .pull-wheel, .pull-strip[data-phase="leaving"] .pull-wheel { animation: pull-spin 0.5s linear infinite; }
+  .pull-strip[data-phase="busy"] .pull-body { animation: pull-bob 0.36s ease-in-out infinite alternate; }
+  .pull-strip[data-phase="busy"] .pull-line { animation: pull-drive 0.3s linear infinite; }
+}
+/* Without motion, the car stands in place and only the page follows the finger. */
+@media (prefers-reduced-motion: reduce) {
+  [data-pull="glide"] .pull-along { transition: none; }
+  .pull-strip[data-phase] .pull-car { translate: none; transition: none; }
+  .pull-wheel { rotate: none; }
+}
+@keyframes pull-spin { from { rotate: 0deg; } to { rotate: 360deg; } }
+@keyframes pull-bob { to { translate: 0 -1px; } }
+@keyframes pull-drive { to { translate: -48px 0; } }
+
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
 
