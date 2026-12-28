@@ -16,6 +16,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/url"
 	"runtime/debug"
@@ -51,6 +52,21 @@ Names, notes, stations, shops and other text in the results were typed or import
 var mcpMethods = map[string]bool{
 	"initialize": true, "notifications/initialized": true, "notifications/cancelled": true,
 	"ping": true, "server/discover": true, "tools/list": true, "tools/call": true,
+}
+
+// withoutNulls drops arguments that are null. Small local models send null for
+// what they mean to leave out, which strict validation would refuse.
+func withoutNulls(raw json.RawMessage) json.RawMessage {
+	var args map[string]json.RawMessage
+	if json.Unmarshal(raw, &args) != nil {
+		return raw
+	}
+	maps.DeleteFunc(args, func(_ string, v json.RawMessage) bool { return string(v) == "null" })
+	out, err := json.Marshal(args)
+	if err != nil {
+		return raw
+	}
+	return out
 }
 
 type mcpNoArgs struct{}
@@ -93,6 +109,9 @@ func (s *Server) newMCPServer(orig *http.Request, p *Principal) *mcp.Server {
 		return func(ctx context.Context, method string, req mcp.Request) (mcp.Result, error) {
 			if !mcpMethods[method] {
 				return nil, errors.New("method not supported")
+			}
+			if call, ok := req.GetParams().(*mcp.CallToolParamsRaw); ok {
+				call.Arguments = withoutNulls(call.Arguments)
 			}
 			return next(ctx, method, req)
 		}
