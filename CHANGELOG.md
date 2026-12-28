@@ -4,6 +4,10 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-28
+
+**Upgrading from 0.2.0:** back up first. No new settings are required. Database migrations 0023 to 0025 run on start; they only add one column and some tables. AI assistants and app sign-in are off until an administrator turns them on.
+
 ### Added
 
 - Admins can hide features nobody uses, for everyone, under **Admin → Features**: Insights, Reports, Upgrades, Expenses, Warranties, Documents and Photos. Nothing is deleted, and links, alerts, exports and backups keep working. This is not an access control.
