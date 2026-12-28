@@ -93,7 +93,7 @@ These are made by the Docker host, not by the app.
 
 | Task | Direction | Port | To |
 |---|---|---|---|
-| Pull the published image | Out | 443 | `ghcr.io`, `pkg-containers.githubusercontent.com` |
+| Pull the published image | Out | 443 | Docker Hub: `registry-1.docker.io`, `auth.docker.io` and the download hosts it names. For the copy on GitHub: `ghcr.io`, `pkg-containers.githubusercontent.com` |
 | Build the image yourself | Out | 443 | `github.com`, Docker Hub (`registry-1.docker.io`, `auth.docker.io` and the download hosts it names), `gcr.io`, the npm registry (`registry.npmjs.org`) and the Go module proxy (`proxy.golang.org`, `sum.golang.org`) |
 
 ## Deploy with Dockhand
@@ -185,25 +185,25 @@ Under **Advanced Options** you can enable auto-update on a schedule, or add a Gi
 
 ### Route C: published image
 
-Each release publishes `ghcr.io/drivestead/drivestead:<version>` and `:latest` for amd64 and arm64.
+Each release publishes `drivestead/drivestead:<version>` and `:latest` on [Docker Hub](https://hub.docker.com/r/drivestead/drivestead), for amd64 and arm64.
 
-From 0.3.0, the same image is also on Docker Hub as `drivestead/drivestead`. To use it with the repository's `compose.yaml`, set `DRIVESTEAD_IMAGE=docker.io/drivestead/drivestead:latest`. Docker Hub [limits how often you can pull](https://docs.docker.com/docker-hub/usage/pulls/).
+The same image is on GitHub as `ghcr.io/drivestead/drivestead`, which also has the versions before 0.3.0. To use that copy, for example if you reach Docker Hub's [pull limit](https://docs.docker.com/docker-hub/usage/pulls/), set `DRIVESTEAD_IMAGE=ghcr.io/drivestead/drivestead:latest`.
 
-In Dockhand, use the compose file from Route A with `image: ghcr.io/drivestead/drivestead:latest` (or a version such as `:0.3.0`), and skip the build step. With plain Compose, use the repository's `compose.yaml` as is, with `DRIVESTEAD_IMAGE` unset.
+In Dockhand, use the compose file from Route A with `image: drivestead/drivestead:latest` (or a version such as `:0.3.0`), and skip the build step. With plain Compose, use the repository's `compose.yaml`. The one in 0.3.0 and earlier pulls from GitHub unless you set `DRIVESTEAD_IMAGE=drivestead/drivestead:latest`, as the quick start does.
 
 ### Verify an image
 
 Release images are signed with [Sigstore](https://docs.sigstore.dev/) by this repository's release workflow. With [cosign](https://docs.sigstore.dev/cosign/system_config/installation/) 3 or newer, check a version before you run it (change both version numbers to match):
 
 ```sh
-cosign verify ghcr.io/drivestead/drivestead:0.3.0 \
+cosign verify docker.io/drivestead/drivestead:0.3.0 \
   --certificate-identity=https://github.com/Drivestead/drivestead/.github/workflows/release.yml@refs/tags/v0.3.0 \
   --certificate-oidc-issuer=https://token.actions.githubusercontent.com
 ```
 
-It prints the verified claims and exits 0. The `sha256` digest it reports is the image that was checked. To run exactly that one, set `DRIVESTEAD_IMAGE=ghcr.io/drivestead/drivestead@sha256:<digest>`.
+It prints the verified claims and exits 0. The `sha256` digest it reports is the image that was checked. To run exactly that one, set `DRIVESTEAD_IMAGE=drivestead/drivestead@sha256:<digest>`.
 
-For the Docker Hub copy (0.3.0 or later), run the same command with `docker.io/drivestead/drivestead:<version>` as the image. The identity and issuer don't change, and both registries report the same digest.
+For the copy on GitHub, run the same command with `ghcr.io/drivestead/drivestead:<version>` as the image. The identity and issuer don't change, and both registries report the same digest.
 
 ## Deploy with plain Docker Compose
 

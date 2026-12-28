@@ -156,13 +156,14 @@
 
     <section class="full slim block" id="quick-start" aria-labelledby="qs">
       <h2 id="qs">Quick start</h2>
-      <p>You need Docker with the Compose plugin. These commands download the published image.</p>
+      <p>You need Docker with the Compose plugin. These commands download the published image from Docker Hub.</p>
       <div class="terminal">
         <div class="terminal-bar"><span>Terminal</span></div>
         <pre tabindex="0" role="group" aria-label="Quick start commands"><code>mkdir drivestead && cd drivestead
 R=https://raw.githubusercontent.com/Drivestead/drivestead/v0.3.0
 curl -fsSLO $R/compose.yaml
 curl -fsSL -o .env $R/.env.example
+echo "DRIVESTEAD_IMAGE=drivestead/drivestead:latest" &gt;&gt; .env
 <span class="comment"># edit .env: set DRIVESTEAD_BASE_URL and DRIVESTEAD_TRUSTED_PROXIES</span>
 docker compose pull
 docker compose up -d

@@ -60,13 +60,14 @@ mkdir drivestead && cd drivestead
 R=https://raw.githubusercontent.com/Drivestead/drivestead/v0.3.0
 curl -fsSLO $R/compose.yaml
 curl -fsSL -o .env $R/.env.example
+echo "DRIVESTEAD_IMAGE=drivestead/drivestead:latest" >> .env
 # edit .env: set DRIVESTEAD_BASE_URL and DRIVESTEAD_TRUSTED_PROXIES
 docker compose pull
 docker compose up -d
 docker compose logs drivestead | grep -i "setup"   # one-time setup token
 ```
 
-These download the published image, `ghcr.io/drivestead/drivestead` (amd64 and arm64). From 0.3.0 it is also on [Docker Hub](https://hub.docker.com/r/drivestead/drivestead). [Verify its signature](docs/SETUP.md#verify-an-image) if you like.
+These download the published image from [Docker Hub](https://hub.docker.com/r/drivestead/drivestead) (amd64 and arm64). The same image is on GitHub as `ghcr.io/drivestead/drivestead`. [Verify its signature](docs/SETUP.md#verify-an-image) if you like.
 
 Open the URL you set as `DRIVESTEAD_BASE_URL`, paste the setup token and create the administrator account.
 

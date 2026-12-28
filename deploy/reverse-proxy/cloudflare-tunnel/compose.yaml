@@ -25,7 +25,7 @@ services:
       egress: {}   # cloudflared needs outbound internet; the app doesn't share this network
 
   drivestead:
-    image: ghcr.io/drivestead/drivestead:latest
+    image: drivestead/drivestead:latest
     restart: unless-stopped
     environment:
       DRIVESTEAD_BASE_URL: https://drivestead.example.com
