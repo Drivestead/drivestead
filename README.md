@@ -100,7 +100,7 @@ A self-hosted web app for tracking what your vehicles cost to run: fuel, service
 
 ```sh
 mkdir drivestead && cd drivestead
-R=https://raw.githubusercontent.com/Drivestead/drivestead/v0.2.0
+R=https://raw.githubusercontent.com/Drivestead/drivestead/v0.3.0
 curl -fsSLO $R/compose.yaml
 curl -fsSL -o .env $R/.env.example
 # edit .env: set DRIVESTEAD_BASE_URL and DRIVESTEAD_TRUSTED_PROXIES

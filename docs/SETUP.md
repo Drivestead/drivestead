@@ -189,15 +189,15 @@ Each release publishes `ghcr.io/drivestead/drivestead:<version>` and `:latest` f
 
 From 0.3.0, the same image is also on Docker Hub as `drivestead/drivestead`. To use it with the repository's `compose.yaml`, set `DRIVESTEAD_IMAGE=docker.io/drivestead/drivestead:latest`. Docker Hub [limits how often you can pull](https://docs.docker.com/docker-hub/usage/pulls/).
 
-In Dockhand, use the compose file from Route A with `image: ghcr.io/drivestead/drivestead:latest` (or a version such as `:0.2.0`), and skip the build step. With plain Compose, use the repository's `compose.yaml` as is, with `DRIVESTEAD_IMAGE` unset.
+In Dockhand, use the compose file from Route A with `image: ghcr.io/drivestead/drivestead:latest` (or a version such as `:0.3.0`), and skip the build step. With plain Compose, use the repository's `compose.yaml` as is, with `DRIVESTEAD_IMAGE` unset.
 
 ### Verify an image
 
 Release images are signed with [Sigstore](https://docs.sigstore.dev/) by this repository's release workflow. With [cosign](https://docs.sigstore.dev/cosign/system_config/installation/) 3 or newer, check a version before you run it (change both version numbers to match):
 
 ```sh
-cosign verify ghcr.io/drivestead/drivestead:0.2.0 \
-  --certificate-identity=https://github.com/Drivestead/drivestead/.github/workflows/release.yml@refs/tags/v0.2.0 \
+cosign verify ghcr.io/drivestead/drivestead:0.3.0 \
+  --certificate-identity=https://github.com/Drivestead/drivestead/.github/workflows/release.yml@refs/tags/v0.3.0 \
   --certificate-oidc-issuer=https://token.actions.githubusercontent.com
 ```
 
