@@ -10,6 +10,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ### Added
 
+- Release images are also published to Docker Hub as `drivestead/drivestead`: the same image as on GitHub, signed the same way.
 - Admins can hide features nobody uses, for everyone, under **Admin → Features**: Insights, Reports, Upgrades, Expenses, Warranties, Documents and Photos. Nothing is deleted, and links, alerts, exports and backups keep working. This is not an access control.
 - **Settings → Preferences** can hide archived vehicles. The Vehicles page keeps them under a closed **Archived** line, and Home and Service leave out what belongs to them. Their costs stay in the totals. Adds one column to the database (migration 0023).
 - **AI assistants (MCP).** AI apps that support the Model Context Protocol can read your records and answer questions about them. Off by default, read-only, with its own kind of key that works nowhere else. See [AI assistants](docs/AI-ASSISTANTS.md). One small new table; existing data isn't touched.

@@ -1,8 +1,13 @@
 name: Release image
 
 # Publishes a multi-arch (amd64 + arm64) image to GitHub Container Registry
-# when a version tag such as v1.2.3 is pushed. A manual run is a rehearsal:
-# it runs the checks and scans and publishes nothing.
+# and Docker Hub when a version tag such as v1.2.3 is pushed. A manual run is a
+# rehearsal: it runs the checks and scans and publishes nothing.
+#
+# Docker Hub gets a copy of the image already on GitHub, byte for byte, in a
+# separate job, so a problem there leaves the GitHub release complete. That job
+# needs the secret DOCKERHUB_TOKEN in the environment "docker-hub". If it
+# fails, fix the cause and use "Re-run failed jobs".
 #
 # Published images are signed with Sigstore (keyless): the signature ties the
 # image to this workflow and tag, and there is no signing key to store or leak.
@@ -26,6 +31,8 @@ jobs:
       contents: read
       packages: write
       id-token: write # short-lived identity token for keyless signing
+    outputs:
+      digest: ${{ steps.push.outputs.digest }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
@@ -62,6 +69,7 @@ jobs:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
       - name: Build, push and sign
+        id: push
         if: github.event_name == 'push'
         # The Dockerfile cross-compiles on the build platform and the final
         # stage has no RUN steps, so no QEMU emulation is needed.
@@ -80,6 +88,58 @@ jobs:
           # Sign the digest that was just pushed, never a tag, then check the
           # signature the same way a user would.
           DIGEST=$(jq -er '."containerimage.digest"' "$RUNNER_TEMP/build.json")
+          cosign sign --yes --recursive "$IMAGE@$DIGEST"
+          cosign verify "$IMAGE@$DIGEST" \
+            --certificate-identity="https://github.com/$GITHUB_WORKFLOW_REF" \
+            --certificate-oidc-issuer=https://token.actions.githubusercontent.com >/dev/null
+          echo "digest=$DIGEST" >> "$GITHUB_OUTPUT"
+
+  dockerhub:
+    name: Copy to Docker Hub and sign
+    needs: publish
+    if: github.event_name == 'push' && github.repository == 'Drivestead/drivestead'
+    runs-on: ubuntu-latest
+    # Holds the Docker Hub token. Limit it to v*.*.* tags in the repository
+    # settings; a manual run skips this job and never asks for it.
+    environment: docker-hub
+    permissions:
+      packages: read
+      id-token: write # short-lived identity token for keyless signing
+    steps:
+      - name: Check the Docker Hub token
+        env:
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          if [[ -z "$DOCKERHUB_TOKEN" ]]; then
+            echo "::error::The secret DOCKERHUB_TOKEN is missing from the docker-hub environment. The GitHub image is published and signed. Add the token, then use Re-run failed jobs."
+            exit 1
+          fi
+      - name: Install cosign
+        uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532 # v4.1.3 (cosign 3.1.4)
+      - name: Log in to both registries
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          echo "$DOCKERHUB_TOKEN" | docker login -u drivestead --password-stdin
+      - name: Copy and sign
+        env:
+          DIGEST: ${{ needs.publish.outputs.digest }}
+        run: |
+          [[ "$DIGEST" == sha256:* ]]
+          SOURCE=ghcr.io/${GITHUB_REPOSITORY,,}
+          IMAGE=docker.io/drivestead/drivestead
+          VERSION=${GITHUB_REF_NAME#v}
+          TAGS=(-t "$IMAGE:$VERSION")
+          if [[ "$VERSION" != *-* ]]; then TAGS+=(-t "$IMAGE:latest"); fi
+          # Copies the scanned image with its provenance and SBOM; no rebuild.
+          docker buildx imagetools create "${TAGS[@]}" "$SOURCE@$DIGEST"
+          COPIED=$(docker buildx imagetools inspect "$IMAGE:$VERSION" --format '{{.Manifest.Digest}}')
+          if [[ "$COPIED" != "$DIGEST" ]]; then
+            echo "::error::Docker Hub has $COPIED, not the published $DIGEST."
+            exit 1
+          fi
           cosign sign --yes --recursive "$IMAGE@$DIGEST"
           cosign verify "$IMAGE@$DIGEST" \
             --certificate-identity="https://github.com/$GITHUB_WORKFLOW_REF" \
