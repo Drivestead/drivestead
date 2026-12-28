@@ -20,7 +20,7 @@ export function ConnectedTo() {
     };
   }, []);
   return (
-    <p className="mt-10 text-sm text-muted-foreground wrap-anywhere">
+    <p className="mt-10 text-center text-sm text-muted-foreground wrap-anywhere">
       {up ? "Connected to:" : "Not connected to:"} {window.location.host}
     </p>
   );
