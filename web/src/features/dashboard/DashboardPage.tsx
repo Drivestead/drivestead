@@ -15,6 +15,7 @@ import { DueFacts } from "@/features/reminders/DueFacts";
 import { StatusBadge, dueText } from "@/features/reminders/status";
 import { nextService } from "@/features/reminders/schedule";
 import { DocIcon, ExpiryBadge, docTitle } from "@/features/documents/shared";
+import { ConnectedTo } from "./ConnectedTo";
 import { Garage } from "./Garage";
 import { YearSpend } from "./YearSpend";
 
@@ -38,6 +39,7 @@ export function DashboardPage() {
         <EmptyState icon={<Car className="size-8" />} title="Add your first vehicle to get started">
           <Button asChild className="mt-3"><Link to="/vehicles?new=1">Add vehicle</Link></Button>
         </EmptyState>
+        <ConnectedTo />
       </>
     );
   }
@@ -62,6 +64,7 @@ export function DashboardPage() {
           ) : <Loading />}
         </div>
       )}
+      <ConnectedTo />
     </>
   );
 }
