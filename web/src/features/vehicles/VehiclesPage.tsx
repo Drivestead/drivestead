@@ -6,6 +6,7 @@ import { apiUrl } from "@/lib/api";
 import { distanceLabel, economyLabel, num, vehicleTitle } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { Vehicle } from "@/lib/types";
+import { useUser } from "@/features/auth/auth";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Dialog } from "@/components/ui/dialog";
@@ -132,6 +133,11 @@ export function VehiclesPage() {
   const navigate = useNavigate();
   const close = () => { setOpen(false); if (params.has("new")) setParams({}, { replace: true }); };
   const hasVehicles = !!vehicles.data?.length;
+  // For those who asked: archived vehicles wait under a closed line at the end.
+  const apart = useUser().hide_archived;
+  const archived = apart ? vehicles.data?.filter((v) => v.archived) ?? [] : [];
+  const listed = apart ? vehicles.data?.filter((v) => !v.archived) ?? [] : vehicles.data ?? [];
+  const show = (list: Vehicle[]) => (view === "list" ? <VehicleList vehicles={list} /> : <VehicleGrid vehicles={list} />);
 
   return (
     <>
@@ -146,10 +152,16 @@ export function VehiclesPage() {
       />
       {vehicles.isLoading ? <Loading /> : vehicles.error ? <ErrorBox error={vehicles.error} /> : !hasVehicles ? (
         <EmptyState icon={<Car className="size-8" />} title="No vehicles yet">Add one to start logging fill-ups.</EmptyState>
-      ) : view === "list" ? (
-        <VehicleList vehicles={vehicles.data!} />
       ) : (
-        <VehicleGrid vehicles={vehicles.data!} />
+        <>
+          {listed.length > 0 && show(listed)}
+          {archived.length > 0 && (
+            <details className={cn(listed.length > 0 && "mt-6 border-t")}>
+              <summary className="cursor-pointer rounded-sm py-3 text-lg font-semibold focus-visible:outline-2 focus-visible:outline-ring">Archived ({archived.length})</summary>
+              <div className="pt-1">{show(archived)}</div>
+            </details>
+          )}
+        </>
       )}
       <Dialog open={open} onClose={close} title="Add vehicle">
         <VehicleForm onSaved={(v) => { close(); navigate(`/vehicles/${v.id}`); }} />

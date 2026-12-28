@@ -24,6 +24,7 @@ export interface User {
   reminder_overdue_distance: number;
   reminder_overdue_days: number;
   notify_email: boolean;
+  hide_archived: boolean;
   disabled: boolean;
   created_at: number;
   /** Admin user list only. */

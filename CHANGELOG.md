@@ -7,6 +7,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 ### Added
 
 - Admins can hide features nobody uses, for everyone, under **Admin → Features**: Insights, Reports, Upgrades, Expenses, Warranties, Documents and Photos. Nothing is deleted, and links, alerts, exports and backups keep working. This is not an access control.
+- **Settings → Preferences** can hide archived vehicles. The Vehicles page keeps them under a closed **Archived** line, and Home leaves out their services due, expiring documents and filter entry. Their costs stay in the totals. Adds one column to the database (migration 0023).
 
 ### Changed
 

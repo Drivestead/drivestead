@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select } from "@/components/ui/input";
 import { EmptyState, ErrorBox, Loading, PageHeader } from "@/components/ui/misc";
+import { useUser } from "@/features/auth/auth";
 import { DueFacts } from "@/features/reminders/DueFacts";
 import { StatusBadge, dueText } from "@/features/reminders/status";
 import { nextService } from "@/features/reminders/schedule";
@@ -28,6 +29,7 @@ const monthLabel = (m: string) => {
 
 export function DashboardPage() {
   const vehicles = useVehicles();
+  const hideArchived = useUser().hide_archived;
   const [vid, setVid] = React.useState<number | undefined>();
   const dash = useDashboard(vid);
   // The vehicle filter is for the money. The band and what needs doing cover every vehicle.
@@ -48,7 +50,7 @@ export function DashboardPage() {
   const filter = (
     <Select aria-label="Vehicle filter" className="w-56 max-w-full" value={vid ?? ""} onChange={(e) => setVid(e.target.value ? Number(e.target.value) : undefined)}>
       <option value="">All vehicles</option>
-      {vehicles.data.map((v) => <option key={v.id} value={v.id}>{vehicleTitle(v)}</option>)}
+      {vehicles.data.filter((v) => !(hideArchived && v.archived)).map((v) => <option key={v.id} value={v.id}>{vehicleTitle(v)}</option>)}
     </Select>
   );
   return (
@@ -80,12 +82,15 @@ function Attention({ reminders: due }: { reminders: Reminder[] }) {
   const documents = useDocuments();
   const shown = useShown();
   const active = new Set(vehicles.data?.filter((v) => !v.archived).map((v) => v.id));
+  // Archived vehicles never have a next service here. The rest of theirs goes too, for those who asked.
+  const hideArchived = useUser().hide_archived;
+  const wanted = (x: { vehicle_id: number }) => !hideArchived || active.has(x.vehicle_id);
   const next = nextService((reminders.data ?? []).filter((r) => active.has(r.vehicle_id)));
   // The next service comes first, so don't list it a second time.
-  const others = due.filter((r) => r.id !== next?.id).slice(0, 5);
+  const others = due.filter((r) => r.id !== next?.id && wanted(r)).slice(0, 5);
   const rank = { overdue: 0, due: 1, upcoming: 2, ok: 3 } as const;
   const expiring = (shown("documents") && documents.data ? documents.data : [])
-    .filter((x) => x.status !== "ok")
+    .filter((x) => x.status !== "ok" && wanted(x))
     .sort((a, b) => rank[a.status] - rank[b.status] || (a.days_remaining ?? 0) - (b.days_remaining ?? 0))
     .slice(0, 5);
   if (!next && !others.length && !expiring.length) return null;
