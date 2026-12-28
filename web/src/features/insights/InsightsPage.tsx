@@ -1,4 +1,5 @@
 import * as React from "react";
+import { HiddenNote } from "@/components/HiddenNote";
 import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "react-router";
 import { ChevronDown, ChevronRight } from "lucide-react";
@@ -64,6 +65,7 @@ export function InsightsPage() {
           tabs={[{ value: "year", label: "Year in review" }, { value: "fuel", label: "Fuel prices" }]}
         />
       } />
+      <HiddenNote feature="insights" />
       {tab === "year" ? <YearInReview /> : <Stations />}
     </>
   );

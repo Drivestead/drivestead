@@ -4,6 +4,10 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ## [Unreleased]
 
+### Added
+
+- Admins can hide features nobody uses, for everyone, under **Admin → Features**: Insights, Reports, Upgrades, Expenses, Warranties, Documents and Photos. Nothing is deleted, and links, alerts, exports and backups keep working. This is not an access control.
+
 ### Changed
 
 - A new look for every page, in light and dark: the odometer and economy of the two vehicles you used last in a dark band at the top of Home, the next service and expiring documents in one panel, and plain sections instead of boxes. The typeface is Barlow, served by the app itself.

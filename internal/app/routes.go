@@ -190,6 +190,7 @@ func (s *Server) routes(mux *http.ServeMux) {
 	mux.HandleFunc("PUT /api/admin/settings/smtp", admin(s.handlePutSMTP)) // step-up
 	mux.HandleFunc("POST /api/admin/settings/smtp/test", admin(s.handleTestSMTP))
 	mux.HandleFunc("PUT /api/admin/settings/api", admin(s.handlePutAPIEnabled)) // step-up
+	mux.HandleFunc("PUT /api/admin/settings/features", admin(s.handlePutFeature))
 	mux.HandleFunc("GET /api/admin/users", admin(s.handleAdminListUsers))
 	mux.HandleFunc("POST /api/admin/users", admin(s.handleAdminCreateUser))        // step-up
 	mux.HandleFunc("PATCH /api/admin/users/{id}", admin(s.handleAdminUpdateUser))  // step-up unless only disabling

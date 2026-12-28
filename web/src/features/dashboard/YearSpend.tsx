@@ -1,5 +1,6 @@
 import * as React from "react";
 import { distanceLabel, distanceWord, economyLabel, money, moneyAmount, num, volumeLabel } from "@/lib/format";
+import { useShown } from "@/lib/features";
 import type { Dashboard } from "@/lib/types";
 import { ErrorBox } from "@/components/ui/misc";
 
@@ -19,12 +20,14 @@ export function YearSpend({ d, error, filter }: { d?: Dashboard; error?: unknown
 function Figures({ d }: { d: Dashboard }) {
   const y = d.ytd, cur = d.units.currency, per = `a ${distanceWord(d.units.distance)}`;
   const distance = `${num(y.distance)} ${distanceLabel(d.units.distance)}`;
+  const shown = useShown();
+  // A hidden kind with money in it stays, so the amounts still add up to the total.
   const parts = [
     { name: "Fuel", cents: y.fuel_cents, color: "var(--chart-1)" },
     { name: "Service", cents: y.service_cents, color: "var(--chart-2)" },
     { name: "Upgrades", cents: y.upgrade_cents, color: "var(--chart-3)" },
     { name: "Other", cents: y.expense_cents, color: "var(--chart-4)" },
-  ];
+  ].filter((p) => p.cents > 0 || (p.name === "Upgrades" ? shown("upgrades") : p.name !== "Other" || shown("expenses")));
   const about = y.distance_estimated || y.cost_estimated;
   return (
     <>

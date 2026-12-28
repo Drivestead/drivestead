@@ -33,6 +33,8 @@ import { useRecordWarranties, WarrantiesPanel } from "@/features/warranties/Warr
 import { DocumentsTab } from "@/features/documents/DocumentsTab";
 import { VehicleForm } from "./VehicleForm";
 import { HistoryButton } from "./HistoryDialog";
+import { FEATURES, useShown } from "@/lib/features";
+import { HiddenNote } from "@/components/HiddenNote";
 import { BackLink } from "@/components/ui/back-link";
 
 type Tab = "overview" | "fuel" | "service" | "upgrades" | "expenses" | "schedule" | "warranties" | "documents" | "photos";
@@ -97,6 +99,8 @@ export function VehicleDetailPage() {
   const next = nextService(useReminders(id).data ?? []);
   const [params, setParams] = useSearchParams();
   const tab = (TABS.some((t) => t.value === params.get("tab")) ? params.get("tab") : "overview") as Tab;
+  const shown = useShown();
+  const feature = FEATURES.find((f) => f.name === tab);
   const [saved, setSaved] = React.useState(params.get("saved") === "1");
   const [receiptFailed, setReceiptFailed] = React.useState(params.get("receipt") === "failed");
   const [editing, setEditing] = React.useState(false);
@@ -182,7 +186,8 @@ export function VehicleDetailPage() {
             </div>
           )}
         </div>
-        <Tabs tabs={TABS} value={tab} onChange={setTab} />
+        {/* A hidden tab opened by a link is there until you leave it. */}
+        <Tabs tabs={TABS.filter((t) => shown(t.value) || t.value === tab)} value={tab} onChange={setTab} />
       </Band>
       {saved && <Notice className="mb-4 border-success/40 bg-success/10"><CheckCircle2 className="mr-2 inline size-4 text-success" />Saved.</Notice>}
       {receiptFailed && (
@@ -193,6 +198,7 @@ export function VehicleDetailPage() {
         </Notice>
       )}
       <ErrorBox error={err} />
+      {feature && <HiddenNote feature={feature.name} />}
       {tab === "overview" && <Overview v={v} onTab={setTab} />}
       {tab === "fuel" && <FuelTab v={v} />}
       {tab === "service" && <ServiceTab v={v} />}
@@ -220,6 +226,7 @@ function Overview({ v, onTab }: { v: Vehicle; onTab: (t: Tab) => void }) {
   const service = useService(v.id);
   const upgrades = useUpgrades(v.id);
   const expenses = useExpenses(v.id);
+  const shown = useShown();
   const s = fuel.data?.summary;
   const econ = economyLabel(fuel.data?.economy_unit ?? user.economy_unit);
   const open = (reminders.data ?? []).filter((r) => !r.completed);
@@ -251,8 +258,9 @@ function Overview({ v, onTab }: { v: Vehicle; onTab: (t: Tab) => void }) {
         <CardContent className="grid-pair grid gap-3 text-sm sm:grid-cols-2">
           <Metric label="Fuel" value={money(totalFuel, user.currency)} />
           <Metric label="Service" value={money(totalService, user.currency)} />
-          <Metric label="Upgrades" value={money(totalUpgrades, user.currency)} />
-          <Metric label="Other expenses" value={money(totalOther, user.currency)} />
+          {/* A hidden kind with money in it stays, so the lines still add up to the total. */}
+          {(shown("upgrades") || totalUpgrades > 0) && <Metric label="Upgrades" value={money(totalUpgrades, user.currency)} />}
+          {(shown("expenses") || totalOther > 0) && <Metric label="Other expenses" value={money(totalOther, user.currency)} />}
           <div className="col-span-full flex items-baseline justify-between gap-2 border-y py-2">
             <span className="font-medium">Total</span>
             <span className="text-xl font-semibold tabular-nums">{money(allSpent, user.currency)}</span>

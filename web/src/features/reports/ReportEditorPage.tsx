@@ -1,4 +1,5 @@
 import * as React from "react";
+import { HiddenNote } from "@/components/HiddenNote";
 import { useNavigate, useParams, useSearchParams } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download, Eye, Send } from "lucide-react";
@@ -51,6 +52,7 @@ export function ReportEditorPage() {
             tabs={[{ value: "setup", label: "Setup" }, { value: "history", label: "History" }]} />
         )}
       />
+      <HiddenNote feature="reports" />
       {tab === "history" && id
         ? <RunHistory reportId={id} timezone={list.data!.timezone} />
         : <ReportForm key={report?.id ?? "new"} report={report} catalogue={list.data!.catalogue} groups={list.data!.groups}

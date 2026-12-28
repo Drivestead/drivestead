@@ -1,3 +1,5 @@
+import type { Feature } from "./features";
+
 // Shapes returned by the Go API (see internal/app/*.go DTOs).
 
 export type Role = "admin" | "user";
@@ -66,6 +68,8 @@ export interface Me {
   email_ready: boolean;
   /** An admin on a password-only session: the server refuses the admin pages. */
   admin_needs_2fa: boolean;
+  /** Features an admin has left out of the menus. */
+  hidden_features: Feature[];
   version: string;
 }
 

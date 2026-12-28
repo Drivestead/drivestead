@@ -1,6 +1,7 @@
 import { APP_NAME } from "@/lib/brand";
 import * as React from "react";
 import { useForm } from "react-hook-form";
+import { useSearchParams } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, Archive, CloudUpload, Copy, Download, Loader2, Lock, Plus, RotateCcw, ShieldCheck, Trash2, Upload, UserPlus } from "lucide-react";
 import { api, ApiError, apiUrl, applyFieldErrors, del, ensureStepUp, get, patch, post, put } from "@/lib/api";
@@ -16,9 +17,10 @@ import { StepUpProvider } from "./StepUp";
 import { AuditTab } from "./AuditLog";
 import { ProxyTab } from "./ProxyCheck";
 import { SystemTab } from "./SystemStats";
+import { FeaturesTab } from "./Features";
 import { VehicleAccessForm, vehicleAccessLabel } from "./VehicleAccess";
 
-type Tab = "users" | "email" | "api" | "backup" | "audit" | "proxy" | "system";
+type Tab = "users" | "features" | "email" | "api" | "backup" | "audit" | "proxy" | "system";
 
 type SystemSettings = {
   smtp: {
@@ -34,7 +36,7 @@ const useSystem = () => useQuery({ queryKey: ["admin", "settings"], queryFn: () 
 const useUsers = () => useQuery({ queryKey: ["admin", "users"], queryFn: () => get<User[]>("api/admin/users") });
 
 export function AdminPage() {
-  const [tab, setTab] = React.useState<Tab>("users");
+  const [tab, setTab] = React.useState<Tab>(useSearchParams()[0].get("tab") === "features" ? "features" : "users");
   const sys = useSystem();
   return (
     <StepUpProvider>
@@ -44,6 +46,7 @@ export function AdminPage() {
           onChange={setTab}
           tabs={[
             { value: "users", label: "Users" },
+            { value: "features", label: "Features" },
             { value: "email", label: "Email (SMTP)" },
             { value: "api", label: "API Access" },
             { value: "backup", label: "Backup" },
@@ -55,6 +58,7 @@ export function AdminPage() {
       } />
       <div className="sections">
         {tab === "users" && <UsersTab />}
+        {tab === "features" && <FeaturesTab />}
         {tab === "email" && <EmailTab />}
         {tab === "api" && <ApiTab />}
         {tab === "backup" && <BackupTab />}
