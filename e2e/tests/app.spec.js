@@ -79,6 +79,35 @@ function totp(secret) {
   return String((mac.readUInt32BE(mac[19] & 15) & 0x7fffffff) % 1_000_000).padStart(6, "0");
 }
 
+/**
+ * A browser context that starts out online. On a test server without a network
+ * the browser always calls itself offline, and never says that changed, so the
+ * tests decide. Use this instead of browser.newContext, and offline() to switch.
+ * @param {import("@playwright/test").Browser} browser
+ * @param {import("@playwright/test").BrowserContextOptions} options
+ */
+async function newContext(browser, options) {
+  const made = await browser.newContext(options);
+  await made.addInitScript(() => {
+    let online = true;
+    Object.defineProperty(Navigator.prototype, "onLine", { configurable: true, get: () => online });
+    // Only the tests' own events count.
+    for (const type of ["online", "offline"]) {
+      window.addEventListener(type, (e) => {
+        if (e.isTrusted) e.stopImmediatePropagation();
+        else online = type === "online";
+      }, true);
+    }
+  });
+  return made;
+}
+
+/** Cuts a page's connection, or brings it back. @param {import("@playwright/test").Page} p @param {boolean} off */
+async function offline(p, off) {
+  await p.context().setOffline(off);
+  await p.evaluate((type) => { window.dispatchEvent(new Event(type)); }, off ? "offline" : "online");
+}
+
 const dialog = () => page.getByRole("dialog");
 // Ignores capitals, so the tests also run against builds from before the Admin
 // tab names were capitalized.
@@ -90,7 +119,7 @@ async function openVehicle(/** @type {string} */ tabName) {
 }
 
 test.beforeAll(async ({ browser }, info) => {
-  context = await browser.newContext(info.project.use);
+  context = await newContext(browser, info.project.use);
   page = await context.newPage();
   watch(page);
 });
@@ -227,9 +256,9 @@ test("home says which address it is connected to", async ({ baseURL }) => {
   const host = new URL(baseURL || "").host;
   await page.goto("/");
   await expect(page.getByText(`Connected to: ${host}`, { exact: true })).toBeVisible();
-  await context.setOffline(true);
+  await offline(page, true);
   await expect(page.getByText(`Not connected to: ${host}`, { exact: true })).toBeVisible();
-  await context.setOffline(false);
+  await offline(page, false);
   await expect(page.getByText(`Connected to: ${host}`, { exact: true })).toBeVisible();
 });
 
@@ -328,10 +357,8 @@ test("changing the vehicle on Home keeps the page in place", async () => {
 
 test("a tab left open during an update loads the new version", async ({ browser }, info) => {
   // A second browser without the service worker, which would answer from its cache.
-  const other = await browser.newContext({ ...info.project.use, storageState: await page.context().storageState(), serviceWorkers: "block" });
+  const other = await newContext(browser, { ...info.project.use, storageState: await page.context().storageState(), serviceWorkers: "block" });
   const p = await other.newPage();
-  // On a test server without a network the browser calls itself offline, and then the app doesn't reload.
-  await p.addInitScript(() => Object.defineProperty(navigator, "onLine", { get: () => true }));
   await p.goto("/vehicles");
   // The file's name changed with the update, so the first request for it fails.
   let missing = 0;
@@ -382,7 +409,7 @@ test("share one vehicle with a second user", async () => {
 });
 
 test("the second user sees only the shared vehicle and no admin pages", async ({ browser }, info) => {
-  const other = await browser.newContext(info.project.use);
+  const other = await newContext(browser, info.project.use);
   try {
     const p = await other.newPage();
     watch(p);
@@ -566,7 +593,7 @@ test("add a passkey and sign in with it", async () => {
 });
 
 test("sign out other devices and remove a passkey, with the password", async ({ browser }, info) => {
-  const other = await browser.newContext(info.project.use);
+  const other = await newContext(browser, info.project.use);
   try {
     const p = await other.newPage();
     watch(p);
