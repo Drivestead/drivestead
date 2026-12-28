@@ -16,6 +16,7 @@ import { useUser } from "@/features/auth/auth";
 import { DueFacts } from "@/features/reminders/DueFacts";
 import { StatusBadge, dueText } from "@/features/reminders/status";
 import { nextService } from "@/features/reminders/schedule";
+import { useInSight } from "@/features/vehicles/archived";
 import { DocIcon, ExpiryBadge, docTitle } from "@/features/documents/shared";
 import { ConnectedTo } from "./ConnectedTo";
 import { economyAxis } from "./economyAxis";
@@ -83,14 +84,13 @@ function Attention({ reminders: due }: { reminders: Reminder[] }) {
   const shown = useShown();
   const active = new Set(vehicles.data?.filter((v) => !v.archived).map((v) => v.id));
   // Archived vehicles never have a next service here. The rest of theirs goes too, for those who asked.
-  const hideArchived = useUser().hide_archived;
-  const wanted = (x: { vehicle_id: number }) => !hideArchived || active.has(x.vehicle_id);
+  const inSight = useInSight();
   const next = nextService((reminders.data ?? []).filter((r) => active.has(r.vehicle_id)));
   // The next service comes first, so don't list it a second time.
-  const others = due.filter((r) => r.id !== next?.id && wanted(r)).slice(0, 5);
+  const others = due.filter((r) => r.id !== next?.id && inSight(r)).slice(0, 5);
   const rank = { overdue: 0, due: 1, upcoming: 2, ok: 3 } as const;
   const expiring = (shown("documents") && documents.data ? documents.data : [])
-    .filter((x) => x.status !== "ok" && wanted(x))
+    .filter((x) => x.status !== "ok" && inSight(x))
     .sort((a, b) => rank[a.status] - rank[b.status] || (a.days_remaining ?? 0) - (b.days_remaining ?? 0))
     .slice(0, 5);
   if (!next && !others.length && !expiring.length) return null;
