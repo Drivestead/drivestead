@@ -359,9 +359,9 @@ export function ImportCard() {
         )}
 
         {(history.data?.imports.length ?? 0) > 0 && (
-          <div className="grid gap-2">
-            <h3 className="font-medium">Past imports</h3>
-            <ul className="divide-y rounded-md border">
+          <details className="rounded-md border">
+            <summary className="cursor-pointer p-3 font-medium">Past imports ({history.data!.imports.length})</summary>
+            <ul className="divide-y border-t px-1">
               {history.data!.imports.map((b) => (
                 <li key={b.id} className="flex flex-wrap items-center justify-between gap-2 p-2">
                   <div>
@@ -378,7 +378,7 @@ export function ImportCard() {
                 </li>
               ))}
             </ul>
-          </div>
+          </details>
         )}
       </CardContent>
     </Card>
