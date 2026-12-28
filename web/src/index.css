@@ -140,15 +140,17 @@
 /* The ink band: the header and the panel that continues it. The background is
    carried to the window's edges by a clipped shadow, which adds no width, so
    the page can't scroll sideways and content lines up with the page below. */
-.band { background-color: #1b212a; color: var(--foreground); }
-:root:not(.dark) .band { background-color: #14181f; }
-.band-bleed { box-shadow: 0 0 0 100vmax #1b212a; clip-path: inset(0 -100vmax); }
-:root:not(.dark) .band-bleed { box-shadow: 0 0 0 100vmax #14181f; }
+:root { --band: #14181f; }
+:root.dark { --band: #1b212a; }
+.band { background-color: var(--band); color: var(--foreground); }
+.band-bleed { box-shadow: 0 0 0 100vmax var(--band); clip-path: inset(0 -100vmax); }
 
 /* Pulling the page down past its top (PullToRefresh.tsx). The strip sits above
-   the header, out of sight, and also fills the gap of the system's own bounce. */
-.pull-strip { position: absolute; inset: auto 0 100%; height: 100vh; overflow: hidden; background-color: inherit; }
+   the header, overlapping it by a pixel so no line shows between them, and also fills the gap of the system's own bounce. */
+.pull-strip { position: absolute; inset: auto 0 calc(100% - 1px); height: 100vh; overflow: hidden; background-color: inherit; }
 [data-pull] .pull-along { translate: 0 var(--pull); }
+/* The header reaches a pixel over the band below it, for the same reason. */
+[data-pull] header.pull-along { box-shadow: 0 1px 0 var(--band); }
 [data-pull="glide"] .pull-along { transition: translate 0.3s cubic-bezier(0.2, 0.8, 0.3, 1); }
 /* Android's installed app would reload the page, and lose a form with it. */
 @media (display-mode: standalone) { html { overscroll-behavior-y: contain; } }

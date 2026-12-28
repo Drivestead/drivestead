@@ -16,6 +16,7 @@ import { StatusBadge, dueText } from "@/features/reminders/status";
 import { nextService } from "@/features/reminders/schedule";
 import { DocIcon, ExpiryBadge, docTitle } from "@/features/documents/shared";
 import { ConnectedTo } from "./ConnectedTo";
+import { economyAxis } from "./economyAxis";
 import { Garage } from "./Garage";
 import { YearSpend } from "./YearSpend";
 
@@ -220,7 +221,7 @@ function Charts({ d }: { d: Dashboard }) {
                 <LineChart data={months} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
                   <CartesianGrid vertical={false} stroke="var(--border)" />
                   <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fill: "var(--muted-foreground)", fontSize: 12 }} />
-                  <YAxis domain={["auto", "auto"]} width={40} tickLine={false} axisLine={false} tick={{ fill: "var(--muted-foreground)", fontSize: 12 }} />
+                  <YAxis {...economyAxis(econ.map((m) => m.economy!))} tickFormatter={(v: number) => String(+v.toFixed(2))} width={40} tickLine={false} axisLine={false} tick={{ fill: "var(--muted-foreground)", fontSize: 12 }} />
                   <Tooltip
                     formatter={(v) => `${num(Number(v), 1)} ${el}`}
                     labelFormatter={(_, p) => (p?.[0]?.payload?.month as string) ?? ""}

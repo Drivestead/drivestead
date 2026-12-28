@@ -6,7 +6,7 @@ describe("pullDistance", () => {
     expect(pullDistance(-20)).toBe(0);
     expect(pullDistance(20)).toBeGreaterThan(10);
     expect(pullDistance(200) - pullDistance(100)).toBeLessThan(pullDistance(100));
-    expect(pullDistance(5000)).toBeLessThan(190);
+    expect(pullDistance(5000)).toBeLessThanOrEqual(190);
   });
   it("needs a deliberate pull to refresh, within a thumb's reach", () => {
     expect(pullDistance(80)).toBeLessThan(THRESHOLD);

@@ -2,9 +2,9 @@
 export const THRESHOLD = 84;
 const LIMIT = 190;
 
-/** How far the page moves for a finger that moved this far: less and less, like the system's own bounce. */
+/** How far the page moves for a finger that moved this far: less and less, like the system's own bounce. In whole pixels, which leave no seams. */
 export function pullDistance(dy: number): number {
-  return dy <= 0 ? 0 : LIMIT * (1 - 1 / ((dy * 0.7) / LIMIT + 1));
+  return dy <= 0 ? 0 : Math.round(LIMIT * (1 - 1 / ((dy * 0.7) / LIMIT + 1)));
 }
 
 /** Down, and clearly not sideways: tables, tabs and charts keep their own gestures. */

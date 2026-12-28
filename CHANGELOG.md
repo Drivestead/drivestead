@@ -19,7 +19,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - After an update, a tab left open loads the new version by itself instead of showing an error. This helps from the update after this one.
 - Choosing a vehicle on the home page no longer blanks the page and jumps to the top.
 - Dialogs have a name for screen readers, archived vehicles are easier to read, and fewer pages scroll sideways with enlarged text.
-- Large amounts are no longer cut off on the monthly cost chart.
+- Large amounts are no longer cut off on the monthly cost chart, nor the numbers beside the fuel economy chart when the averages are nearly the same.
 
 ## [0.2.0] - 2026-12-25
 
