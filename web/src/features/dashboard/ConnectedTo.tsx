@@ -1,6 +1,7 @@
 import * as React from "react";
 import { get } from "@/lib/api";
 import { onReachable, reachable, setReachable } from "@/lib/connection";
+import { cn } from "@/lib/utils";
 
 /** The address this app is open on. It only says connected while the server answers. */
 export function ConnectedTo() {
@@ -21,7 +22,7 @@ export function ConnectedTo() {
   }, []);
   return (
     <p className="mt-10 text-center text-sm text-muted-foreground wrap-anywhere">
-      {up ? "Connected to:" : "Not connected to:"} {window.location.host}
+      <span className={cn("font-medium", up ? "text-success" : "text-destructive")}>{up ? "Connected to:" : "Not connected to:"}</span> {window.location.host}
     </p>
   );
 }
