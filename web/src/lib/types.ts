@@ -436,6 +436,7 @@ export interface ApiKey {
   last_used_at: number | null;
   last_used_ip: string | null;
   revoked_at: number | null;
+  assistant: boolean; // works for AI assistants (MCP) only
   key?: string;
 }
 

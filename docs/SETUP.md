@@ -658,7 +658,7 @@ A walk-through to confirm a deployment works. For an automated browser run throu
 8. **Isolation.** Create a second user (**Admin → Users**) and sign in as them in a private window. They see none of the first user's data. Opening `/vehicles/1` shows nothing.
 9. **Email.** Configure SMTP and send a test. Verify an address under **Settings → Profile**.
 10. **API.**
-    1. In **Admin → API Access**, enable the API and create a read-only key. Then call:
+    1. In **Admin → API & AI**, enable the API and create a read-only key. Then call:
 
        ```sh
        curl -s -H "Authorization: Bearer <key>" https://drivestead.yourdomain/api/vehicles

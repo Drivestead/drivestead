@@ -24,6 +24,10 @@ type AppMetum struct {
 	Value string
 }
 
+type AssistantKey struct {
+	ApiKeyID int64
+}
+
 type Attachment struct {
 	ID              int64
 	UserID          int64

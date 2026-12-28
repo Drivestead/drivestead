@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"github.com/Drivestead/drivestead/internal/brand"
@@ -91,9 +92,12 @@ func (s *Server) handleGetSystemSettings(w http.ResponseWriter, r *http.Request)
 		s.log.Error("load smtp settings", "err", err)
 	}
 	apiOn, _ := s.apiEnabled(r.Context())
+	mcpOn, _ := s.mcpEnabled(r.Context())
 	httpx.JSON(w, http.StatusOK, map[string]any{
 		"smtp":        smtpSettingsDTO{Settings: ms, PasswordSet: ms.Password != ""},
 		"api_enabled": apiOn,
+		"mcp_enabled": mcpOn,
+		"mcp_url":     s.cfg.Origin() + s.cfg.BasePath() + mcpPath,
 		"sso": map[string]any{
 			"oidc_enabled":           s.cfg.OIDC.Enabled(),
 			"saml_enabled":           s.cfg.SAML.Enabled(),
@@ -215,4 +219,30 @@ func (s *Server) handlePutAPIEnabled(w http.ResponseWriter, r *http.Request) {
 	}
 	s.audit(r, &actor, "", "api_access_"+map[bool]string{true: "enabled", false: "disabled"}[in.Enabled], "")
 	httpx.JSON(w, http.StatusOK, map[string]bool{"api_enabled": in.Enabled})
+}
+
+func (s *Server) handlePutMCPEnabled(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Enabled bool `json:"enabled"`
+	}
+	if err := httpx.Decode(w, r, &in); err != nil {
+		badRequest(w, err.Error())
+		return
+	}
+	// Turning it off reduces access and stays instant.
+	if in.Enabled && !s.requireStepUp(w, r) {
+		return
+	}
+	actor := uid(r)
+	if err := s.db.W.SetSystemSetting(r.Context(), store.SetSystemSettingParams{
+		Key: settingMCPEnabled, Value: strconv.FormatBool(in.Enabled), UpdatedAt: s.unix(), UpdatedBy: &actor}); err != nil {
+		s.dbErr(w, r, err)
+		return
+	}
+	event := "assistant_access_disabled"
+	if in.Enabled {
+		event = "assistant_access_enabled"
+	}
+	s.audit(r, &actor, "", event, "")
+	httpx.JSON(w, http.StatusOK, map[string]bool{"mcp_enabled": in.Enabled})
 }

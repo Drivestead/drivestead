@@ -446,6 +446,7 @@ type apiKeyDTO struct {
 	LastUsedAt *int64  `json:"last_used_at"`
 	LastUsedIP *string `json:"last_used_ip"`
 	RevokedAt  *int64  `json:"revoked_at"`
+	Assistant  bool    `json:"assistant"`     // works on /mcp only
 	Key        string  `json:"key,omitempty"` // only in the create response
 }
 
@@ -462,7 +463,7 @@ func (s *Server) handleListAPIKeys(w http.ResponseWriter, r *http.Request) {
 	for i, k := range rows {
 		out[i] = apiKeyDTO{ID: k.ID, Name: k.Name, Prefix: k.Prefix, Scope: k.Scope, UserID: k.UserID,
 			Username: k.Username, ExpiresAt: k.ExpiresAt, CreatedAt: k.CreatedAt, LastUsedAt: k.LastUsedAt,
-			LastUsedIP: k.LastUsedIp, RevokedAt: k.RevokedAt}
+			LastUsedIP: k.LastUsedIp, RevokedAt: k.RevokedAt, Assistant: k.Assistant == 1}
 	}
 	httpx.JSON(w, http.StatusOK, out)
 }
@@ -473,6 +474,7 @@ func (s *Server) handleCreateAPIKey(w http.ResponseWriter, r *http.Request) {
 		Scope         string `json:"scope"`
 		UserID        int64  `json:"user_id"`
 		ExpiresInDays int    `json:"expires_in_days"`
+		Assistant     bool   `json:"assistant"`
 	}
 	if err := httpx.Decode(w, r, &in); err != nil {
 		badRequest(w, err.Error())
@@ -488,6 +490,9 @@ func (s *Server) handleCreateAPIKey(w http.ResponseWriter, r *http.Request) {
 	}
 	if in.Scope != "read" && in.Scope != "write" {
 		f["scope"] = "must be read or write"
+	}
+	if in.Assistant && in.Scope == "write" {
+		f["scope"] = "AI assistant keys are read only"
 	}
 	if in.ExpiresInDays < 1 || in.ExpiresInDays > MaxAPIKeyDays {
 		f["expires_in_days"] = "must be 1-365 days"
@@ -508,18 +513,30 @@ func (s *Server) handleCreateAPIKey(w http.ResponseWriter, r *http.Request) {
 	secret := auth.RandomToken(32)
 	actor := principal(r).User
 	now := s.now()
-	k, err := s.db.W.CreateAPIKey(r.Context(), store.CreateAPIKeyParams{
-		UserID: target.ID, Name: in.Name, Prefix: prefix, KeyHash: auth.HashToken(secret), Scope: in.Scope,
-		ExpiresAt: now.AddDate(0, 0, in.ExpiresInDays).Unix(), CreatedBy: &actor.ID, CreatedAt: now.Unix(),
+	hash, kind := auth.HashToken(secret), in.Scope
+	if in.Assistant {
+		hash, kind = assistantKeyHash(secret), "AI assistant"
+	}
+	var k store.ApiKey
+	err = s.db.Tx(r.Context(), func(q *store.Queries) error {
+		var err error
+		k, err = q.CreateAPIKey(r.Context(), store.CreateAPIKeyParams{
+			UserID: target.ID, Name: in.Name, Prefix: prefix, KeyHash: hash, Scope: in.Scope,
+			ExpiresAt: now.AddDate(0, 0, in.ExpiresInDays).Unix(), CreatedBy: &actor.ID, CreatedAt: now.Unix(),
+		})
+		if err != nil || !in.Assistant {
+			return err
+		}
+		return q.MarkAssistantKey(r.Context(), k.ID)
 	})
 	if err != nil {
 		s.dbErr(w, r, err)
 		return
 	}
-	s.audit(r, &target.ID, target.Username, "api_key_created", in.Name+" ("+in.Scope+") by "+actor.Username)
+	s.audit(r, &target.ID, target.Username, "api_key_created", in.Name+" ("+kind+") by "+actor.Username)
 	httpx.JSON(w, http.StatusCreated, apiKeyDTO{ID: k.ID, Name: k.Name, Prefix: k.Prefix, Scope: k.Scope,
 		UserID: k.UserID, Username: target.Username, ExpiresAt: k.ExpiresAt, CreatedAt: k.CreatedAt,
-		Key: apiKeyPrefix + prefix + "_" + secret})
+		Assistant: in.Assistant, Key: apiKeyPrefix + prefix + "_" + secret})
 }
 
 func (s *Server) handleRevokeAPIKey(w http.ResponseWriter, r *http.Request) {
