@@ -194,6 +194,18 @@ func TestMCPToolsFollowSharing(t *testing.T) {
 	}
 }
 
+func TestMCPNullArguments(t *testing.T) {
+	h := newHarness(t)
+	admin := h.user("admin", RoleAdmin)
+	s := connect(t, h, assistant(t, admin, h.userID("admin")), "")
+	if text, failed := call(t, s, "list_vehicles", map[string]any{"vehicle_id": nil}); failed {
+		t.Fatalf("a null argument should be ignored: %s", text)
+	}
+	if text, failed := call(t, s, "list_vehicles", map[string]any{"vehicle_id": 1}); !failed {
+		t.Fatalf("an argument with a value must still be checked: %s", text)
+	}
+}
+
 func TestMCPCostsAndPaging(t *testing.T) {
 	h := newHarness(t)
 	admin := h.user("admin", RoleAdmin)
