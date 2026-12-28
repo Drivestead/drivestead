@@ -12,7 +12,7 @@ name: drivestead
 
 services:
   drivestead:
-    image: ${DRIVESTEAD_IMAGE:-${VET_IMAGE:-ghcr.io/drivestead/drivestead:latest}}
+    image: ${DRIVESTEAD_IMAGE:-${VET_IMAGE:-drivestead/drivestead:latest}}
     build:
       context: .
       args:

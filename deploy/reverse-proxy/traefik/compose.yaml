@@ -41,7 +41,7 @@ services:
     networks: [proxy]
 
   drivestead:
-    image: ghcr.io/drivestead/drivestead:latest
+    image: drivestead/drivestead:latest
     restart: unless-stopped
     environment:
       DRIVESTEAD_BASE_URL: https://drivestead.example.com
