@@ -4,7 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, ArrowDown, ArrowUp, ArrowUpDown, CalendarClock, CheckCircle2, Eye, Fuel, Pencil, Plus, Receipt, Trash2, Users, Wrench, Zap } from "lucide-react";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 import { apiUrl, del, post } from "@/lib/api";
-import { dataKeys, useExpenses, useFuel, useReminders, useService, useUpgrades, useVehicle } from "@/lib/queries";
+import { dataKeys, useExpenses, useFuel, useReminders, useService, useUpgrades, useVehicle, useVehicles } from "@/lib/queries";
 import {
   civilDate, dateTime, distanceLabel, economyLabel, money, moneyAmount, num, todayISO, vehicleTitle, volumeLabel,
 } from "@/lib/format";
@@ -35,6 +35,7 @@ import { VehicleForm } from "./VehicleForm";
 import { HistoryButton } from "./HistoryDialog";
 import { FEATURES, useShown } from "@/lib/features";
 import { HiddenNote } from "@/components/HiddenNote";
+import { VehicleBox } from "@/features/reminders/VehicleBox";
 import { BackLink } from "@/components/ui/back-link";
 
 type Tab = "overview" | "fuel" | "service" | "upgrades" | "expenses" | "schedule" | "warranties" | "documents" | "photos";
@@ -765,6 +766,7 @@ export function ReminderList({ reminders, showVehicle }: { reminders: Reminder[]
   const [complete, setComplete] = React.useState<Reminder | null>(null);
   const [err, setErr] = React.useState<unknown>(null);
   const remove = useDelete(setErr);
+  const vehicles = useVehicles();
   const groups = groupByVehicle([...reminders].sort(byUrgency));
 
   const actions = (r: Reminder) => {
@@ -795,21 +797,16 @@ export function ReminderList({ reminders, showVehicle }: { reminders: Reminder[]
         <div className="grid gap-6">
           {groups.map((g) => {
             const projected = g.items.find((r) => !r.completed && (r.estimate || r.estimate_unavailable === "stale"));
-            return (
+            const list = g.items.map((r) => <ReminderCard key={r.id} r={r} actions={actions(r)} />);
+            return showVehicle ? (
+              <VehicleBox key={g.vehicleId} name={g.name} vehicleId={g.vehicleId} vehicle={vehicles.data?.find((v) => v.id === g.vehicleId)} items={g.items} projected={projected}>
+                {/* The strip above ends in an edge of its own. */}
+                <div className="grid gap-x-10 lg:grid-cols-2 [&>*:first-child]:border-t-0 lg:[&>*:nth-child(2)]:border-t-0">{list}</div>
+              </VehicleBox>
+            ) : (
               <section key={g.vehicleId} className="grid gap-2" aria-label={g.name}>
-                {(showVehicle || projected) && (
-                  <div>
-                    {showVehicle && (
-                      <h2 className="text-lg font-semibold leading-snug">
-                        <Link to={`/vehicles/${g.vehicleId}?tab=schedule`} className="hover:underline">{g.name}</Link>
-                      </h2>
-                    )}
-                    {projected && <EstimateNote r={projected} />}
-                  </div>
-                )}
-                <div className="grid gap-x-10 lg:grid-cols-2">
-                  {g.items.map((r) => <ReminderCard key={r.id} r={r} actions={actions(r)} />)}
-                </div>
+                {projected && <EstimateNote r={projected} />}
+                <div className="grid gap-x-10 lg:grid-cols-2">{list}</div>
               </section>
             );
           })}

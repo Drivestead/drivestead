@@ -9,6 +9,7 @@ import { ReminderList } from "@/features/vehicles/VehicleDetailPage";
 import { useSearchParams } from "react-router";
 import { WarrantiesPanel } from "@/features/warranties/Warranties";
 import { useShown } from "@/lib/features";
+import { useInSight } from "@/features/vehicles/archived";
 import { HiddenNote } from "@/components/HiddenNote";
 import { ReminderForm } from "./ReminderForm";
 
@@ -21,9 +22,10 @@ export function ServicePage() {
   // Hidden, but opened by a link such as a notification's: the tab is there until you leave it.
   const withWarranties = useShown()("warranties") || tab === "warranties";
   const reminders = useReminders();
+  const inSight = useInSight();
   const [adding, setAdding] = React.useState(false);
   const [showDone, setShowDone] = React.useState(false);
-  const list = (reminders.data ?? []).filter((r) => showDone || !r.completed);
+  const list = (reminders.data ?? []).filter((r) => (showDone || !r.completed) && inSight(r));
   return (
     <>
       <PageHeader

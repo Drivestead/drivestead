@@ -2,7 +2,6 @@ import * as React from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { Car, ChevronRight, Plus } from "lucide-react";
 import { useDashboard, useVehicles } from "@/lib/queries";
-import { apiUrl } from "@/lib/api";
 import { distanceLabel, economyLabel, num, vehicleTitle } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { Vehicle } from "@/lib/types";
@@ -12,6 +11,7 @@ import { Card } from "@/components/ui/card";
 import { Dialog } from "@/components/ui/dialog";
 import { Badge, EmptyState, ErrorBox, Loading, PageHeader } from "@/components/ui/misc";
 import { useViewMode, ViewToggle } from "@/components/ui/view-toggle";
+import { Thumb } from "./Thumb";
 import { VehicleForm } from "./VehicleForm";
 import { SharedBadge } from "./VehicleDetailPage";
 
@@ -19,18 +19,6 @@ const VIEW_KEY = "vet-vehicles-view";
 
 function odometerText(v: Vehicle) {
   return v.current_odometer ? `${num(v.current_odometer)} ${distanceLabel(v.odometer_unit)}` : "No readings yet";
-}
-
-function Thumb({ v, className, iconClassName }: { v: Vehicle; className?: string; iconClassName?: string }) {
-  return (
-    <div className={cn("flex items-center justify-center overflow-hidden bg-muted", className)}>
-      {v.cover_attachment_id ? (
-        <img src={apiUrl(`api/attachments/${v.cover_attachment_id}/thumb`)} alt="" className="size-full object-cover" loading="lazy" />
-      ) : (
-        <Car className={cn("text-muted-foreground", iconClassName)} aria-hidden="true" />
-      )}
-    </div>
-  );
 }
 
 function VehicleGrid({ vehicles }: { vehicles: Vehicle[] }) {

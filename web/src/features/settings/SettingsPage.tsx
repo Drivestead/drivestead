@@ -768,7 +768,7 @@ function PreferencesCard() {
         <CardContent className="grid gap-1">
           <Checkbox className="min-h-11" label="Hide archived vehicles" aria-describedby="hide_archived_hint" {...register("hide_archived")} />
           <p id="hide_archived_hint" className="text-sm text-muted-foreground">
-            The Vehicles page keeps them under a closed line at the end. Home leaves out their services, documents and the entry in the vehicle filter. What they cost stays in the totals.
+            The Vehicles page keeps them under a closed line at the end. Home and Service leave out what belongs to them. What they cost stays in the totals.
           </p>
         </CardContent>
       </Card>

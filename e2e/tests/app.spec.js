@@ -683,6 +683,27 @@ test("past imports are closed until opened, and can be undone", async () => {
   await expect(page.getByText(/undone/)).toBeVisible();
 });
 
+test("the Service page has a box for each vehicle, which folds", async () => {
+  for (const [model, title, days] of [["Sharedcar", "E2E late service", -400], ["Privatecar", "E2E later service", 400]]) {
+    await page.goto("/service");
+    await page.getByRole("button", { name: "Schedule service" }).click();
+    const vehicle = await dialog().getByLabel("Vehicle").locator("option", { hasText: String(model) }).getAttribute("value");
+    await dialog().getByLabel("Vehicle").selectOption(vehicle);
+    await dialog().getByLabel("Title").fill(String(title));
+    await dialog().getByLabel("Due", { exact: true }).selectOption("date");
+    await dialog().getByLabel("Due date").fill(new Date(Date.now() + Number(days) * 864e5).toISOString().slice(0, 10));
+    await dialog().getByRole("button", { name: "Add scheduled service" }).click();
+    await expect(dialog()).toBeHidden();
+  }
+  const box = page.locator("details", { has: page.getByRole("heading", { name: /Sharedcar/ }) });
+  await expect(box.getByText("E2E late service")).toBeVisible();
+  await expect(box.getByText("E2E later service")).toHaveCount(0);
+  await box.locator("summary").click();
+  await expect(box.getByText("E2E late service")).toBeHidden();
+  await expect(box.locator("summary").getByText("Past due")).toBeVisible();
+  await expect(page.getByText("E2E later service")).toBeVisible();
+});
+
 test("a preference hides archived vehicles", async () => {
   const name = "2015 E2E Oldtimer";
   await page.goto("/vehicles?new=1");

@@ -26,7 +26,7 @@ export function FeaturesTab() {
   };
   return (
     <Card>
-      <CardHeader><CardTitle>Features on screen</CardTitle></CardHeader>
+      <CardHeader><CardTitle>Feature visibility</CardTitle></CardHeader>
       <CardContent className="grid gap-3 text-sm">
         <p className="max-w-3xl text-muted-foreground">
           Untick what you don't use, for a simpler app. This applies to everyone on this server; others see it the next time the app loads.

@@ -7,7 +7,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 ### Added
 
 - Admins can hide features nobody uses, for everyone, under **Admin → Features**: Insights, Reports, Upgrades, Expenses, Warranties, Documents and Photos. Nothing is deleted, and links, alerts, exports and backups keep working. This is not an access control.
-- **Settings → Preferences** can hide archived vehicles. The Vehicles page keeps them under a closed **Archived** line, and Home leaves out their services due, expiring documents and filter entry. Their costs stay in the totals. Adds one column to the database (migration 0023).
+- **Settings → Preferences** can hide archived vehicles. The Vehicles page keeps them under a closed **Archived** line, and Home and Service leave out what belongs to them. Their costs stay in the totals. Adds one column to the database (migration 0023).
 
 ### Changed
 
@@ -16,6 +16,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - The fuel log on phones groups fill-ups by month. Logs of more than 200 fill-ups show the first 200, with a button for the rest. The fill-up form has larger fields, one-tap vehicle and station buttons, and a Save button that stays in reach.
 - A vehicle's **Spending (all time)** card now includes upgrades (installed and removed, not planned) and shows a total. The purchase price stays separate.
 - In the installed app on a phone, pulling a page down from the top refreshes its data, with a small car on the way. The gap that opens has the header's color. Pages with forms, and browser tabs, are left alone.
+- On the Service page, each vehicle's services are in a box of their own, under a strip with its photo and name. Tap the strip to fold it; it still says when something is due.
 - **Past imports** in Settings is closed until you open it, and shows how many there are.
 - The bottom of Home shows the address the app is connected to, or that it isn't connected.
 
