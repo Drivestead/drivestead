@@ -664,6 +664,25 @@ test("sign out other devices and remove a passkey, with the password", async ({ 
   }
 });
 
+test("past imports are closed until opened, and can be undone", async () => {
+  await page.goto("/settings");
+  await tab("Data").click();
+  await page.locator("#imp-source").selectOption("lubelogger");
+  await page.locator("#imp-file").setInputFiles({ name: "e2e-fuel.csv", mimeType: "text/csv", buffer: Buffer.from(
+    "Date,Odometer,FuelConsumed,Cost,FuelEconomy,IsFillToFull,MissedFuelUp,Notes,Tags,ExtraFields\n1/5/2024,310,8.2,28.70,0,True,False,,,\n") });
+  await page.getByRole("button", { name: "Preview" }).click();
+  await page.getByRole("button", { name: "Import 1 record" }).click();
+  await expect(page.getByText(/^Imported 1 fill-ups/)).toBeVisible();
+  const undo = page.getByRole("button", { name: "Undo", exact: true });
+  await expect(page.getByText("Past imports (1)")).toBeVisible();
+  await expect(undo).toBeHidden();
+  await page.getByText("Past imports (1)").click();
+  await expect(page.getByText("e2e-fuel.csv")).toBeVisible();
+  await undo.click();
+  // Still open, so the result is in view.
+  await expect(page.getByText(/undone/)).toBeVisible();
+});
+
 test("the main pages load", async () => {
   for (const path of ["/", "/vehicles", "/service", "/service?tab=warranties", "/search", "/reports", "/insights", "/settings"]) {
     await page.goto(path);
