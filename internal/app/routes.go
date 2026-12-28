@@ -29,6 +29,10 @@ func (s *Server) routes(mux *http.ServeMux) {
 	sess := func(h http.HandlerFunc) http.HandlerFunc { return s.authed(accessSessionOnly, h) }
 	admin := func(h http.HandlerFunc) http.HandlerFunc { return s.authed(accessAdmin, h) }
 
+	// AI assistants (mcp.go). Its own switch and its own kind of key; every
+	// method is routed here so that none falls through to the frontend.
+	mux.HandleFunc(mcpPath, s.handleMCP)
+
 	// Health (also reachable outside the base path, see Handler).
 	mux.HandleFunc("GET /healthz", s.handleHealthz)
 	mux.HandleFunc("GET /readyz", s.handleReadyz)
@@ -191,6 +195,7 @@ func (s *Server) routes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/admin/settings/smtp/test", admin(s.handleTestSMTP))
 	mux.HandleFunc("PUT /api/admin/settings/api", admin(s.handlePutAPIEnabled)) // step-up
 	mux.HandleFunc("PUT /api/admin/settings/features", admin(s.handlePutFeature))
+	mux.HandleFunc("PUT /api/admin/settings/mcp", admin(s.handlePutMCPEnabled)) // step-up
 	mux.HandleFunc("GET /api/admin/users", admin(s.handleAdminListUsers))
 	mux.HandleFunc("POST /api/admin/users", admin(s.handleAdminCreateUser))        // step-up
 	mux.HandleFunc("PATCH /api/admin/users/{id}", admin(s.handleAdminUpdateUser))  // step-up unless only disabling

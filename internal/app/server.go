@@ -63,6 +63,8 @@ type Server struct {
 	push         pushState
 	passkeys     passkeyState
 
+	mcp mcpState // AI assistant access (mcp.go)
+
 	// System page (systemstats.go).
 	startedAt        time.Time
 	jobsRanAt        atomic.Int64 // last pass of the background loop
@@ -121,6 +123,7 @@ func New(ctx context.Context, o Options) (*Server, error) {
 		linkGrant:        newStepUpStore(),
 		ssoLimiter:       auth.NewRateLimiter(20, 10),
 		restartFn:        o.Restart,
+		mcp:              newMCPState(),
 	}
 	if s.mail == nil {
 		s.mail = smtpMailer{}
@@ -201,6 +204,7 @@ func (s *Server) Background(ctx context.Context) {
 			s.apiLimiter.Sweep()
 			s.sensitiveLimiter.Sweep()
 			s.ssoLimiter.Sweep()
+			s.mcp.sweep(s.now())
 			s.challenges.sweep()
 			s.passkeys.logins.sweep()
 			s.passkeys.limiter.Sweep()

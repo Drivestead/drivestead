@@ -218,7 +218,8 @@ func (s *Server) authenticateAPIKey(w http.ResponseWriter, r *http.Request, auth
 		return fail(http.StatusUnauthorized, "invalid API key")
 	}
 	row, err := s.db.R.GetAPIKeyByPrefix(r.Context(), prefix)
-	if err != nil || !auth.EqualTokens(string(row.ApiKey.KeyHash), string(auth.HashToken(secret))) {
+	// AI assistant keys are refused here: they work on /mcp only.
+	if err != nil || row.Assistant == 1 || !auth.EqualTokens(string(row.ApiKey.KeyHash), string(auth.HashToken(secret))) {
 		s.loginIPLimiter.Fail("api:" + from)
 		return fail(http.StatusUnauthorized, "invalid API key")
 	}

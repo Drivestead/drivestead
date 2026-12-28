@@ -28,6 +28,8 @@ type SystemSettings = {
     from_name: string; from_email: string; skip_verify: boolean; password_set: boolean;
   };
   api_enabled: boolean;
+  mcp_enabled: boolean;
+  mcp_url: string;
   sso: { oidc_enabled: boolean; saml_enabled: boolean; password_login_enabled: boolean };
   version: string;
 };
@@ -48,7 +50,7 @@ export function AdminPage() {
             { value: "users", label: "Users" },
             { value: "features", label: "Features" },
             { value: "email", label: "Email (SMTP)" },
-            { value: "api", label: "API Access" },
+            { value: "api", label: "API & AI" },
             { value: "backup", label: "Backup" },
             { value: "audit", label: "Audit Log" },
             { value: "proxy", label: "Reverse Proxy" },
@@ -308,7 +310,7 @@ function ApiTab() {
   const qc = useQueryClient();
   const confirm = useConfirm();
   const keys = useQuery({ queryKey: ["admin", "api-keys"], queryFn: () => get<ApiKey[]>("api/admin/api-keys") });
-  const [creating, setCreating] = React.useState(false);
+  const [creating, setCreating] = React.useState<"api" | "assistant" | null>(null);
   const [created, setCreated] = React.useState<ApiKey | null>(null);
   const [err, setErr] = React.useState<unknown>(null);
   const now = Date.now() / 1000;
@@ -316,6 +318,11 @@ function ApiTab() {
   const toggle = async () => {
     setErr(null);
     try { await put("api/admin/settings/api", { enabled: !sys.data!.api_enabled }); qc.invalidateQueries({ queryKey: ["admin", "settings"] }); }
+    catch (e) { setErr(e); }
+  };
+  const toggleAssistants = async () => {
+    setErr(null);
+    try { await put("api/admin/settings/mcp", { enabled: !sys.data!.mcp_enabled }); qc.invalidateQueries({ queryKey: ["admin", "settings"] }); }
     catch (e) { setErr(e); }
   };
   const revoke = async (k: ApiKey) => {
@@ -330,7 +337,7 @@ function ApiTab() {
         <CardHeader><CardTitle>External API</CardTitle></CardHeader>
         <CardContent className="grid gap-3 text-sm">
           <p className="text-muted-foreground">
-            Lets other programs (scripts, home automation, AI assistants) read or write data with an API key sent as
+            Lets other programs (scripts, home automation) read or write data with an API key sent as
             <code className="mx-1 rounded bg-muted px-1">Authorization: Bearer &lt;key&gt;</code>.
             Keys act as the user they belong to, never with admin rights. See the{" "}
             <a className="text-primary underline" href={apiUrl("api/openapi.yaml")} target="_blank" rel="noreferrer">OpenAPI description</a>.
@@ -342,9 +349,31 @@ function ApiTab() {
         </CardContent>
       </Card>
       <Card>
+        <CardHeader><CardTitle>AI assistants</CardTitle></CardHeader>
+        <CardContent className="grid gap-3 text-sm">
+          <p className="text-muted-foreground">
+            Lets an AI app that supports MCP answer questions about one user&rsquo;s vehicles. It can read, not change
+            anything, and never gets documents, photos, VINs, plates or account settings.
+          </p>
+          <Notice>Whatever an assistant reads goes to the company that runs its model. A model on your own hardware keeps it at home.</Notice>
+          <div className="flex flex-wrap items-center gap-3">
+            {sys.data?.mcp_enabled ? <Badge variant="success">Enabled</Badge> : <Badge variant="secondary">Disabled</Badge>}
+            <Button variant="outline" size="sm" onClick={toggleAssistants} disabled={!sys.data}>{sys.data?.mcp_enabled ? "Turn off AI assistants" : "Turn on AI assistants"}</Button>
+            <Button size="sm" onClick={() => setCreating("assistant")}><Plus /> New assistant key</Button>
+          </div>
+          {sys.data?.mcp_enabled && (
+            <p className="wrap-anywhere">
+              In the AI app, add an MCP server with the address <code className="rounded bg-muted px-1">{sys.data.mcp_url}</code> and
+              send the key as <code className="rounded bg-muted px-1">Authorization: Bearer &lt;key&gt;</code>.{" "}
+              <a className="text-primary underline" href="https://github.com/Drivestead/drivestead/blob/main/docs/AI-ASSISTANTS.md" target="_blank" rel="noreferrer">Setup for each app</a>.
+            </p>
+          )}
+        </CardContent>
+      </Card>
+      <Card>
         <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
           <CardTitle>API keys</CardTitle>
-          <Button size="sm" onClick={() => setCreating(true)}><Plus /> New key</Button>
+          <Button size="sm" onClick={() => setCreating("api")}><Plus /> New API key</Button>
         </CardHeader>
         <CardContent className="text-sm">
           {keys.isLoading ? <Loading /> : !keys.data?.length ? <p className="text-muted-foreground">No keys yet.</p> : (
@@ -356,7 +385,7 @@ function ApiTab() {
                     <div className="min-w-0 wrap-anywhere">
                       <div className="flex flex-wrap items-center gap-2 font-medium">
                         {k.name}
-                        <Badge variant="outline">{k.scope}</Badge>
+                        <Badge variant="outline">{k.assistant ? "AI assistant" : k.scope}</Badge>
                         {k.revoked_at ? <Badge variant="destructive">Revoked</Badge> : expired ? <Badge variant="secondary">Expired</Badge> : null}
                       </div>
                       <div className="text-xs text-muted-foreground">
@@ -372,17 +401,17 @@ function ApiTab() {
           )}
         </CardContent>
       </Card>
-      <Dialog open={creating} onClose={() => setCreating(false)} title="New API key">
-        {creating && <CreateKeyForm users={users.data ?? []} onCreated={(k) => { setCreating(false); setCreated(k); qc.invalidateQueries({ queryKey: ["admin", "api-keys"] }); }} />}
+      <Dialog open={!!creating} onClose={() => setCreating(null)} title={creating === "assistant" ? "New assistant key" : "New API key"}>
+        {creating && <CreateKeyForm assistant={creating === "assistant"} users={users.data ?? []} onCreated={(k) => { setCreating(null); setCreated(k); qc.invalidateQueries({ queryKey: ["admin", "api-keys"] }); }} />}
       </Dialog>
-      <Dialog open={!!created} onClose={() => setCreated(null)} title="Copy your API key">
+      <Dialog open={!!created} onClose={() => setCreated(null)} title="Copy your key">
         {created?.key && <ShowKey value={created.key} onClose={() => setCreated(null)} />}
       </Dialog>
     </div>
   );
 }
 
-function CreateKeyForm({ users, onCreated }: { users: User[]; onCreated: (k: ApiKey) => void }) {
+function CreateKeyForm({ assistant, users, onCreated }: { assistant: boolean; users: User[]; onCreated: (k: ApiKey) => void }) {
   const me = useUser();
   const [err, setErr] = React.useState<string | null>(null);
   const { register, handleSubmit, setError, formState } = useForm({
@@ -391,21 +420,23 @@ function CreateKeyForm({ users, onCreated }: { users: User[]; onCreated: (k: Api
   const submit = handleSubmit(async (v) => {
     setErr(null);
     try {
-      onCreated(await post<ApiKey>("api/admin/api-keys", { ...v, user_id: Number(v.user_id), expires_in_days: Number(v.expires_in_days) }));
+      onCreated(await post<ApiKey>("api/admin/api-keys", { ...v, assistant, user_id: Number(v.user_id), expires_in_days: Number(v.expires_in_days) }));
     } catch (e) { const m = applyFieldErrors(e, setError); if (m) setErr(m); }
   });
   const e = formState.errors;
   return (
     <form onSubmit={submit} className="grid gap-3" noValidate>
       {err && <ErrorBox error={new Error(err)} />}
-      <Field label="Name" htmlFor="k_name" error={e.name?.message} hint="What will use it, e.g. Home Assistant"><Input id="k_name" {...register("name")} /></Field>
+      <Field label="Name" htmlFor="k_name" error={e.name?.message} hint={assistant ? "Which app will use it, e.g. Claude Code on my laptop" : "What will use it, e.g. Home Assistant"}><Input id="k_name" {...register("name")} /></Field>
       <Field label="Acts as user" htmlFor="k_user" error={e.user_id?.message} hint="The key sees only this user's vehicles and records.">
         <Select id="k_user" {...register("user_id")}>{users.filter((u) => !u.disabled).map((u) => <option key={u.id} value={u.id}>{u.username}</option>)}</Select>
       </Field>
       <div className="grid grid-cols-2 gap-3">
-        <Field label="Access" htmlFor="k_scope" error={e.scope?.message}>
-          <Select id="k_scope" {...register("scope")}><option value="read">Read only</option><option value="write">Read and write</option></Select>
-        </Field>
+        {!assistant && (
+          <Field label="Access" htmlFor="k_scope" error={e.scope?.message}>
+            <Select id="k_scope" {...register("scope")}><option value="read">Read only</option><option value="write">Read and write</option></Select>
+          </Field>
+        )}
         <Field label="Expires after" htmlFor="k_exp" error={e.expires_in_days?.message}>
           <Select id="k_exp" {...register("expires_in_days")}>
             <option value="7">7 days</option><option value="30">30 days</option><option value="90">90 days</option>
@@ -413,7 +444,9 @@ function CreateKeyForm({ users, onCreated }: { users: User[]; onCreated: (k: Api
           </Select>
         </Field>
       </div>
-      <Notice>Prefer read-only keys. For an AI assistant, read-only is usually all it needs.</Notice>
+      <Notice>{assistant
+        ? "This key only reads, and only works for AI assistants. The app stores it, often in a plain file, so give it a short life."
+        : "Prefer read-only keys. For an AI assistant, use an assistant key instead."}</Notice>
       <Button type="submit" disabled={formState.isSubmitting}>Create key</Button>
     </form>
   );

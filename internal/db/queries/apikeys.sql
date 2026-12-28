@@ -4,12 +4,17 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 RETURNING *;
 
 -- name: GetAPIKeyByPrefix :one
-SELECT sqlc.embed(api_keys), sqlc.embed(users)
+SELECT sqlc.embed(api_keys), sqlc.embed(users),
+  CAST(EXISTS (SELECT 1 FROM assistant_keys a WHERE a.api_key_id = api_keys.id) AS INTEGER) AS assistant
 FROM api_keys JOIN users ON users.id = api_keys.user_id
 WHERE api_keys.prefix = ?;
 
+-- name: MarkAssistantKey :exec
+INSERT INTO assistant_keys (api_key_id) VALUES (?);
+
 -- name: ListAPIKeys :many
-SELECT api_keys.*, users.username AS username
+SELECT api_keys.*, users.username AS username,
+  CAST(EXISTS (SELECT 1 FROM assistant_keys a WHERE a.api_key_id = api_keys.id) AS INTEGER) AS assistant
 FROM api_keys JOIN users ON users.id = api_keys.user_id
 ORDER BY api_keys.revoked_at IS NOT NULL, api_keys.created_at DESC;
 

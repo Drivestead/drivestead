@@ -2,9 +2,11 @@
 
 Drivestead has a REST API for scripts, home automation and AI assistants. The full description is an OpenAPI 3.1 document served by the app at `<DRIVESTEAD_BASE_URL>/api/openapi.yaml`. The source is [`internal/app/openapi.yaml`](../internal/app/openapi.yaml).
 
+AI apps that support MCP have their own, read-only way in: see [AI assistants](AI-ASSISTANTS.md).
+
 ## Enabling access
 
-1. Sign in as an administrator and open **Admin → API Access**.
+1. Sign in as an administrator and open **Admin → API & AI**.
 2. Click **Turn on API access**.
 3. Click **New key** and set:
    - **Name:** what will use the key.
