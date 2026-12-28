@@ -50,16 +50,25 @@ const (
 	oauthRefreshIdle = 90 * 24 * time.Hour
 	oauthGrantLife   = 365 * 24 * time.Hour
 	// oauthUnapprovedLife is how long a registration nobody approved is kept.
-	oauthUnapprovedLife = 24 * time.Hour
+	// When every place is taken, one older than oauthUnapprovedFloor gives way.
+	oauthUnapprovedLife  = time.Hour
+	oauthUnapprovedFloor = 10 * time.Minute
+	// oauthIdleClientLife is how long an app with no approval left is kept.
+	oauthIdleClientLife = 7 * 24 * time.Hour
 	oauthPendingLife    = 10 * time.Minute
 
-	oauthMaxClients   = 200
-	oauthMaxPending   = 500
-	oauthMaxUserApps  = 50
-	oauthMaxRedirects = 5
-	oauthMaxURI       = 500
-	oauthMaxState     = 2000
-	oauthMaxBody      = 8 << 10
+	oauthMaxClients = 200
+	oauthMaxPending = 500
+	// oauthMaxPendingPerClient bounds the requests one app has waiting.
+	oauthMaxPendingPerClient = 20
+	// oauthMaxUsedRefresh is how many spent refresh tokens an approval keeps
+	// to notice reuse.
+	oauthMaxUsedRefresh = 50
+	oauthMaxUserApps    = 50
+	oauthMaxRedirects   = 5
+	oauthMaxURI         = 500
+	oauthMaxState       = 2000
+	oauthMaxBody        = 8 << 10
 )
 
 // oauthHash is how codes and tokens are stored. As with assistant keys, the
@@ -94,10 +103,27 @@ func (o *oauthState) put(p pendingAuth, now time.Time) string {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	o.sweepLocked(now)
-	if len(o.pending) >= oauthMaxPending { // drop the oldest
+	// An app makes room from its own requests. When all slots are taken, the
+	// app holding the most gives one up.
+	count := map[string]int{}
+	for _, v := range o.pending {
+		count[v.clientID]++
+	}
+	from := ""
+	switch {
+	case count[p.clientID] >= oauthMaxPendingPerClient:
+		from = p.clientID
+	case len(o.pending) >= oauthMaxPending:
+		for c, n := range count {
+			if from == "" || n > count[from] {
+				from = c
+			}
+		}
+	}
+	if from != "" {
 		var oldest string
 		for id, v := range o.pending {
-			if oldest == "" || v.expires.Before(o.pending[oldest].expires) {
+			if v.clientID == from && (oldest == "" || v.expires.Before(o.pending[oldest].expires)) {
 				oldest = id
 			}
 		}
@@ -143,10 +169,14 @@ func (o *oauthState) sweep(now time.Time) {
 // sweepOAuth removes what has expired from the database.
 func (s *Server) sweepOAuth(ctx context.Context) {
 	now := s.now()
+	seen, idle := now.Unix(), now.Add(-oauthIdleClientLife).Unix()
 	err := errors.Join(
 		s.db.W.DeleteExpiredOAuthTokens(ctx, now.Unix()),
 		s.db.W.DeleteStaleOAuthGrants(ctx, store.DeleteStaleOAuthGrantsParams{Now: now.Unix(), PendingBefore: now.Add(-2 * oauthCodeLife).Unix()}),
 		s.db.W.DeleteUnapprovedOAuthClients(ctx, now.Add(-oauthUnapprovedLife).Unix()),
+		// approved_at marks the last time an app was seen with an approval.
+		s.db.W.MarkOAuthClientsInUse(ctx, &seen),
+		s.db.W.DeleteIdleOAuthClients(ctx, &idle),
 	)
 	if err != nil && ctx.Err() == nil {
 		s.log.Error("app sign-in cleanup", "err", err)
@@ -157,7 +187,7 @@ func (s *Server) sweepOAuth(ctx context.Context) {
 // assistant access as a whole.
 func (s *Server) appSigninEnabled(ctx context.Context) (bool, error) {
 	on, err := s.mcpEnabled(ctx)
-	if err != nil || !on {
+	if err != nil || !on || !s.appSigninPossible() {
 		return false, err
 	}
 	v, err := s.db.R.GetSystemSetting(ctx, settingAppSignin)
@@ -357,6 +387,11 @@ func (s *Server) handleOAuthRegister(w http.ResponseWriter, r *http.Request) {
 	full := false
 	err = s.db.Tx(r.Context(), func(q *store.Queries) error {
 		n, err := q.CountOAuthClients(r.Context())
+		if err == nil && n >= oauthMaxClients {
+			var freed int64
+			freed, err = q.DeleteOldestUnapprovedOAuthClient(r.Context(), now.Add(-oauthUnapprovedFloor).Unix())
+			n -= freed
+		}
 		if err != nil || n >= oauthMaxClients {
 			full = err == nil
 			return err
@@ -515,11 +550,8 @@ func (s *Server) handleOAuthToken(w http.ResponseWriter, r *http.Request) {
 	if !s.oauthGate(w, r) {
 		return
 	}
-	key := "oauth:" + httpx.ClientNetwork(r)
-	if ok, _ := s.loginIPLimiter.Allowed(key); !ok {
-		oauthError(w, http.StatusTooManyRequests, "temporarily_unavailable", "too many failed attempts")
-		return
-	}
+	// No failed-attempt lockout here: codes and tokens are too long to guess,
+	// and hosted apps share addresses. oauthGate limits the rate.
 	v, ok := oauthForm(w, r)
 	if !ok {
 		return
@@ -529,7 +561,6 @@ func (s *Server) handleOAuthToken(w http.ResponseWriter, r *http.Request) {
 			s.dbErr(w, r, err)
 			return
 		}
-		s.loginIPLimiter.Fail(key)
 		oauthError(w, http.StatusUnauthorized, "invalid_client", "unknown client_id")
 		return
 	}
@@ -539,9 +570,9 @@ func (s *Server) handleOAuthToken(w http.ResponseWriter, r *http.Request) {
 	}
 	switch v.Get("grant_type") {
 	case "authorization_code":
-		s.redeemCode(w, r, v, key)
+		s.redeemCode(w, r, v)
 	case "refresh_token":
-		s.redeemRefresh(w, r, v, key)
+		s.redeemRefresh(w, r, v)
 	default:
 		oauthError(w, http.StatusBadRequest, "unsupported_grant_type", "use authorization_code or refresh_token")
 	}
@@ -561,11 +592,10 @@ func (s *Server) endReusedGrant(r *http.Request, g store.OauthGrant, u store.Use
 	return nil
 }
 
-func (s *Server) redeemCode(w http.ResponseWriter, r *http.Request, v url.Values, key string) {
+func (s *Server) redeemCode(w http.ResponseWriter, r *http.Request, v url.Values) {
 	hash := oauthHash(v.Get("code"))
 	row, err := s.db.R.GetOAuthCode(r.Context(), hash)
 	if errors.Is(err, sql.ErrNoRows) {
-		s.loginIPLimiter.Fail(key)
 		invalidGrant(w)
 		return
 	}
@@ -605,11 +635,10 @@ func (s *Server) redeemCode(w http.ResponseWriter, r *http.Request, v url.Values
 	s.issueTokens(w, r, g, true)
 }
 
-func (s *Server) redeemRefresh(w http.ResponseWriter, r *http.Request, v url.Values, key string) {
+func (s *Server) redeemRefresh(w http.ResponseWriter, r *http.Request, v url.Values) {
 	token := v.Get("refresh_token")
 	row, err := s.db.R.GetOAuthToken(r.Context(), oauthHash(token))
 	if errors.Is(err, sql.ErrNoRows) || (err == nil && row.OauthToken.Kind != "refresh") {
-		s.loginIPLimiter.Fail(key)
 		invalidGrant(w)
 		return
 	}
@@ -658,6 +687,9 @@ func (s *Server) issueTokens(w http.ResponseWriter, r *http.Request, g store.Oau
 			}
 		}
 		if err := q.DeleteGrantAccessTokens(ctx, g.ID); err != nil {
+			return err
+		}
+		if err := q.TrimUsedRefreshTokens(ctx, store.TrimUsedRefreshTokensParams{GrantID: g.ID, Keep: oauthMaxUsedRefresh}); err != nil {
 			return err
 		}
 		if err := q.CreateOAuthToken(ctx, store.CreateOAuthTokenParams{Hash: oauthHash(access), GrantID: g.ID, Kind: "access", ExpiresAt: accessEnds}); err != nil {

@@ -89,7 +89,7 @@ It needs an `https://` address that the app's servers can reach from the interne
 
 Each user approves their own apps, and an app sees what that user sees. Allow only a connection you started yourself: an app can call itself anything, and a link someone sends you can lead to the same page.
 
-**Settings → Security → Connected apps** lists yours, and **Admin → API & AI** lists everyone's. **Disconnect** takes effect on the next request. Changing or resetting your password or two-factor settings, **Sign out other devices**, being disabled and restoring a backup disconnect too. Turning the switch off pauses apps without removing them. A connection ends after 90 days without use, and after a year at the latest.
+**Settings → Security → Connected apps** lists yours, and **Admin → API & AI** lists everyone's. **Disconnect** takes effect on the next request. Changing or resetting your password or two-factor settings, **Sign out other devices**, being disabled and restoring a backup disconnect too. Turning the switch off pauses apps without removing them. Turning AI assistants off also turns app sign-in off, and it stays off until you allow apps again. A connection ends after 90 days without use, and after a year at the latest.
 
 Tested with the official MCP library for Python. Not yet tested with Claude, ChatGPT or the Gemini app themselves.
 

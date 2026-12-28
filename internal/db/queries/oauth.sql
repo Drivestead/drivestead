@@ -13,6 +13,22 @@ UPDATE oauth_clients SET approved_at = @now WHERE id = @id AND approved_at IS NU
 -- name: DeleteUnapprovedOAuthClients :exec
 DELETE FROM oauth_clients WHERE approved_at IS NULL AND created_at < @before;
 
+-- name: DeleteOldestUnapprovedOAuthClient :execrows
+DELETE FROM oauth_clients WHERE id = (
+  SELECT c.id FROM oauth_clients c
+  WHERE c.approved_at IS NULL AND c.created_at < @before
+    AND NOT EXISTS (SELECT 1 FROM oauth_grants g WHERE g.client_id = c.id)
+  ORDER BY c.created_at LIMIT 1);
+
+-- name: MarkOAuthClientsInUse :exec
+UPDATE oauth_clients SET approved_at = @now
+WHERE EXISTS (SELECT 1 FROM oauth_grants g WHERE g.client_id = oauth_clients.id);
+
+-- name: DeleteIdleOAuthClients :exec
+DELETE FROM oauth_clients
+WHERE approved_at < @before
+  AND NOT EXISTS (SELECT 1 FROM oauth_grants g WHERE g.client_id = oauth_clients.id);
+
 -- name: CreateOAuthGrant :one
 INSERT INTO oauth_grants (user_id, client_id, redirect_host, created_at, expires_at)
 VALUES (?, ?, ?, ?, ?) RETURNING id;
@@ -79,6 +95,14 @@ UPDATE oauth_tokens SET used_at = @now WHERE hash = @hash AND used_at IS NULL;
 
 -- name: DeleteGrantAccessTokens :exec
 DELETE FROM oauth_tokens WHERE grant_id = ? AND kind = 'access';
+
+-- name: TrimUsedRefreshTokens :exec
+DELETE FROM oauth_tokens
+WHERE oauth_tokens.grant_id = @grant_id AND oauth_tokens.kind = 'refresh'
+  AND oauth_tokens.used_at IS NOT NULL AND oauth_tokens.hash NOT IN (
+  SELECT t.hash FROM oauth_tokens t
+  WHERE t.grant_id = @grant_id AND t.kind = 'refresh' AND t.used_at IS NOT NULL
+  ORDER BY t.used_at DESC LIMIT @keep);
 
 -- name: DeleteExpiredOAuthTokens :exec
 DELETE FROM oauth_tokens WHERE expires_at <= @now;

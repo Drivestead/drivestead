@@ -68,7 +68,7 @@ Only for [sign-in for cloud apps](AI-ASSISTANTS.md#sign-in-for-cloud-apps). No n
 
 With a sub-path, the paths follow it, and `/.well-known/oauth-authorization-server/<sub-path>` at the root of the host must reach the app too.
 
-Anthropic publishes the addresses Claude connects from ([IP addresses](https://platform.claude.com/docs/en/api/ip-addresses)); OpenAI publishes ChatGPT's as well. Apps that take a key and run on your own network need none of this. Sign-in adds **no outbound connection**: Drivestead never fetches anything from an app.
+If you make an exception in a firewall or CDN rule, allow exactly the paths above, not wildcards or "starts with" matches. Anthropic publishes the addresses Claude connects from ([IP addresses](https://platform.claude.com/docs/en/api/ip-addresses): `160.79.104.0/21` and `153.61.208.0/20` when last checked); OpenAI publishes ChatGPT's as well. Apps that take a key and run on your own network need none of this. Sign-in adds **no outbound connection**: Drivestead never fetches anything from an app.
 
 ### Only for the features you use
 

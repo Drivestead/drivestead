@@ -202,9 +202,15 @@ func (s *Server) authenticateAssistant(w http.ResponseWriter, r *http.Request) *
 		return nil
 	}
 	ip, from := httpx.ClientIP(r), httpx.ClientNetwork(r)
-	// The failed-attempt count is shared with the REST API.
-	if ok, _ := s.loginIPLimiter.Allowed("api:" + from); !ok {
-		return fail(http.StatusTooManyRequests, "too many failed attempts")
+	authz := r.Header.Values("Authorization")
+	token, isApp := appToken(authz)
+	// The failed-attempt count is shared with the REST API. App tokens stay
+	// out of it: they are too long to guess, and hosted apps share their
+	// provider's addresses, so one stale token would shut out every app there.
+	if !isApp {
+		if ok, _ := s.loginIPLimiter.Allowed("api:" + from); !ok {
+			return fail(http.StatusTooManyRequests, "too many failed attempts")
+		}
 	}
 	if !s.apiLimiter.Allow("mcp:" + from) {
 		return fail(http.StatusTooManyRequests, "rate limit exceeded")
@@ -217,23 +223,16 @@ func (s *Server) authenticateAssistant(w http.ResponseWriter, r *http.Request) *
 	if err != nil {
 		return fail(http.StatusInternalServerError, "internal error")
 	}
-	authz := r.Header.Values("Authorization")
 	if len(authz) == 0 {
 		return fail(http.StatusUnauthorized, "use Authorization: Bearer <AI assistant key>")
 	}
-	token, isApp := appToken(authz)
 	if isApp && !signin {
 		// Sign-in was switched off; its apps aren't guessing keys.
 		return fail(http.StatusUnauthorized, "sign-in for apps is turned off")
 	}
 	if isApp {
-		p, known := s.authenticateApp(r.Context(), token)
+		p := s.authenticateApp(r.Context(), token)
 		if p.Principal == nil {
-			// An expired token is an app's normal cue to refresh, not a
-			// guess.
-			if !known {
-				s.loginIPLimiter.Fail("api:" + from)
-			}
 			return fail(http.StatusUnauthorized, "invalid or expired token")
 		}
 		if !s.mcp.limiter.Allow(p.limitKey) {
@@ -281,19 +280,18 @@ type appPrincipal struct {
 	limitKey string
 }
 
-// authenticateApp checks an app's access token. known reports that the token
-// exists, even if it can no longer be used.
-func (s *Server) authenticateApp(ctx context.Context, token string) (_ appPrincipal, known bool) {
+// authenticateApp checks an app's access token.
+func (s *Server) authenticateApp(ctx context.Context, token string) appPrincipal {
 	row, err := s.db.R.GetOAuthToken(ctx, oauthHash(token))
 	if err != nil {
 		if !errors.Is(err, sql.ErrNoRows) {
 			s.log.Error("app token lookup", "err", err)
 		}
-		return appPrincipal{}, false
+		return appPrincipal{}
 	}
 	now, g := s.unix(), row.OauthGrant
 	if row.OauthToken.Kind != "access" || row.OauthToken.ExpiresAt <= now || g.ExpiresAt <= now || row.User.DisabledAt != nil {
-		return appPrincipal{}, true
+		return appPrincipal{}
 	}
 	if g.LastUsedAt == nil || now-*g.LastUsedAt > 60 {
 		_ = s.db.W.TouchOAuthGrant(ctx, store.TouchOAuthGrantParams{Now: &now, ID: g.ID})
@@ -301,7 +299,7 @@ func (s *Server) authenticateApp(ctx context.Context, token string) (_ appPrinci
 	// Stands in for an API key: read only, never admin, named in the audit
 	// log. The negative ID keeps it apart from real keys.
 	k := &store.ApiKey{ID: -g.ID, UserID: row.User.ID, Name: row.ClientName, Scope: "read"}
-	return appPrincipal{&Principal{User: row.User, APIKey: k}, fmt.Sprintf("app:%d", g.ID)}, true
+	return appPrincipal{&Principal{User: row.User, APIKey: k}, fmt.Sprintf("app:%d", g.ID)}
 }
 
 func (s *Server) lookupAssistantKey(ctx context.Context, authz []string) (store.GetAPIKeyByPrefixRow, bool) {

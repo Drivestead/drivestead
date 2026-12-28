@@ -486,13 +486,13 @@ func TestAppSigninPasskey(t *testing.T) {
 	q := h.authQuery(out["client_id"].(string), appRedirect)
 	q.Set("resource", testOrigin+"/mcp")
 	req := h.authorize(t, q)
-	confirm := func() {
+	confirm := func(request string) {
 		ch, opts := amy.begin("/api/oauth/consent/passkey/begin", map[string]any{})
-		if st, b := amy.do("POST", "/api/oauth/consent/passkey/finish", map[string]any{"challenge": ch, "credential": k.assert(opts)}); st != 204 {
+		if st, b := amy.do("POST", "/api/oauth/consent/passkey/finish?request="+request, map[string]any{"challenge": ch, "credential": k.assert(opts)}); st != 204 {
 			t.Fatalf("passkey: %d %s", st, b)
 		}
 	}
-	confirm()
+	confirm(req)
 	if st, _, body := decide(t, amy, map[string]any{"request": req, "allow": true}); st != 200 {
 		t.Fatalf("allow with passkey: %d %s", st, body)
 	}
@@ -501,7 +501,13 @@ func TestAppSigninPasskey(t *testing.T) {
 	if st, _, body := decide(t, amy, map[string]any{"request": req, "allow": true}); st == 200 {
 		t.Fatalf("confirmation reused: %s", body)
 	}
-	confirm()
+	// A confirmation is for the request it was made on.
+	other := h.authorize(t, q)
+	confirm(other)
+	if st, _, body := decide(t, amy, map[string]any{"request": req, "allow": true}); st == 200 {
+		t.Fatalf("confirmation used for another request: %s", body)
+	}
+	confirm(req)
 	later := h.srv.now()
 	h.srv.now = func() time.Time { return later.Add(consentConfirmLife + time.Second) }
 	defer func() { h.srv.now = time.Now }()
@@ -577,7 +583,7 @@ func TestAppSigninCleanupAndLimits(t *testing.T) {
 
 	// No more than the cap of registrations is kept.
 	for i := count("oauth_clients"); i < oauthMaxClients; i++ {
-		h.srv.db.Write.Exec("INSERT INTO oauth_clients (id, name, redirect_uris, created_at) VALUES (?, 'x', '[]', ?)", fmt.Sprint("filler", i), start.Add(oauthRefreshIdle).Unix())
+		h.srv.db.Write.Exec("INSERT INTO oauth_clients (id, name, redirect_uris, created_at) VALUES (?, 'x', '[]', ?)", fmt.Sprint("filler", i), start.Add(oauthRefreshIdle+time.Hour).Unix())
 	}
 	if st, out, _ := h.public(t, "POST", "/oauth/register", "application/json", `{"redirect_uris":["https://a.example/c"]}`); st != 429 {
 		t.Fatalf("over the cap: %d %v", st, out)
@@ -658,11 +664,12 @@ func TestAppSigninSpecDetails(t *testing.T) {
 	if st, _, _ := h.post(t, access, listTools, func(r *http.Request) { r.Header.Set("Origin", "https://evil.example") }); st != 403 {
 		t.Fatalf("foreign origin: %d", st)
 	}
-	// Guessed tokens lock the network out.
+	// Unknown app tokens don't lock the network out (see
+	// TestAppSigninSharedAddress).
 	for range 25 {
 		h.mcpStatus(t, accessTokenPrefix+strings.Repeat("x", 43))
 	}
-	if st := h.mcpStatus(t, access); st != 429 {
+	if st := h.mcpStatus(t, access); st != 200 {
 		t.Fatalf("after guesses: %d", st)
 	}
 }

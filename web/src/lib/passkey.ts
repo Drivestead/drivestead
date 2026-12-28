@@ -80,8 +80,8 @@ export async function passkeyStepUp(): Promise<void> {
 }
 
 /** Confirm one "Allow" on the app permission page with a passkey. */
-export async function passkeyConsent(): Promise<void> {
+export async function passkeyConsent(request: string): Promise<void> {
   const c = await post<Ceremony>("api/oauth/consent/passkey/begin");
   const credential = await assert(c);
-  await post("api/oauth/consent/passkey/finish", { challenge: c.challenge, credential });
+  await post(`api/oauth/consent/passkey/finish?request=${encodeURIComponent(request)}`, { challenge: c.challenge, credential });
 }

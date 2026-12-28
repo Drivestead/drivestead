@@ -168,6 +168,17 @@ func (q *Queries) DeleteGrantAccessTokens(ctx context.Context, grantID int64) er
 	return err
 }
 
+const deleteIdleOAuthClients = `-- name: DeleteIdleOAuthClients :exec
+DELETE FROM oauth_clients
+WHERE approved_at < ?1
+  AND NOT EXISTS (SELECT 1 FROM oauth_grants g WHERE g.client_id = oauth_clients.id)
+`
+
+func (q *Queries) DeleteIdleOAuthClients(ctx context.Context, before *int64) error {
+	_, err := q.db.ExecContext(ctx, deleteIdleOAuthClients, before)
+	return err
+}
+
 const deleteOAuthGrant = `-- name: DeleteOAuthGrant :exec
 DELETE FROM oauth_grants WHERE id = ?
 `
@@ -175,6 +186,22 @@ DELETE FROM oauth_grants WHERE id = ?
 func (q *Queries) DeleteOAuthGrant(ctx context.Context, id int64) error {
 	_, err := q.db.ExecContext(ctx, deleteOAuthGrant, id)
 	return err
+}
+
+const deleteOldestUnapprovedOAuthClient = `-- name: DeleteOldestUnapprovedOAuthClient :execrows
+DELETE FROM oauth_clients WHERE id = (
+  SELECT c.id FROM oauth_clients c
+  WHERE c.approved_at IS NULL AND c.created_at < ?1
+    AND NOT EXISTS (SELECT 1 FROM oauth_grants g WHERE g.client_id = c.id)
+  ORDER BY c.created_at LIMIT 1)
+`
+
+func (q *Queries) DeleteOldestUnapprovedOAuthClient(ctx context.Context, before int64) (int64, error) {
+	result, err := q.db.ExecContext(ctx, deleteOldestUnapprovedOAuthClient, before)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const deleteStaleOAuthGrants = `-- name: DeleteStaleOAuthGrants :exec
@@ -426,6 +453,16 @@ func (q *Queries) ListOAuthGrants(ctx context.Context, arg ListOAuthGrantsParams
 	return items, nil
 }
 
+const markOAuthClientsInUse = `-- name: MarkOAuthClientsInUse :exec
+UPDATE oauth_clients SET approved_at = ?1
+WHERE EXISTS (SELECT 1 FROM oauth_grants g WHERE g.client_id = oauth_clients.id)
+`
+
+func (q *Queries) MarkOAuthClientsInUse(ctx context.Context, now *int64) error {
+	_, err := q.db.ExecContext(ctx, markOAuthClientsInUse, now)
+	return err
+}
+
 const touchOAuthGrant = `-- name: TouchOAuthGrant :exec
 UPDATE oauth_grants SET last_used_at = ?1 WHERE id = ?2
 `
@@ -437,6 +474,25 @@ type TouchOAuthGrantParams struct {
 
 func (q *Queries) TouchOAuthGrant(ctx context.Context, arg TouchOAuthGrantParams) error {
 	_, err := q.db.ExecContext(ctx, touchOAuthGrant, arg.Now, arg.ID)
+	return err
+}
+
+const trimUsedRefreshTokens = `-- name: TrimUsedRefreshTokens :exec
+DELETE FROM oauth_tokens
+WHERE oauth_tokens.grant_id = ?1 AND oauth_tokens.kind = 'refresh'
+  AND oauth_tokens.used_at IS NOT NULL AND oauth_tokens.hash NOT IN (
+  SELECT t.hash FROM oauth_tokens t
+  WHERE t.grant_id = ?1 AND t.kind = 'refresh' AND t.used_at IS NOT NULL
+  ORDER BY t.used_at DESC LIMIT ?2)
+`
+
+type TrimUsedRefreshTokensParams struct {
+	GrantID int64
+	Keep    int64
+}
+
+func (q *Queries) TrimUsedRefreshTokens(ctx context.Context, arg TrimUsedRefreshTokensParams) error {
+	_, err := q.db.ExecContext(ctx, trimUsedRefreshTokens, arg.GrantID, arg.Keep)
 	return err
 }
 
