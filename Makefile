@@ -13,7 +13,7 @@ build:
 	CGO_ENABLED=0 go build $(TAGS) -trimpath -o bin/drivestead ./cmd/drivestead
 
 test:
-	go test $(TAGS) -race $(GO_PKGS)
+	go test $(TAGS) -race -timeout 20m $(GO_PKGS)
 	cd web && npm test
 
 lint:

@@ -73,7 +73,7 @@ A self-hosted web app for tracking what your vehicles cost to run: fuel, service
 **API for other apps**
 - A documented REST API (OpenAPI 3.1) for scripts, home automation and AI assistants.
 - Administrators enable the API and issue keys. Each key is read-only or read-write, is tied to one user and must expire.
-- [AI assistants](docs/AI-ASSISTANTS.md) can read your records over MCP: off by default, read-only, with their own kind of key.
+- [AI assistants](docs/AI-ASSISTANTS.md) can read your records over MCP: off by default and read-only, with their own kind of key or a sign-in you approve.
 
 **Operations**
 - One container with SQLite (WAL mode) and data in a single `/data` volume.

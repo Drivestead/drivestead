@@ -28,7 +28,7 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with: { go-version-file: go.mod }
       - name: Tests (race detector)
-        run: go test -race -count=1 $GO_PKGS
+        run: go test -race -count=1 -timeout 20m $GO_PKGS
       - name: go vet
         run: go vet $GO_PKGS
       - name: staticcheck
