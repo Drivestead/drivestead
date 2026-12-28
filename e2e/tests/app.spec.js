@@ -223,6 +223,47 @@ test("the menu: light or dark, Escape, and the way to other pages", async () => 
   await expect(theme).toBeHidden();
 });
 
+test("installed app: pulling down refreshes the data, not the page", async () => {
+  test.skip(!phone, "phones only");
+  const p = await context.newPage();
+  try {
+    watch(p);
+    await p.addInitScript(() => {
+      const real = window.matchMedia.bind(window);
+      window.matchMedia = (q) => (q === "(display-mode: standalone)" ? real("all") : real(q));
+    });
+    const cdp = await context.newCDPSession(p);
+    /** @param {"touchStart" | "touchMove" | "touchEnd"} type @param {number} [y] */
+    const touch = (type, y) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: y === undefined ? [] : [{ x: 200, y }] });
+    const pull = async () => {
+      await touch("touchStart", 150);
+      for (let y = 170; y <= 450; y += 20) await touch("touchMove", y);
+    };
+    const strip = p.locator(".pull-strip");
+
+    await p.goto("/vehicles");
+    await expect(p.getByText(SHARED).first()).toBeVisible();
+    await p.evaluate(() => { document.title = "same page"; });
+    await pull();
+    await expect(strip).toHaveAttribute("data-phase", "ready");
+    const refreshed = p.waitForResponse((r) => new URL(r.url()).pathname === "/api/vehicles");
+    await touch("touchEnd");
+    await refreshed;
+    await expect(strip).toHaveAttribute("data-phase", "idle");
+    await expect(p).toHaveTitle("same page");
+
+    await p.goto(`/fuel/new?vehicle=${sharedId}`);
+    await p.getByLabel(/^Odometer/).fill("900");
+    await p.getByLabel(/^Odometer/).blur();
+    await pull();
+    await expect(strip).toHaveAttribute("data-phase", "idle");
+    await touch("touchEnd");
+    await expect(p.getByLabel(/^Odometer/)).toHaveValue("900");
+  } finally {
+    await p.close();
+  }
+});
+
 test("a fill-up warning keeps the field and both buttons in view", async () => {
   await page.goto(`/fuel/new?vehicle=${sharedId}`);
   await page.getByLabel(/^Odometer/).fill("900"); // below the last reading

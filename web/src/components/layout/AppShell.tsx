@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Loading } from "@/components/ui/misc";
 import { useUser } from "@/features/auth/auth";
+import { PullToRefresh } from "./PullToRefresh";
 import { getTheme, setTheme, type Theme } from "./theme";
 
 const nav = [
@@ -110,7 +111,8 @@ export function AppShell() {
   };
   return (
     <div className="min-h-dvh">
-      <header className="dark band sticky top-0 z-20">
+      <header className="dark band pull-along sticky top-0 z-20">
+        <PullToRefresh />
         <div className="mx-auto flex h-14 max-w-6xl items-center gap-2 px-4">
           <Link to="/" className="flex shrink-0 items-center rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring">
             <Logo className="h-[min(1.25rem,7vw)] sm:h-6" />
@@ -137,7 +139,7 @@ export function AppShell() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl px-4 pb-28 pt-4 lg:pb-10">
+      <main className="pull-along mx-auto max-w-6xl px-4 pb-28 pt-4 lg:pb-10">
         <React.Suspense fallback={<Loading />}><Outlet /></React.Suspense>
       </main>
 
