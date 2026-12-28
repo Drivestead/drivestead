@@ -115,7 +115,7 @@ function Permission({ id }: { id: string }) {
           <div className="flex flex-wrap gap-2">
             <Button type="submit" disabled={busy || (c.need_password && !password)}>Allow</Button>
             {c.passkey && passkeysSupported() && (
-              <Button type="button" variant="outline" disabled={busy} onClick={() => void answer(true, passkeyConsent)}><KeyRound /> Allow with passkey</Button>
+              <Button type="button" variant="outline" disabled={busy} onClick={() => void answer(true, () => passkeyConsent(id))}><KeyRound /> Allow with passkey</Button>
             )}
             <Button type="button" variant="ghost" disabled={busy} onClick={() => void answer(false)}>Cancel</Button>
           </div>

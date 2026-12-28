@@ -231,6 +231,8 @@ func mcpText(s string, max int) string {
 		case r == '\n' || r == '\t':
 		case unicode.In(r, unicode.Cc, unicode.Cf, unicode.Co, unicode.Zl, unicode.Zp):
 			continue
+		case unicode.Is(unicode.Variation_Selector, r): // can carry hidden text
+			continue
 		case r >= 0xE0000 && r <= 0xE0FFF: // tag characters and more variation selectors
 			continue
 		}

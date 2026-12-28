@@ -237,8 +237,24 @@ func (s *Server) handlePutMCPEnabled(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	actor := uid(r)
-	if err := s.db.W.SetSystemSetting(r.Context(), store.SetSystemSettingParams{
-		Key: settingMCPEnabled, Value: strconv.FormatBool(in.Enabled), UpdatedAt: s.unix(), UpdatedBy: &actor}); err != nil {
+	signinWasOn := false
+	if err := s.db.Tx(r.Context(), func(q *store.Queries) error {
+		set := func(key, value string) error {
+			return q.SetSystemSetting(r.Context(), store.SetSystemSettingParams{
+				Key: key, Value: value, UpdatedAt: s.unix(), UpdatedBy: &actor})
+		}
+		if err := set(settingMCPEnabled, strconv.FormatBool(in.Enabled)); err != nil || in.Enabled {
+			return err
+		}
+		// App sign-in goes off too, so that turning assistants back on
+		// doesn't reopen it unasked.
+		v, err := q.GetSystemSetting(r.Context(), settingAppSignin)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return err
+		}
+		signinWasOn = v == "true"
+		return set(settingAppSignin, "false")
+	}); err != nil {
 		s.dbErr(w, r, err)
 		return
 	}
@@ -247,6 +263,9 @@ func (s *Server) handlePutMCPEnabled(w http.ResponseWriter, r *http.Request) {
 		event = "assistant_access_enabled"
 	}
 	s.audit(r, &actor, "", event, "")
+	if signinWasOn {
+		s.audit(r, &actor, "", "app_signin_disabled", "with AI assistants")
+	}
 	httpx.JSON(w, http.StatusOK, map[string]bool{"mcp_enabled": in.Enabled})
 }
 

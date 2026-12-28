@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"time"
 
 	"github.com/Drivestead/drivestead/internal/auth"
@@ -21,6 +22,11 @@ const (
 	consentConfirmLife = 2 * time.Minute
 	gonePendingMessage = "this request expired; start again from the app"
 )
+
+// consentKey ties a passkey confirmation to one session and one request.
+func consentKey(sessionHash []byte, request string) []byte {
+	return append(append(slices.Clone(sessionHash), 0), request...)
+}
 
 // pendingFor loads a waiting request and its app, writing the error if it is
 // gone.
@@ -119,7 +125,7 @@ func (s *Server) handlePostConsent(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, map[string]string{"redirect": s.answer(u, pending.state, map[string]string{"error": "access_denied"})})
 		return
 	}
-	if !s.oauth.consent.take(p.Session.TokenHash, s.now()) && !s.reauth(w, r, in.Password, "password") {
+	if !s.oauth.consent.take(consentKey(p.Session.TokenHash, in.Request), s.now()) && !s.reauth(w, r, in.Password, "password") {
 		return
 	}
 	n, err := s.db.R.CountUserOAuthGrants(r.Context(), p.User.ID)
@@ -139,7 +145,18 @@ func (s *Server) handlePostConsent(w http.ResponseWriter, r *http.Request) {
 	code := auth.RandomToken(32)
 	now := s.now()
 	ctx := r.Context()
+	ended := false
 	err = s.db.Tx(ctx, func(q *store.Queries) error {
+		// The password check takes a moment. A password change or sign-out
+		// that finished meanwhile must win.
+		live, err := q.GetSessionWithUser(ctx, p.Session.TokenHash)
+		if errors.Is(err, sql.ErrNoRows) || (err == nil && live.User.DisabledAt != nil) {
+			ended = true
+			return nil
+		}
+		if err != nil {
+			return err
+		}
 		grant, err := q.CreateOAuthGrant(ctx, store.CreateOAuthGrantParams{UserID: p.User.ID, ClientID: client.ID,
 			RedirectHost: u.Hostname(), CreatedAt: now.Unix(), ExpiresAt: now.Add(oauthGrantLife).Unix()})
 		if err != nil {
@@ -154,6 +171,10 @@ func (s *Server) handlePostConsent(w http.ResponseWriter, r *http.Request) {
 	})
 	if err != nil {
 		s.dbErr(w, r, err)
+		return
+	}
+	if ended {
+		httpx.Error(w, http.StatusUnauthorized, "you were signed out; sign in and start again from the app")
 		return
 	}
 	s.audit(r, &p.User.ID, p.User.Username, "app_connected", fmt.Sprintf("%q at %s", client.Name, u.Hostname()))

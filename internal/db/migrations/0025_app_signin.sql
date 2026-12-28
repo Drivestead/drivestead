@@ -5,7 +5,7 @@ CREATE TABLE oauth_clients (
   name          TEXT NOT NULL,
   redirect_uris TEXT NOT NULL, -- JSON array
   created_at    INTEGER NOT NULL,
-  approved_at   INTEGER        -- first time a user allowed it
+  approved_at   INTEGER        -- set once allowed; last seen with an approval
 ) STRICT;
 
 CREATE TABLE oauth_grants (

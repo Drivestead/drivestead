@@ -454,11 +454,16 @@ func (s *Server) handleConsentPasskeyBegin(w http.ResponseWriter, r *http.Reques
 }
 
 func (s *Server) handleConsentPasskeyFinish(w http.ResponseWriter, r *http.Request) {
+	request := r.URL.Query().Get("request")
+	if _, ok := s.oauth.get(request, s.now(), false); !ok {
+		httpx.Error(w, http.StatusNotFound, gonePendingMessage)
+		return
+	}
 	p, ok := s.finishPasskeyConfirm(w, r, challengeConsent)
 	if !ok {
 		return
 	}
-	s.oauth.consent.grant(p.Session.TokenHash, s.now().Add(consentConfirmLife))
+	s.oauth.consent.grant(consentKey(p.Session.TokenHash, request), s.now().Add(consentConfirmLife))
 	w.WriteHeader(http.StatusNoContent)
 }
 
