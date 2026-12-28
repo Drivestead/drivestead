@@ -109,7 +109,7 @@ docker compose up -d
 docker compose logs drivestead | grep -i "setup"   # one-time setup token
 ```
 
-These download the published image, `ghcr.io/drivestead/drivestead` (amd64 and arm64). [Verify its signature](docs/SETUP.md#verify-an-image) if you like.
+These download the published image, `ghcr.io/drivestead/drivestead` (amd64 and arm64). From 0.3.0 it is also on [Docker Hub](https://hub.docker.com/r/drivestead/drivestead). [Verify its signature](docs/SETUP.md#verify-an-image) if you like.
 
 Open the URL you set as `DRIVESTEAD_BASE_URL`, paste the setup token and create the administrator account.
 

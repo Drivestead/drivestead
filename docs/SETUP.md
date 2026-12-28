@@ -187,6 +187,8 @@ Under **Advanced Options** you can enable auto-update on a schedule, or add a Gi
 
 Each release publishes `ghcr.io/drivestead/drivestead:<version>` and `:latest` for amd64 and arm64.
 
+From 0.3.0, the same image is also on Docker Hub as `drivestead/drivestead`. To use it with the repository's `compose.yaml`, set `DRIVESTEAD_IMAGE=docker.io/drivestead/drivestead:latest`. Docker Hub [limits how often you can pull](https://docs.docker.com/docker-hub/usage/pulls/).
+
 In Dockhand, use the compose file from Route A with `image: ghcr.io/drivestead/drivestead:latest` (or a version such as `:0.2.0`), and skip the build step. With plain Compose, use the repository's `compose.yaml` as is, with `DRIVESTEAD_IMAGE` unset.
 
 ### Verify an image
@@ -200,6 +202,8 @@ cosign verify ghcr.io/drivestead/drivestead:0.2.0 \
 ```
 
 It prints the verified claims and exits 0. The `sha256` digest it reports is the image that was checked. To run exactly that one, set `DRIVESTEAD_IMAGE=ghcr.io/drivestead/drivestead@sha256:<digest>`.
+
+For the Docker Hub copy (0.3.0 or later), run the same command with `docker.io/drivestead/drivestead:<version>` as the image. The identity and issuer don't change, and both registries report the same digest.
 
 ## Deploy with plain Docker Compose
 
