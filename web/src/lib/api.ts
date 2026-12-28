@@ -2,6 +2,8 @@
 // <base href> the server injects, so the app works under a sub-path.
 // The CSRF token comes from /api/auth/me and is sent on every unsafe request.
 
+import { setReachable } from "./connection";
+
 let csrfToken = "";
 
 export function setCsrfToken(t: string) {
@@ -168,10 +170,13 @@ async function request<T>(path: string, opts: Opts): Promise<T> {
   let data;
   try {
     res = await fetch(apiUrl(path), { method, headers, body, credentials: "same-origin", signal: opts.signal });
-    if (res.status === 204) return undefined as T;
     const ct = res.headers.get("Content-Type") ?? "";
     data = ct.includes("application/json") ? await res.json() : null;
+    // From 502 up without our JSON, it's a proxy saying the server didn't answer.
+    setReachable(res.status < 502 || data !== null);
+    if (res.status === 204) return undefined as T;
   } catch (e) {
+    if (!(e instanceof Error && e.name === "AbortError")) setReachable(false);
     if (changes && !opts.signal?.aborted) throw maybeSaved(0);
     throw e;
   }

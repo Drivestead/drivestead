@@ -17,6 +17,25 @@ function json(status: number, body: unknown) {
   return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 }
 
+describe("whether the server can be reached", () => {
+  it("follows the last answer, or the lack of one", async () => {
+    const { get } = await import("./api");
+    const { reachable } = await import("./connection");
+    const ask = async (answer: () => Response) => {
+      vi.stubGlobal("fetch", vi.fn(async () => answer()));
+      await get("api/vehicles").catch(() => {});
+      return reachable();
+    };
+    expect(await ask(() => { throw new TypeError("Failed to fetch"); })).toBe(false);
+    expect(await ask(() => json(200, []))).toBe(true);
+    expect(await ask(() => new Response("Bad gateway", { status: 502 }))).toBe(false);
+    expect(await ask(() => json(404, { error: "not found" }))).toBe(true);
+    expect(await ask(() => { throw new DOMException("left the page", "AbortError"); })).toBe(true);
+    expect(await ask(() => { throw new DOMException("no answer", "TimeoutError"); })).toBe(false);
+    expect(await ask(() => new Response(null, { status: 204 }))).toBe(true);
+  });
+});
+
 describe("silent resume on a remembered device", () => {
   it("resumes once for parallel 401s, then retries with the new CSRF token", async () => {
     let signedIn = false;

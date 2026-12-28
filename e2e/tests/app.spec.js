@@ -223,6 +223,16 @@ test("the menu: light or dark, Escape, and the way to other pages", async () => 
   await expect(theme).toBeHidden();
 });
 
+test("home says which address it is connected to", async ({ baseURL }) => {
+  const host = new URL(baseURL || "").host;
+  await page.goto("/");
+  await expect(page.getByText(`Connected to: ${host}`, { exact: true })).toBeVisible();
+  await context.setOffline(true);
+  await expect(page.getByText(`Not connected to: ${host}`, { exact: true })).toBeVisible();
+  await context.setOffline(false);
+  await expect(page.getByText(`Connected to: ${host}`, { exact: true })).toBeVisible();
+});
+
 test("installed app: pulling down refreshes the data, not the page", async () => {
   test.skip(!phone, "phones only");
   const p = await context.newPage();
