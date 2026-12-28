@@ -82,8 +82,7 @@ func (s *Server) handleGetConsent(w http.ResponseWriter, r *http.Request) {
 
 // answer is the address that tells the app the outcome.
 func (s *Server) answer(u *url.URL, state string, params map[string]string) string {
-	out := *u
-	q := out.Query()
+	q := u.Query()
 	for k, v := range params {
 		q.Set(k, v)
 	}
@@ -91,7 +90,7 @@ func (s *Server) answer(u *url.URL, state string, params map[string]string) stri
 		q.Set("state", state)
 	}
 	q.Set("iss", s.issuer()) // RFC 9207
-	out.RawQuery = q.Encode()
+	out := url.URL{Scheme: u.Scheme, Host: u.Host, Path: u.Path, RawPath: u.RawPath, RawQuery: q.Encode()}
 	return out.String()
 }
 

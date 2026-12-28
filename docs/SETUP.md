@@ -55,6 +55,21 @@ Behind Cloudflare's proxied DNS (orange cloud), allow 80 and 443 in from [Cloudf
 | Out | 7844, UDP (QUIC) or TCP (HTTP/2) | `cloudflared` → `region1.v2.argotunnel.com`, `region2.v2.argotunnel.com` | The tunnel. Cloudflare keeps the [full list](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/configure-tunnels/tunnel-with-firewall/). |
 | Out | 53, UDP and TCP | `cloudflared` → your DNS resolver | Finding those hosts. |
 
+### Inbound, for hosted AI apps
+
+Only for [sign-in for cloud apps](AI-ASSISTANTS.md#sign-in-for-cloud-apps). No new port: the same 443 to the reverse proxy. The difference is who must get through, so allow these paths past any country rule, bot check or login page in front of the app.
+
+| Path | Called by |
+|---|---|
+| `/mcp` | The AI provider's servers |
+| `/.well-known/oauth-protected-resource/mcp`, `/.well-known/oauth-authorization-server` | The AI provider's servers |
+| `/oauth/register`, `/oauth/token`, `/oauth/revoke` | The AI provider's servers |
+| `/oauth/authorize`, `/connect` | Your own browser |
+
+With a sub-path, the paths follow it, and `/.well-known/oauth-authorization-server/<sub-path>` at the root of the host must reach the app too.
+
+Anthropic publishes the addresses Claude connects from ([IP addresses](https://platform.claude.com/docs/en/api/ip-addresses)); OpenAI publishes ChatGPT's as well. Apps that take a key and run on your own network need none of this. Sign-in adds **no outbound connection**: Drivestead never fetches anything from an app.
+
 ### Only for the features you use
 
 Each of these connections is made by the Drivestead container.

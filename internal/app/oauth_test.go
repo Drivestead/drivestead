@@ -440,7 +440,7 @@ func TestAppSigninEndsWithAccount(t *testing.T) {
 	amy := h.user("amy", RoleUser)
 	amyID := h.userID("amy")
 
-	_, access, refresh := h.connectApp(t, amy)
+	_, access, _ := h.connectApp(t, amy)
 	if st, b := amy.do("POST", "/api/account/sessions/revoke-others", map[string]string{"password": testPassword}); st != 200 {
 		t.Fatalf("revoke others: %d %s", st, b)
 	}
@@ -534,8 +534,12 @@ func TestAppSigninCleanupAndLimits(t *testing.T) {
 	h := newHarness(t)
 	admin := h.user("admin", RoleAdmin)
 	signinOn(t, admin)
+	queries := map[string]string{
+		"oauth_clients": "SELECT count(*) FROM oauth_clients", "oauth_grants": "SELECT count(*) FROM oauth_grants",
+		"oauth_codes": "SELECT count(*) FROM oauth_codes", "oauth_tokens": "SELECT count(*) FROM oauth_tokens",
+	}
 	count := func(table string) (n int) {
-		if err := h.srv.db.Read.QueryRow("SELECT count(*) FROM " + table).Scan(&n); err != nil {
+		if err := h.srv.db.Read.QueryRow(queries[table]).Scan(&n); err != nil {
 			t.Fatal(err)
 		}
 		return n

@@ -20,7 +20,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
-	"html"
+	"html/template"
 	"io"
 	"mime"
 	"net/http"
@@ -444,10 +444,13 @@ func authorizeProblem(w http.ResponseWriter, why string) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(http.StatusBadRequest)
-	_, _ = io.WriteString(w, "<!doctype html><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width\"><title>"+
-		html.EscapeString(brand.Name)+"</title><h1>This app couldn't be connected</h1><p>"+html.EscapeString(why)+
-		"</p><p>Nothing was shared. Remove the connection in the app and add it again.</p>")
+	_ = authorizeProblemPage.Execute(w, map[string]string{"App": brand.Name, "Why": why})
 }
+
+var authorizeProblemPage = template.Must(template.New("problem").Parse(`<!doctype html><meta charset="utf-8">` +
+	`<meta name="viewport" content="width=device-width"><title>{{.App}}</title>` +
+	`<h1>This app couldn't be connected</h1><p>{{.Why}}</p>` +
+	`<p>Nothing was shared. Remove the connection in the app and add it again.</p>`))
 
 // handleOAuthAuthorize checks an app's request and hands it to the permission
 // page. It grants nothing.

@@ -64,11 +64,10 @@ func TestRestoreKeepsOnlyLiveCredentials(t *testing.T) {
 			t.Fatal(err)
 		}
 		defer got.Close()
-		for _, table := range []string{"oauth_clients", "oauth_grants", "oauth_codes", "oauth_tokens"} {
-			var n int
-			if err := got.QueryRow("SELECT count(*) FROM " + table).Scan(&n); err != nil || n != 0 {
-				t.Errorf("%s after a restore: %d %v", table, n, err)
-			}
+		var left int
+		if err := got.QueryRow(`SELECT (SELECT count(*) FROM oauth_clients) + (SELECT count(*) FROM oauth_grants) +
+			(SELECT count(*) FROM oauth_codes) + (SELECT count(*) FROM oauth_tokens)`).Scan(&left); err != nil || left != 0 {
+			t.Errorf("app sign-in rows after a restore: %d %v", left, err)
 		}
 		var p, s, stale int
 		if err := got.QueryRowContext(ctx, `SELECT (SELECT count(*) FROM passkeys), (SELECT count(*) FROM push_subscriptions),

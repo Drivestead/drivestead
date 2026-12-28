@@ -75,7 +75,23 @@ Everyone in Open WebUI who can use this connection sees the records of the key's
 
 Any MCP client that speaks Streamable HTTP and lets you set an `Authorization` header should work.
 
-**Claude on the web and phone, ChatGPT and the Gemini app** sign in through a browser and don't take a key. They are not supported yet.
+**Claude on the web and phone, ChatGPT and the Gemini app** don't take a key. They use [sign-in](#sign-in-for-cloud-apps).
+
+## Sign-in for cloud apps
+
+Instead of a key, the app sends you to Drivestead, where you approve it.
+
+It needs an `https://` address that the app's servers can reach from the internet, which opens a few [public addresses](SETUP.md#inbound-for-hosted-ai-apps). Leave it off if you only use apps that take a key.
+
+1. An administrator opens **Admin → API & AI**, turns on AI assistants, then clicks **Allow apps to sign in**.
+2. In the AI app, add a connector (MCP server) with your `/mcp` address. Where the app asks, choose OAuth and let it register itself.
+3. Your browser opens Drivestead. Sign in, check **where the page says your browser goes next**, confirm with your password or passkey, and choose **Allow**.
+
+Each user approves their own apps, and an app sees what that user sees. Allow only a connection you started yourself: an app can call itself anything, and a link someone sends you can lead to the same page.
+
+**Settings → Security → Connected apps** lists yours, and **Admin → API & AI** lists everyone's. **Disconnect** takes effect on the next request. Changing or resetting your password or two-factor settings, **Sign out other devices**, being disabled and restoring a backup disconnect too. Turning the switch off pauses apps without removing them. A connection ends after 90 days without use, and after a year at the latest.
+
+Tested with the official MCP library for Python. Not yet tested with Claude, ChatGPT or the Gemini app themselves.
 
 ## What the assistant can see
 
@@ -97,7 +113,7 @@ It sees what the key's user sees, including vehicles shared with them. It never 
 - Lists return 25 rows at a time, 100 at most. Long text is cut.
 - Each key is limited in how fast it can ask.
 - The audit log notes which key used which tool on which vehicle, at most once every 10 minutes for each, without the data.
-- Turning AI assistants off, revoking the key or disabling the user takes effect on the next request. Changing a password does not revoke keys.
+- Turning AI assistants off, revoking the key or disabling the user takes effect on the next request. Changing a password does not revoke keys (it does disconnect signed-in apps).
 
 ## If it doesn't connect
 
