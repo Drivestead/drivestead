@@ -46,6 +46,8 @@ UPDATE users SET
   reminder_lead_days = @reminder_lead_days,
   reminder_overdue_distance = @reminder_overdue_distance,
   reminder_overdue_days = @reminder_overdue_days,
+  -- changing the account's email switch resets the economy alert to follow it
+  economy_alert_email = CASE WHEN notify_email <> @notify_email THEN NULL ELSE economy_alert_email END,
   notify_email = @notify_email,
   hide_archived = @hide_archived,
   updated_at = @now

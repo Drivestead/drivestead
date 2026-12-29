@@ -88,7 +88,7 @@ func (s *Server) handleExportCSV(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		rows = append(rows, []string{"id", "vehicle_id", "vehicle", "filled_at_utc", "odometer", "trip_distance",
-			"volume", "volume_unit", "price_per_unit", "total_cost", "full", "missed_previous", "station", "fuel_grade", "notes"})
+			"volume", "volume_unit", "price_per_unit", "total_cost", "full", "missed_previous", "station", "fuel_grade", "notes", "unusual_tank"})
 		for _, l := range logs {
 			trip := ""
 			if l.TripDistanceTenths != nil {
@@ -98,7 +98,7 @@ func (s *Server) handleExportCSV(w http.ResponseWriter, r *http.Request) {
 				time.Unix(l.FilledAt, 0).UTC().Format(time.RFC3339), ip(l.Odometer), trip,
 				fmt.Sprintf("%.3f", float64(l.VolumeMilli)/1000), l.VolumeUnit,
 				fmt.Sprintf("%.3f", float64(l.PricePerUnitMills)/1000), money(l.TotalCostCents),
-				fmt.Sprint(l.IsFull == 1), fmt.Sprint(l.MissedPrevious == 1), sp(l.Station), sp(l.FuelGrade), sp(l.Notes)})
+				fmt.Sprint(l.IsFull == 1), fmt.Sprint(l.MissedPrevious == 1), sp(l.Station), sp(l.FuelGrade), sp(l.Notes), fmt.Sprint(l.Unusual == 1)})
 		}
 	case "service":
 		recs, err := s.db.R.ListAccessibleServiceRecords(ctx, userID)

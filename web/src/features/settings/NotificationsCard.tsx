@@ -5,30 +5,85 @@ import { Bell, BellOff, Smartphone, Trash2 } from "lucide-react";
 import { del, get, post, put } from "@/lib/api";
 import { date, dateTime } from "@/lib/format";
 import { useShown } from "@/lib/features";
+import { useUser } from "@/features/auth/auth";
 import { browserSubscription, confirmPush, enablePush, needsHomeScreen, pushSupported } from "@/lib/push";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useConfirm } from "@/components/ui/dialog";
-import { Badge, ErrorBox, Loading, Notice } from "@/components/ui/misc";
+import { Checkbox, Input, Select } from "@/components/ui/input";
+import { Badge, ErrorBox, Field, Loading, Notice } from "@/components/ui/misc";
 
 type Sub = { id: number; name: string; current: boolean; created_at: number; last_success_at: number | null };
 type Status = { public_key: string; subscriptions: Sub[] };
 
-type Kind = "service" | "document" | "warranty" | "backup";
+type Kind = "service" | "document" | "warranty" | "economy" | "backup";
 type Channels = { email: boolean; push: boolean };
 type Choices = {
   alerts: Partial<Record<Kind, Channels>>;
   email_ready: boolean;
   push_devices: number;
   backup_email_on: boolean;
+  economy: Economy;
 };
+type Economy = { enabled: boolean; percent: number };
+
+const PERCENTS = [10, 15, 20, 25];
 
 const KINDS: { kind: Kind; label: string; hint: string }[] = [
   { kind: "service", label: "Service due", hint: "Approaching, due or past due" },
   { kind: "document", label: "Document expiry", hint: "Registration, insurance and the like" },
   { kind: "warranty", label: "Warranty ending", hint: "Once when the end is near, once when it ends" },
+  { kind: "economy", label: "Fuel economy drop", hint: "A vehicle uses noticeably more fuel than usual" },
   { kind: "backup", label: "Backup failures", hint: "Admins: a backup failed or is overdue" },
 ];
+
+/** The switch and threshold of the fuel economy drop alert. */
+function EconomyChoices({ value, unit, disabled, onChange }: {
+  value: Economy; unit: string; disabled: boolean; onChange: (v: Economy) => void;
+}) {
+  const [other, setOther] = React.useState(false);
+  const [typed, setTyped] = React.useState<string | null>(null);
+  const custom = other || !PERCENTS.includes(value.percent);
+  // For L/100 km a worse figure is a higher one.
+  const label = unit === "l_100km" ? "Alert me when fuel use rises by" : "Alert me when economy drops by";
+  const commit = () => {
+    const n = Number(typed);
+    setTyped(null);
+    if (Number.isInteger(n) && n >= 5 && n <= 50 && n !== value.percent) onChange({ ...value, percent: n });
+  };
+  return (
+    <fieldset className="grid gap-2 rounded-md border p-3">
+      <legend className="px-1 font-semibold">Fuel economy drop</legend>
+      <Checkbox className="min-h-11" label="Watch my vehicles for a drop in fuel economy" disabled={disabled}
+        checked={value.enabled} onChange={(e) => onChange({ ...value, enabled: e.target.checked })} />
+      {value.enabled && (
+        <div className="flex flex-wrap items-end gap-3">
+          <Field label={label} htmlFor="drop_pct">
+            <Select id="drop_pct" className="w-32" disabled={disabled} value={custom ? "other" : String(value.percent)}
+              onChange={(e) => {
+                setOther(e.target.value === "other");
+                if (e.target.value !== "other") onChange({ ...value, percent: Number(e.target.value) });
+              }}>
+              {PERCENTS.map((p) => <option key={p} value={p}>{p}%</option>)}
+              <option value="other">Other</option>
+            </Select>
+          </Field>
+          {custom && (
+            <Field label="Percent, 5 to 50" htmlFor="drop_pct_other">
+              <Input id="drop_pct_other" className="w-28" inputMode="numeric" pattern="[0-9]*" disabled={disabled}
+                value={typed ?? String(value.percent)} onChange={(e) => setTyped(e.target.value)} onBlur={commit}
+                onKeyDown={(e) => { if (e.key === "Enter") commit(); }} />
+            </Field>
+          )}
+        </div>
+      )}
+      <p className="text-xs text-muted-foreground">
+        Compares a vehicle's last three full tanks with the usual for the ten before them, when you log a full tank. It needs at least
+        eight full tanks with a figure. A lower percentage catches problems sooner and raises more false alarms.
+      </p>
+    </fieldset>
+  );
+}
 
 /** Email and push for each kind of alert. Each tick is saved at once. */
 function AlertChoices() {
@@ -37,19 +92,23 @@ function AlertChoices() {
   const [err, setErr] = React.useState<unknown>(null);
   const [busy, setBusy] = React.useState(false);
   const shown = useShown();
+  const user = useUser();
   if (choices.isLoading) return <Loading />;
   if (choices.error || !choices.data) return <ErrorBox error={choices.error} />;
   const d = choices.data;
-  const set = async (kind: Kind, c: Channels) => {
+  const save = async (body: { alerts?: Choices["alerts"]; economy?: Economy }) => {
     setErr(null); setBusy(true);
     try {
-      qc.setQueryData(["notifications"], await put<Choices>("api/account/notifications", { alerts: { [kind]: c } }));
+      qc.setQueryData(["notifications"], await put<Choices>("api/account/notifications", body));
+      // A vehicle's alert depends on the switch and the threshold.
+      if (body.economy) void qc.invalidateQueries({ queryKey: ["fuel"] });
     } catch (e) {
       setErr(e);
     } finally {
       setBusy(false);
     }
   };
+  const set = (kind: Kind, c: Channels) => save({ alerts: { [kind]: c } });
   const box = "size-5 rounded border-input accent-[var(--primary)]";
   return (
     <div className="grid gap-2">
@@ -90,6 +149,7 @@ function AlertChoices() {
           })}
         </tbody>
       </table>
+      <EconomyChoices value={d.economy} unit={user.economy_unit} disabled={busy} onChange={(economy) => void save({ economy })} />
       <p className="text-xs text-muted-foreground">
         {shown("reports") && "Scheduled reports are set up on the Reports page. "}Sign-in codes and security emails, such as a locked account or a changed password, are always sent.
       </p>

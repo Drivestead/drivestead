@@ -334,7 +334,7 @@ They are sent in the background, so a mail server that is slow or down doesn't h
 
 ## Push notifications
 
-Each person turns notifications on per device under **Settings → Preferences → Notifications**. They carry service and document reminders, alongside email or instead of it (untick the email box). No admin setup is needed beyond the network path below; email doesn't have to be configured.
+Each person turns notifications on per device under **Settings → Preferences → Notifications**. They carry service and document reminders and other alerts, alongside email or instead of it (untick the email box). No admin setup is needed beyond the network path below; email doesn't have to be configured.
 
 - **HTTPS is required.** On iPhone and iPad (iOS 16.4 or later) Drivestead must be added to the Home Screen and opened from there.
 - **Privacy:** messages are encrypted for the browser, so the push service can't read them. They name the vehicle and the item, which can show on a locked screen. The push service sees that your server sent something, and when.

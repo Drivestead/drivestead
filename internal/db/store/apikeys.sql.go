@@ -56,7 +56,7 @@ func (q *Queries) CreateAPIKey(ctx context.Context, arg CreateAPIKeyParams) (Api
 }
 
 const getAPIKeyByPrefix = `-- name: GetAPIKeyByPrefix :one
-SELECT api_keys.id, api_keys.user_id, api_keys.name, api_keys.prefix, api_keys.key_hash, api_keys.scope, api_keys.expires_at, api_keys.created_by, api_keys.created_at, api_keys.last_used_at, api_keys.last_used_ip, api_keys.revoked_at, users.id, users.username, users.email, users.email_verified_at, users.password_hash, users.role, users.mfa_method, users.totp_secret_enc, users.distance_unit, users.volume_unit, users.economy_unit, users.currency, users.timezone, users.fuel_tracking, users.reminder_lead_distance, users.reminder_lead_days, users.reminder_overdue_distance, users.reminder_overdue_days, users.notify_email, users.disabled_at, users.created_at, users.updated_at, users.default_vehicle_id, users.hide_archived,
+SELECT api_keys.id, api_keys.user_id, api_keys.name, api_keys.prefix, api_keys.key_hash, api_keys.scope, api_keys.expires_at, api_keys.created_by, api_keys.created_at, api_keys.last_used_at, api_keys.last_used_ip, api_keys.revoked_at, users.id, users.username, users.email, users.email_verified_at, users.password_hash, users.role, users.mfa_method, users.totp_secret_enc, users.distance_unit, users.volume_unit, users.economy_unit, users.currency, users.timezone, users.fuel_tracking, users.reminder_lead_distance, users.reminder_lead_days, users.reminder_overdue_distance, users.reminder_overdue_days, users.notify_email, users.disabled_at, users.created_at, users.updated_at, users.default_vehicle_id, users.hide_archived, users.economy_alert, users.economy_alert_pct, users.economy_alert_email, users.economy_alert_push,
   CAST(EXISTS (SELECT 1 FROM assistant_keys a WHERE a.api_key_id = api_keys.id) AS INTEGER) AS assistant
 FROM api_keys JOIN users ON users.id = api_keys.user_id
 WHERE api_keys.prefix = ?
@@ -108,6 +108,10 @@ func (q *Queries) GetAPIKeyByPrefix(ctx context.Context, prefix string) (GetAPIK
 		&i.User.UpdatedAt,
 		&i.User.DefaultVehicleID,
 		&i.User.HideArchived,
+		&i.User.EconomyAlert,
+		&i.User.EconomyAlertPct,
+		&i.User.EconomyAlertEmail,
+		&i.User.EconomyAlertPush,
 		&i.Assistant,
 	)
 	return i, err

@@ -141,6 +141,7 @@ func (s *Server) routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/vehicles/{id}/fuel", user(s.handleListFuel))
 	mux.HandleFunc("POST /api/vehicles/{id}/fuel", user(s.handleCreateFuel))
 	mux.HandleFunc("PUT /api/fuel/{id}", user(s.handleUpdateFuel))
+	mux.HandleFunc("POST /api/vehicles/{id}/economy-alert/dismiss", user(s.handleDismissEconomyAlert))
 	mux.HandleFunc("DELETE /api/fuel/{id}", user(s.handleDeleteFuel))
 	mux.HandleFunc("DELETE /api/fuel/stations/{id}", user(s.handleDeleteStation))
 	mux.HandleFunc("DELETE /api/fuel/grades/{id}", user(s.handleDeleteGrade))

@@ -111,6 +111,7 @@ function PhoneRow({ l, byMonth, unit, distance, currency, onEdit, note }: {
     l.odometer != null ? `${num(l.odometer)} ${distance}` : l.trip != null && `${num(l.trip, 1)} ${distance} trip`,
     !l.is_full && "partial",
     l.missed_previous && "missed one before",
+    l.unusual_tank && "unusual tank",
   ].filter(Boolean).join(", ");
   const content = (
     <>

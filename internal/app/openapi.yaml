@@ -143,6 +143,15 @@ paths:
                   logs: { type: array, items: { $ref: "#/components/schemas/FuelLog" } }
                   summary: { $ref: "#/components/schemas/EconomySummary" }
                   economy_unit: { type: string, enum: [mpg_us, l_100km, km_l] }
+                  drop_alert:
+                    description: The open fuel economy drop alert. Only the vehicle's owner gets it; otherwise null.
+                    type: [object, "null"]
+                    properties:
+                      usual: { type: number, description: Median of the tanks before the recent ones }
+                      recent: { type: number, description: The last three full tanks together }
+                      percent: { type: integer, description: How much worse recent is than usual }
+                      economy_unit: { type: string, enum: [mpg_us, l_100km, km_l] }
+                      fill_ids: { type: array, items: { type: integer }, description: Fill-ups that close the recent tanks, oldest first }
     post:
       tags: [Fuel]
       summary: Log a fill-up (write scope)
@@ -172,6 +181,15 @@ paths:
       summary: Delete a fill-up (write scope)
       responses:
         "204": { description: Deleted }
+
+  /api/vehicles/{id}/economy-alert/dismiss:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    post:
+      tags: [Fuel]
+      summary: Dismiss the fuel economy drop alert (owner, write scope)
+      description: It stays quiet until the economy recovers and then drops again.
+      responses:
+        "204": { description: Dismissed, or there was nothing to dismiss }
 
   /api/service-types:
     get:
@@ -866,6 +884,7 @@ components:
         total_cost_cents: { type: integer }
         is_full: { type: boolean }
         missed_previous: { type: boolean }
+        unusual_tank: { type: boolean, description: Left out of the fuel economy drop alert. Economy and cost figures still include it. }
         station: { type: [string, "null"] }
         fuel_grade: { type: [string, "null"] }
         notes: { type: [string, "null"] }
@@ -888,6 +907,7 @@ components:
         total_cost: { type: [number, "null"] }
         is_full: { type: boolean }
         missed_previous: { type: boolean, description: A fill-up before this one wasn't logged }
+        unusual_tank: { type: boolean, description: "Leave this tank out of the fuel economy drop alert, for example after towing. Omit to keep the stored value." }
         station: { type: [string, "null"], maxLength: 80 }
         fuel_grade: { type: [string, "null"], maxLength: 80 }
         notes: { type: [string, "null"] }

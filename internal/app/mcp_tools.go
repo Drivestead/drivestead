@@ -440,6 +440,7 @@ type mcpFillUp struct {
 	Grade        string   `json:"fuel_grade,omitempty"`
 	Economy      *float64 `json:"economy,omitempty"`
 	Notes        string   `json:"notes,omitempty"`
+	UnusualTank  bool     `json:"unusual_tank,omitempty"`
 }
 
 func (c *mcpCall) fuelLogs(ctx context.Context, vehicleID int64) ([]fuelDTO, error) {
@@ -467,7 +468,7 @@ func (c *mcpCall) fillUps(ctx context.Context, in mcpListArgs) (any, error) {
 		rows[i] = mcpFillUp{Date: c.day(l.FilledAt), Odometer: l.Odometer, TripDistance: l.TripDistance, Volume: l.Volume,
 			VolumeUnit: l.VolumeUnit, PricePerUnit: l.PricePerUnit, Total: amount(l.TotalCostCents), FullTank: l.IsFull,
 			Station: mcpOpt(l.Station, mcpMaxName), Grade: mcpOpt(l.FuelGrade, mcpMaxName), Economy: l.Economy,
-			Notes: mcpOpt(l.Notes, mcpMaxNotes)}
+			Notes: mcpOpt(l.Notes, mcpMaxNotes), UnusualTank: l.UnusualTank}
 	}
 	return page(c, in, rows, func(r mcpFillUp) string { return r.Date })
 }
