@@ -8,6 +8,7 @@ import { dataKeys, useExpenses, useFuel, useReminders, useService, useUpgrades, 
 import {
   civilDate, dateTime, distanceLabel, economyLabel, money, moneyAmount, num, todayISO, vehicleTitle, volumeLabel,
 } from "@/lib/format";
+import { parseNumber, UNREADABLE_WHOLE } from "@/lib/numbers";
 import type { Expense, ExpenseRecurrence, FuelLog, LoggedBy, Part, Reminder, ServiceRecord, Upgrade, Vehicle } from "@/lib/types";
 import { loadFuelSort, nextSort, saveFuelSort, sortFuel, withTrip, type FuelSort, type FuelSortKey } from "@/lib/fuelSort";
 import { useUser } from "@/features/auth/auth";
@@ -832,14 +833,18 @@ function CompleteForm({ reminder, onDone }: { reminder: Reminder; onDone: () => 
   const [err, setErr] = React.useState<unknown>(null);
   const [busy, setBusy] = React.useState(false);
   const [missingDate, setMissingDate] = React.useState(false);
+  const [badOdo, setBadOdo] = React.useState(false);
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErr(null);
     setMissingDate(!date);
     if (!date) return;
+    const reading = parseNumber(odo, "whole");
+    setBadOdo(reading === undefined);
+    if (reading === undefined) return;
     setBusy(true);
     try {
-      await post(`api/reminders/${reminder.id}/complete`, { date, odometer: odo.trim() ? Math.round(Number(odo)) : null });
+      await post(`api/reminders/${reminder.id}/complete`, { date, odometer: reading });
       refresh();
       onDone();
     } catch (x) {
@@ -858,7 +863,7 @@ function CompleteForm({ reminder, onDone }: { reminder: Reminder; onDone: () => 
       </p>
       <div className="grid grid-cols-2 gap-3">
         <Field label="Done on" htmlFor="c_date" error={missingDate && !date ? "Enter the date it was done" : undefined}><Input id="c_date" type="date" value={date} onChange={(e) => setDate(e.target.value)} /></Field>
-        <Field label={`Odometer (${reminder.odometer_unit})`} htmlFor="c_odo" hint="Optional; defaults to latest reading">
+        <Field label={`Odometer (${reminder.odometer_unit})`} htmlFor="c_odo" hint="Optional; defaults to latest reading" error={badOdo ? UNREADABLE_WHOLE : undefined}>
           <Input id="c_odo" inputMode="numeric" value={odo} onChange={(e) => setOdo(e.target.value)} />
         </Field>
       </div>

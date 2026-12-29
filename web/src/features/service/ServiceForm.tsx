@@ -4,7 +4,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Plus, Trash2 } from "lucide-react";
 import { applyFieldErrors, post, put } from "@/lib/api";
 import { useServiceTypes, dataKeys } from "@/lib/queries";
-import { centsToInput, todayISO, toCents } from "@/lib/format";
+import { centsToInput, todayISO } from "@/lib/format";
+import { serviceBody } from "@/lib/payloads";
 import type { ServiceRecord } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Checkbox, Input, Select, Textarea } from "@/components/ui/input";
@@ -16,8 +17,6 @@ type Values = {
   service_type_id: string; service_date: string; odometer: string; performed_by: "diy" | "shop";
   shop_name: string; cost: string; notes: string; parts: PartRow[]; complete_reminders: boolean; new_type: string;
 };
-
-const opt = (s: string) => (s.trim() === "" ? null : s.trim());
 
 /**
  * Service records use the vehicle owner's service types. On a vehicle shared
@@ -48,6 +47,12 @@ export function ServiceForm({ vehicleId, record, onSaved, defaultTypeId, isOwner
 
   const submit = handleSubmit(async (v) => {
     setErr(null);
+    // Read the numbers before anything is created.
+    const bad = Object.entries(serviceBody(v, 0).errors);
+    if (bad.length) {
+      for (const [k, message] of bad) setError((k === "cost" ? "cost" : k) as never, { message });
+      return;
+    }
     try {
       let stId = Number(v.service_type_id);
       if (v.service_type_id === "new") {
@@ -55,17 +60,7 @@ export function ServiceForm({ vehicleId, record, onSaved, defaultTypeId, isOwner
         stId = t.id;
         qc.invalidateQueries({ queryKey: ["service-types"] });
       }
-      const body = {
-        service_type_id: stId, service_date: v.service_date,
-        odometer: v.odometer ? Math.round(Number(v.odometer)) : null,
-        performed_by: v.performed_by, shop_name: v.performed_by === "shop" ? opt(v.shop_name) : null,
-        cost_cents: toCents(v.cost) ?? 0, notes: opt(v.notes),
-        parts: v.parts.filter((p) => p.name.trim()).map((p) => ({
-          name: p.name.trim(), brand: opt(p.brand), part_number: opt(p.part_number),
-          quantity: Math.max(1, Number(p.quantity) || 1), unit_cost_cents: toCents(p.unit_cost) ?? null,
-        })),
-        complete_reminders: v.complete_reminders,
-      };
+      const { body } = serviceBody(v, stId);
       if (record) await put(`api/service/${record.id}`, body);
       else {
         const res = await post<{ skipped_reminders: { title: string }[] | null }>(`api/vehicles/${vehicleId}/service`, body);
@@ -101,14 +96,14 @@ export function ServiceForm({ vehicleId, record, onSaved, defaultTypeId, isOwner
         <Field label="Done by" htmlFor="performed_by">
           <Select id="performed_by" {...register("performed_by")}><option value="diy">Me (DIY)</option><option value="shop">Shop</option></Select>
         </Field>
-        <Field label="Total cost" htmlFor="cost" error={(e as Record<string, { message?: unknown }>).cost_cents?.message as string | undefined}><Input id="cost" inputMode="decimal" placeholder="0.00" {...register("cost")} /></Field>
+        <Field label="Total cost" htmlFor="cost" error={e.cost?.message ?? (e as Record<string, { message?: string }>).cost_cents?.message}><Input id="cost" inputMode="decimal" placeholder="0.00" {...register("cost")} /></Field>
       </div>
       {performedBy === "shop" && <Field label="Shop name" htmlFor="shop_name"><Input id="shop_name" {...register("shop_name")} /></Field>}
 
       <div className="grid gap-2">
         <div className="flex items-center justify-between">
           <span className="text-sm font-medium">Parts used</span>
-          <Button size="sm" variant="outline" onClick={() => parts.append({ name: "", brand: "", part_number: "", quantity: "1", unit_cost: "" })}><Plus /> Add part</Button>
+          <Button data-changes size="sm" variant="outline" onClick={() => parts.append({ name: "", brand: "", part_number: "", quantity: "1", unit_cost: "" })}><Plus /> Add part</Button>
         </div>
         {parts.fields.map((f, i) => (
           <div key={f.id} className="grid grid-cols-12 gap-2 rounded-md border p-2">
@@ -117,10 +112,10 @@ export function ServiceForm({ vehicleId, record, onSaved, defaultTypeId, isOwner
             <Input className="col-span-6 sm:col-span-2" placeholder="Part #" aria-label="Part number" {...register(`parts.${i}.part_number`)} />
             <Input className="col-span-3 sm:col-span-1" placeholder="Qty" aria-label="Quantity" inputMode="numeric" {...register(`parts.${i}.quantity`)} />
             <Input className="col-span-6 sm:col-span-2" placeholder="Unit cost" aria-label="Unit cost" inputMode="decimal" {...register(`parts.${i}.unit_cost`)} />
-            <Button className="col-span-3 sm:col-span-1" variant="ghost" size="icon" aria-label="Remove part" onClick={() => parts.remove(i)}><Trash2 /></Button>
+            <Button data-changes className="col-span-3 sm:col-span-1" variant="ghost" size="icon" aria-label="Remove part" onClick={() => parts.remove(i)}><Trash2 /></Button>
           </div>
         ))}
-        {e.parts && <p className="text-xs text-destructive">{(e.parts as { message?: string }).message ?? "Check the parts list"}</p>}
+        {e.parts && <p className="text-xs text-destructive" role="alert">{(e.parts as { message?: string }).message ?? "Check the parts list: quantity and unit cost must be numbers."}</p>}
       </div>
 
       <Field label="Notes" htmlFor="notes"><Textarea id="notes" {...register("notes")} /></Field>

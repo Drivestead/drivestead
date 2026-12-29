@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Loading } from "@/components/ui/misc";
 import { useShown } from "@/lib/features";
-import { useUser } from "@/features/auth/auth";
+import { useMe, useUser } from "@/features/auth/auth";
 import { PullToRefresh } from "./PullToRefresh";
 import { UpdateBanner } from "./UpdateBanner";
 import { getTheme, setTheme, type Theme } from "./theme";
@@ -98,6 +98,7 @@ function PhoneMenu({ admin, onSignOut }: { admin: boolean; onSignOut: () => void
 
 export function AppShell() {
   const user = useUser();
+  const me = useMe().data;
   const shown = useShown();
   const qc = useQueryClient();
   const navigate = useNavigate();
@@ -143,7 +144,8 @@ export function AppShell() {
         </div>
       </header>
 
-      {user.role === "admin" && <UpdateBanner />}
+      {/* Only for an admin the server will answer: not on a password-only session. */}
+      {user.role === "admin" && !me?.admin_needs_2fa && <UpdateBanner />}
 
       <main className="pull-along mx-auto max-w-6xl px-4 pb-28 pt-4 lg:pb-10">
         <React.Suspense fallback={<Loading />}><Outlet /></React.Suspense>

@@ -7,6 +7,7 @@ import { Link } from "react-router";
 import { Pencil, Plus, ShieldCheck, ShieldPlus, Trash2 } from "lucide-react";
 import { applyFieldErrors, del, post, put } from "@/lib/api";
 import { civilDate, distanceLabel, num } from "@/lib/format";
+import { warrantyBody } from "@/lib/payloads";
 import { dataKeys, useService, useUpgrades, useVehicles, useWarranties } from "@/lib/queries";
 import type { Vehicle, Warranty } from "@/lib/types";
 import { Button } from "@/components/ui/button";
@@ -81,14 +82,8 @@ function WarrantyForm({ vehicle, warranty, preset, onSaved }: {
   const submit = handleSubmit(async (v) => {
     setErr(null);
     if (!chosen) { setError("vehicle_id", { message: "choose a vehicle" }); return; }
-    const id = Number(v.covers.slice(1));
-    const body = {
-      service_record_id: v.covers.startsWith("s") ? id : null,
-      upgrade_id: v.covers.startsWith("u") ? id : null,
-      name: v.name, end_date: v.end_date || null,
-      end_odometer: v.end_odometer.trim() === "" ? null : Math.round(Number(v.end_odometer)),
-      notes: v.notes.trim() || null,
-    };
+    const { body, errors } = warrantyBody(v);
+    if (errors.end_odometer) { setError("end_odometer", { message: errors.end_odometer }); return; }
     try {
       if (warranty) await put(`api/warranties/${warranty.id}`, body);
       else await post(`api/vehicles/${chosen.id}/warranties`, body);

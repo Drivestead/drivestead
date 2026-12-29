@@ -1,4 +1,5 @@
 import { APP_NAME } from "@/lib/brand";
+import { numberReader, parseNumber, UNREADABLE_WHOLE } from "@/lib/numbers";
 import * as React from "react";
 import { useForm } from "react-hook-form";
 import { useSearchParams } from "react-router";
@@ -237,7 +238,7 @@ function SMTPForm({ settings }: { settings: SystemSettings["smtp"] }) {
   const [ok, setOk] = React.useState<string | null>(null);
   const [err, setErr] = React.useState<string | null>(null);
   const [testTo, setTestTo] = React.useState(me.email ?? "");
-  const { register, handleSubmit, formState, watch, setValue } = useForm({
+  const { register, handleSubmit, setError, formState, watch, setValue } = useForm({
     defaultValues: { ...settings, port: String(settings.port || 587), password: "", clear_password: false },
   });
   const mode = watch("tls_mode");
@@ -246,9 +247,14 @@ function SMTPForm({ settings }: { settings: SystemSettings["smtp"] }) {
     setOk(null); setErr(null);
     const { clear_password, password_set: _ps, ...rest } = v;
     void _ps;
+    const port = parseNumber(v.port, "whole");
+    if (port === undefined) {
+      setError("port", { message: UNREADABLE_WHOLE });
+      return;
+    }
     try {
       await put("api/admin/settings/smtp", {
-        ...rest, port: Number(v.port) || 0,
+        ...rest, port: port ?? 0,
         password: clear_password ? "" : v.password ? v.password : null,
       });
       qc.invalidateQueries({ queryKey: ["admin", "settings"] });
@@ -273,7 +279,7 @@ function SMTPForm({ settings }: { settings: SystemSettings["smtp"] }) {
           <Checkbox label="Enable email" {...register("enabled")} />
           <div className="grid gap-3 sm:grid-cols-[1fr_8rem_12rem]">
             <Field label="SMTP host" htmlFor="s_host"><Input id="s_host" placeholder="smtp.example.com" {...register("host")} /></Field>
-            <Field label="Port" htmlFor="s_port"><Input id="s_port" inputMode="numeric" {...register("port")} /></Field>
+            <Field label="Port" htmlFor="s_port" error={formState.errors.port?.message}><Input id="s_port" inputMode="numeric" {...register("port")} /></Field>
             <Field label="Security" htmlFor="s_tls">
               <Select id="s_tls" {...register("tls_mode")}>
                 <option value="starttls">STARTTLS (587)</option>
@@ -766,11 +772,20 @@ function BackupScheduleCard({ st }: { st: BackupState }) {
   const clear = watch("clear_passphrase");
   const submit = handleSubmit(async (v) => {
     setOk(null); setErr(null);
-    const n = (x: string) => (x.trim() === "" ? NaN : Number(x));
+    const read = numberReader();
+    const n = (name: "keep_last" | "keep_weekly" | "keep_monthly" | "keep_pre_upgrade", x: string) => read.get(name, x, "whole");
+    const keep = {
+      keep_last: n("keep_last", v.keep_last), keep_weekly: n("keep_weekly", v.keep_weekly),
+      keep_monthly: n("keep_monthly", v.keep_monthly), keep_pre_upgrade: n("keep_pre_upgrade", v.keep_pre_upgrade),
+    };
+    if (Object.keys(read.errors).length) {
+      for (const [k, message] of Object.entries(read.errors)) setError(k as keyof typeof keep, { message });
+      return;
+    }
     try {
       await put("api/admin/settings/backup", {
         enabled: v.enabled, frequency: v.frequency, weekday: Number(v.weekday), time: v.time, timezone: v.timezone.trim(),
-        keep_last: n(v.keep_last), keep_weekly: n(v.keep_weekly), keep_monthly: n(v.keep_monthly), keep_pre_upgrade: n(v.keep_pre_upgrade),
+        ...keep,
         encrypt: v.encrypt, alert_email: v.alert_email,
         passphrase: v.clear_passphrase ? "" : v.passphrase ? v.passphrase : null,
       });
@@ -922,9 +937,13 @@ function CloudSettings({ st }: { st: CloudState }) {
   const enabled = watch("enabled");
   const newPassphrase = watch("passphrase");
   const needConfirm = enabled && (!!newPassphrase || !s.passphrase_confirmed);
+  // Null when a box can't be read; the box is marked and nothing is sent.
   const body = (v: CloudForm) => {
-    const n = (x: string) => (x.trim() === "" ? -1 : Number(x));
-    return { ...v, keep_last: n(v.keep_last), keep_weekly: n(v.keep_weekly), keep_monthly: n(v.keep_monthly) };
+    const read = numberReader();
+    const n = (name: "keep_last" | "keep_weekly" | "keep_monthly", x: string) => read.get(name, x, "whole") ?? -1;
+    const out = { ...v, keep_last: n("keep_last", v.keep_last), keep_weekly: n("keep_weekly", v.keep_weekly), keep_monthly: n("keep_monthly", v.keep_monthly) };
+    for (const [k, message] of Object.entries(read.errors)) setError(k as "keep_last", { message });
+    return Object.keys(read.errors).length ? null : out;
   };
   const fail = (e: unknown) => {
     const m = applyFieldErrors(e, setError);
@@ -932,8 +951,10 @@ function CloudSettings({ st }: { st: CloudState }) {
   };
   const submit = handleSubmit(async (v) => {
     setOk(null); setErr(null);
+    const out = body(v);
+    if (!out) return;
     try {
-      await put("api/admin/settings/backup-remote", body(v));
+      await put("api/admin/settings/backup-remote", out);
       // What was just saved is the new starting point, so nothing counts as unsaved.
       reset({ ...v, access_key: "", secret_key: "", passphrase: "", passphrase_saved: false });
       setOpen(true);
@@ -943,9 +964,12 @@ function CloudSettings({ st }: { st: CloudState }) {
     } catch (e) { fail(e); }
   });
   const test = async () => {
-    setOk(null); setErr(null); clearErrors(); setTesting(true);
+    setOk(null); setErr(null); clearErrors();
+    const out = body(getValues());
+    if (!out) return;
+    setTesting(true);
     try {
-      const r = await post<{ delete_refused: boolean }>("api/admin/backups/remote/test", body(getValues()));
+      const r = await post<{ delete_refused: boolean }>("api/admin/backups/remote/test", out);
       setOk(r.delete_refused
         ? "Connected: upload, download and list work. The storage refused to delete the test file, so old copies will stay until the bucket's own rules remove them."
         : "Connected: upload, download, list and delete all work.");

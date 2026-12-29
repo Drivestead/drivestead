@@ -2,10 +2,18 @@ import { moneyAmount } from "@/lib/format";
 import type { ReportMetric, ReportResult, ReportSection } from "@/lib/types";
 import { change, formatValue } from "@/features/reports/reportFormat";
 
+/**
+ * Whether anything happened in the period compared with. Without records its
+ * totals come out as zeros, which are not figures to compare against.
+ */
+export function hasEarlier(s: ReportSection): boolean {
+  return Object.values(s.previous ?? {}).some((v) => v != null && v !== 0);
+}
+
 /** A change in words, so that it doesn't rest on an arrow or a color. */
 export function comparison(m: ReportMetric, s: ReportSection, units: ReportResult["units"]): string {
   if (!s.previous) return "";
-  const p = s.previous[m.key];
+  const p = hasEarlier(s) ? s.previous[m.key] : null;
   if (p == null) return "No earlier figure";
   const was = `${s.previous_estimated?.includes(m.key) ? "~" : ""}${formatValue(m.kind, p, units)}`;
   const ch = change(s.values[m.key], p);
@@ -19,7 +27,7 @@ const parts = [["fuel_spend", "Fuel"], ["service_spend", "Service"], ["upgrade_s
 /** The period's spending by kind, biggest first, leaving out what had none either time. */
 export function spendParts(s: ReportSection): { label: string; value: number; previous: number | null }[] {
   return parts
-    .map(([key, label]) => ({ label, value: s.values[key] ?? 0, previous: s.previous?.[key] ?? null }))
+    .map(([key, label]) => ({ label, value: s.values[key] ?? 0, previous: hasEarlier(s) ? s.previous?.[key] ?? null : null }))
     .filter((r) => r.value > 0 || (r.previous ?? 0) > 0)
     .sort((a, b) => b.value - a.value);
 }

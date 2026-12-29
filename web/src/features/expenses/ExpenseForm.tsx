@@ -3,14 +3,13 @@ import { useForm } from "react-hook-form";
 import { useQueryClient } from "@tanstack/react-query";
 import { applyFieldErrors, post, put } from "@/lib/api";
 import { dataKeys } from "@/lib/queries";
-import { centsToInput, todayISO, toCents } from "@/lib/format";
+import { centsToInput, todayISO } from "@/lib/format";
+import { expenseBody, recurrenceBody } from "@/lib/payloads";
 import type { Expense, ExpenseList, ExpenseRecurrence } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { SubmitErrors } from "@/components/ui/submit-errors";
 import { ErrorBox, Field } from "@/components/ui/misc";
-
-const opt = (s: string) => (s.trim() === "" ? null : s.trim());
 
 export const intervalLabel = (m: number) =>
   ({ 1: "Monthly", 3: "Every 3 months", 6: "Every 6 months", 12: "Yearly" })[m] ?? `Every ${m} months`;
@@ -67,30 +66,22 @@ export function ExpenseForm({ vehicleId, list, expense, onSaved }: {
 
   const submit = handleSubmit(async (v) => {
     setErr(null);
+    const repeats = !!v.repeat && !expense;
+    const bad = Object.entries(expenseBody(v, 0, repeats).errors);
+    if (bad.length) {
+      for (const [k, message] of bad) setError(k as keyof Values, { message });
+      return;
+    }
     try {
       let catId = Number(v.category_id);
       if (v.category_id === "new") {
         const c = await post<{ id: number }>("api/expense-categories", { name: v.new_category, shared: v.new_category_shared });
         catId = c.id;
       }
-      const amount_cents = toCents(v.amount);
-      if (amount_cents == null) {
-        setError("amount", { message: "Enter an amount" });
-        return;
-      }
-      if (v.repeat && !expense) {
-        await post(`api/vehicles/${vehicleId}/expense-recurrences`, {
-          category_id: catId, amount_cents, interval_months: Number(v.repeat), start_date: v.expense_date,
-          end_date: opt(v.end_date), vendor: opt(v.vendor), notes: opt(v.notes),
-        });
-      } else {
-        const body = {
-          category_id: catId, expense_date: v.expense_date, amount_cents,
-          odometer: v.odometer.trim() ? Math.round(Number(v.odometer)) : null, vendor: opt(v.vendor), notes: opt(v.notes),
-        };
-        if (expense) await put(`api/expenses/${expense.id}`, body);
-        else await post(`api/vehicles/${vehicleId}/expenses`, body);
-      }
+      const { body } = expenseBody(v, catId, repeats);
+      if (repeats) await post(`api/vehicles/${vehicleId}/expense-recurrences`, body);
+      else if (expense) await put(`api/expenses/${expense.id}`, body);
+      else await post(`api/vehicles/${vehicleId}/expenses`, body);
       refresh();
       onSaved();
     } catch (e) {
@@ -182,15 +173,13 @@ export function RecurrenceForm({ list, recurrence, onSaved }: { list: ExpenseLis
   }
   const submit = handleSubmit(async (v) => {
     setErr(null);
-    const amount_cents = toCents(v.amount);
-    if (amount_cents == null) {
-      setError("amount", { message: "Enter an amount" });
+    const { body, errors } = recurrenceBody(v);
+    if (errors.amount) {
+      setError("amount", { message: errors.amount });
       return;
     }
     try {
-      await put(`api/expense-recurrences/${recurrence.id}`, {
-        category_id: Number(v.category_id), amount_cents, end_date: opt(v.end_date), vendor: opt(v.vendor), notes: opt(v.notes),
-      });
+      await put(`api/expense-recurrences/${recurrence.id}`, body);
       refresh();
       onSaved();
     } catch (e) {

@@ -1,5 +1,6 @@
 import { LegalNotice } from "@/components/layout/LegalNotice";
 import { APP_NAME } from "@/lib/brand";
+import { reminderWindows } from "@/lib/payloads";
 import * as React from "react";
 import { useForm } from "react-hook-form";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -728,12 +729,14 @@ function PreferencesCard() {
   });
   const submit = handleSubmit(async (v) => {
     setOk(false); setErr(null);
+    const windows = reminderWindows(v);
+    const bad = Object.entries(windows.errors);
+    if (bad.length) {
+      for (const [k, message] of bad) setError(k as keyof typeof windows.body, { message });
+      return;
+    }
     try {
-      const u = await put<User>("api/account/preferences", {
-        ...v,
-        reminder_lead_distance: Number(v.reminder_lead_distance) || 0, reminder_lead_days: Number(v.reminder_lead_days) || 0,
-        reminder_overdue_distance: Number(v.reminder_overdue_distance) || 0, reminder_overdue_days: Number(v.reminder_overdue_days) || 0,
-      });
+      const u = await put<User>("api/account/preferences", { ...v, ...windows.body });
       setUser(u);
       dataKeys.forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
       setOk(true);

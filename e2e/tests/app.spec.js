@@ -224,6 +224,8 @@ test("log two fill-ups and see the economy", async () => {
 test("log a service", async () => {
   await openVehicle("Service");
   await page.getByRole("button", { name: "Log service" }).click();
+  // Until the types arrive, the second option is "New service type".
+  await expect(dialog().getByLabel("Service", { exact: true }).locator("option").nth(2)).toBeAttached();
   await dialog().getByLabel("Service", { exact: true }).selectOption({ index: 1 });
   await dialog().getByLabel("Odometer").fill("1350");
   await dialog().getByLabel("Total cost").fill("45.00");

@@ -1,16 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { duration, economyOf, moneyTick, parseDecimal, shortNames, toCents, centsToInput, vehicleTitle } from "./format";
+import { duration, economyOf, moneyTick, shortNames, centsToInput, vehicleTitle } from "./format";
 
 describe("format helpers", () => {
-  it("parses decimals with comma or dot", () => {
-    expect(parseDecimal("3.459")).toBe(3.459);
-    expect(parseDecimal("3,459")).toBe(3.459);
-    expect(parseDecimal("")).toBeUndefined();
-    expect(parseDecimal("abc")).toBeUndefined();
-  });
-  it("converts to integer cents without float drift", () => {
-    expect(toCents("19.99")).toBe(1999);
-    expect(toCents("0.1")).toBe(10);
+  it("shows cents in an input", () => {
     expect(centsToInput(1999)).toBe("19.99");
   });
   it("builds vehicle titles", () => {

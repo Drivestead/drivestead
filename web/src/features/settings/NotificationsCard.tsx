@@ -1,4 +1,5 @@
 import { APP_NAME } from "@/lib/brand";
+import { parseNumber } from "@/lib/numbers";
 import * as React from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bell, BellOff, Smartphone, Trash2 } from "lucide-react";
@@ -43,13 +44,21 @@ function EconomyChoices({ value, unit, disabled, onChange }: {
 }) {
   const [other, setOther] = React.useState(false);
   const [typed, setTyped] = React.useState<string | null>(null);
+  const [bad, setBad] = React.useState(false);
   const custom = other || !PERCENTS.includes(value.percent);
   // For L/100 km a worse figure is a higher one.
   const label = unit === "l_100km" ? "Alert me when fuel use rises by" : "Alert me when economy drops by";
   const commit = () => {
-    const n = Number(typed);
+    if (typed === null) return;
+    const n = parseNumber(typed, "whole");
+    // Keep what was typed on screen, marked, when it can't be used.
+    if (n === undefined || n === null || n < 5 || n > 50) {
+      setBad(true);
+      return;
+    }
+    setBad(false);
     setTyped(null);
-    if (Number.isInteger(n) && n >= 5 && n <= 50 && n !== value.percent) onChange({ ...value, percent: n });
+    if (n !== value.percent) onChange({ ...value, percent: n });
   };
   return (
     <fieldset className="grid gap-2 rounded-md border p-3">
@@ -69,7 +78,7 @@ function EconomyChoices({ value, unit, disabled, onChange }: {
             </Select>
           </Field>
           {custom && (
-            <Field label="Percent, 5 to 50" htmlFor="drop_pct_other">
+            <Field label="Percent, 5 to 50" htmlFor="drop_pct_other" error={bad ? "Enter a number from 5 to 50" : undefined}>
               <Input id="drop_pct_other" className="w-28" inputMode="numeric" pattern="[0-9]*" disabled={disabled}
                 value={typed ?? String(value.percent)} onChange={(e) => setTyped(e.target.value)} onBlur={commit}
                 onKeyDown={(e) => { if (e.key === "Enter") commit(); }} />

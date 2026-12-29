@@ -18,6 +18,7 @@ import { EmailPreview } from "./EmailPreview";
 import { ReportView } from "./ReportView";
 import { StatusBadge, sendResultText, zonedDateTime } from "./ReportsPage";
 import { frequencyLabels, hourLabel, monthlyPreset, ordinal, periodLabels, scheduleText, toInput, weekdays } from "./reportFormat";
+import { LeaveGuard } from "@/lib/leave";
 
 /** Debounce a value so the live preview doesn't fire on every keystroke. */
 function useDebounced<T>(value: T, ms: number): T {
@@ -92,10 +93,18 @@ function ReportForm({ report, catalogue, groups, emailReady, emailNote, timezone
     retry: false,
   });
 
+  // Ask before leaving with edits that aren't saved.
+  const [baseline, setBaseline] = React.useState(() => JSON.stringify(draft));
+  const changed = JSON.stringify(draft) !== baseline;
+  const changedRef = React.useRef(false);
+  changedRef.current = changed;
+
   const save = useMutation({
     mutationFn: (body: ReportInput) => (report ? put<Report>(`api/reports/${report.id}`, body) : post<Report>("api/reports", body)),
     onSuccess: (saved) => {
       qc.invalidateQueries({ queryKey: ["reports"] });
+      setBaseline(JSON.stringify(draft));
+      changedRef.current = false;
       if (!report) navigate(`/reports/${saved.id}`, { replace: true });
       else setSendMsg({ text: "Saved." });
     },
@@ -141,6 +150,7 @@ function ReportForm({ report, catalogue, groups, emailReady, emailNote, timezone
   return (
     <div className="grid gap-x-10 gap-y-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]">
       <form onSubmit={submit} className="sections grid content-start gap-4" noValidate>
+        {changed && <LeaveGuard dirty={changedRef} />}
         {formError && <ErrorBox error={new Error(formError)} />}
         <Card>
           <CardHeader><CardTitle>Report</CardTitle></CardHeader>
@@ -162,7 +172,7 @@ function ReportForm({ report, catalogue, groups, emailReady, emailNote, timezone
               {draft.period_kind === "last_n_days" && (
                 <Field label="Number of days" htmlFor="period_days" error={errors.period_days} hint="Full days before the send date.">
                   <Input id="period_days" inputMode="numeric" value={draft.period_days ?? ""}
-                    onChange={(e) => set("period_days", e.target.value === "" ? null : Math.max(0, Math.round(Number(e.target.value)) || 0))} />
+                    onChange={(e) => { const digits = e.target.value.replace(/\D/g, ""); set("period_days", digits === "" ? null : Number(digits)); }} />
                 </Field>
               )}
             </div>

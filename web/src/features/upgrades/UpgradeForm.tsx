@@ -2,7 +2,8 @@ import * as React from "react";
 import { useForm } from "react-hook-form";
 import { useQueryClient } from "@tanstack/react-query";
 import { applyFieldErrors, post, put } from "@/lib/api";
-import { centsToInput, toCents, todayISO } from "@/lib/format";
+import { centsToInput, todayISO } from "@/lib/format";
+import { upgradeBody } from "@/lib/payloads";
 import { dataKeys } from "@/lib/queries";
 import type { Upgrade } from "@/lib/types";
 import { Button } from "@/components/ui/button";
@@ -15,8 +16,6 @@ type Values = {
   status: Upgrade["status"]; install_date: string; install_odometer: string;
   removed_date: string; removed_odometer: string; notes: string;
 };
-const opt = (s: string) => (s.trim() === "" ? null : s.trim());
-const optInt = (s: string) => (s.trim() === "" ? null : Math.round(Number(s)));
 
 export function UpgradeForm({ vehicleId, upgrade, categories, onSaved }: { vehicleId: number; upgrade?: Upgrade; categories: string[]; onSaved: () => void }) {
   const qc = useQueryClient();
@@ -33,15 +32,11 @@ export function UpgradeForm({ vehicleId, upgrade, categories, onSaved }: { vehic
   const status = watch("status");
   const submit = handleSubmit(async (v) => {
     setErr(null);
-    const body = {
-      category: v.category, name: v.name, brand: opt(v.brand), part_number: opt(v.part_number),
-      cost_cents: toCents(v.cost) ?? null, status: v.status,
-      install_date: v.status === "planned" ? null : opt(v.install_date),
-      install_odometer: v.status === "planned" ? null : optInt(v.install_odometer),
-      removed_date: v.status === "removed" ? opt(v.removed_date) : null,
-      removed_odometer: v.status === "removed" ? optInt(v.removed_odometer) : null,
-      notes: opt(v.notes),
-    };
+    const { body, errors } = upgradeBody(v);
+    if (Object.keys(errors).length) {
+      for (const [k, message] of Object.entries(errors)) setError(k as keyof Values, { message });
+      return;
+    }
     try {
       if (upgrade) await put(`api/upgrades/${upgrade.id}`, body);
       else await post(`api/vehicles/${vehicleId}/upgrades`, body);
@@ -71,7 +66,7 @@ export function UpgradeForm({ vehicleId, upgrade, categories, onSaved }: { vehic
       <div className="grid grid-cols-3 gap-3">
         <Field label="Brand" htmlFor="brand"><Input id="brand" {...register("brand")} /></Field>
         <Field label="Part #" htmlFor="part_number"><Input id="part_number" {...register("part_number")} /></Field>
-        <Field label="Cost" htmlFor="cost" error={(e as Record<string, { message?: unknown }>).cost_cents?.message as string | undefined}><Input id="cost" inputMode="decimal" {...register("cost")} /></Field>
+        <Field label="Cost" htmlFor="cost" error={e.cost?.message ?? (e as Record<string, { message?: string }>).cost_cents?.message}><Input id="cost" inputMode="decimal" {...register("cost")} /></Field>
       </div>
       {status !== "planned" && (
         <div className="grid grid-cols-2 gap-3">
@@ -82,7 +77,7 @@ export function UpgradeForm({ vehicleId, upgrade, categories, onSaved }: { vehic
       {status === "removed" && (
         <div className="grid grid-cols-2 gap-3">
           <Field label="Removed date" htmlFor="removed_date"><Input id="removed_date" type="date" {...register("removed_date")} /></Field>
-          <Field label="Removed odometer" htmlFor="removed_odometer"><Input id="removed_odometer" inputMode="numeric" {...register("removed_odometer")} /></Field>
+          <Field label="Removed odometer" htmlFor="removed_odometer" error={e.removed_odometer?.message}><Input id="removed_odometer" inputMode="numeric" {...register("removed_odometer")} /></Field>
         </div>
       )}
       <Field label="Notes" htmlFor="notes"><Textarea id="notes" {...register("notes")} /></Field>
