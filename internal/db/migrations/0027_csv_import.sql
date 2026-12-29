@@ -12,7 +12,9 @@ ALTER TABLE import_batches ADD COLUMN warranty_count INTEGER NOT NULL DEFAULT 0 
 CREATE TABLE import_extra_records (
   batch_id  INTEGER NOT NULL,
   user_id   INTEGER NOT NULL,
-  entity    TEXT    NOT NULL CHECK (entity IN ('vehicle','expense','reminder','warranty')),
+  -- 'category' is an expense category the import created; undo drops it again
+  -- if nothing uses it.
+  entity    TEXT    NOT NULL CHECK (entity IN ('vehicle','expense','reminder','warranty','category')),
   entity_id INTEGER NOT NULL,
   PRIMARY KEY (entity, entity_id),
   FOREIGN KEY (batch_id, user_id) REFERENCES import_batches(id, user_id) ON DELETE CASCADE
@@ -43,7 +45,14 @@ CREATE TRIGGER import_records_warranty_gone AFTER DELETE ON warranties BEGIN
 END;
 -- +goose StatementEnd
 
+-- +goose StatementBegin
+CREATE TRIGGER import_records_category_gone AFTER DELETE ON expense_categories BEGIN
+  DELETE FROM import_extra_records WHERE entity = 'category' AND entity_id = old.id;
+END;
+-- +goose StatementEnd
+
 -- +goose Down
+DROP TRIGGER import_records_category_gone;
 DROP TRIGGER import_records_vehicle_gone;
 DROP TRIGGER import_records_expense_gone;
 DROP TRIGGER import_records_reminder_gone;

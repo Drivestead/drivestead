@@ -441,7 +441,8 @@ export function ImportCard() {
 
             {hasService && <p className="text-xs text-muted-foreground">Service and repair descriptions become service types; long descriptions are shortened and kept in full in the notes.</p>}
 
-            {preview.rows.length > 0 && <div className="max-h-96 overflow-auto rounded-md border">
+            {preview.rows.length > 0 && <div role="region" aria-label="Rows in the preview" tabIndex={0}
+              className="max-h-96 overflow-auto rounded-md border focus-visible:outline-2 focus-visible:outline-ring">
               <table className="w-full text-left text-xs">
                 <thead className="sticky top-0 bg-muted">
                   <tr>

@@ -797,6 +797,9 @@ func (s *Server) handleUndoImport(w http.ResponseWriter, r *http.Request) {
 		if extra["warranties"], err = q.UndoImportWarranties(r.Context(), store.UndoImportWarrantiesParams{UserID: u.ID, BatchID: id}); err != nil {
 			return err
 		}
+		if _, err = q.UndoImportCategories(r.Context(), store.UndoImportCategoriesParams{UserID: u.ID, BatchID: id}); err != nil {
+			return err
+		}
 		// Last: a vehicle goes only once nothing is left on it.
 		if extra["vehicles"], err = q.UndoImportVehicles(r.Context(), store.UndoImportVehiclesParams{UserID: u.ID, BatchID: id}); err != nil {
 			return err
@@ -820,7 +823,13 @@ func (s *Server) handleUndoImport(w http.ResponseWriter, r *http.Request) {
 	for _, k := range keys {
 		s.removeFiles(k)
 	}
-	s.auditVehicle(r, &u.ID, u.Username, "import_undone", fmt.Sprintf("batch %d: removed %d fuel, %d service, %d upgrades", id, nFuel, nSvc, nUp), vehicle)
+	// The undo may have removed the vehicle: the entry then keeps only its name.
+	if vehicle != nil && s.nameOf(r, "SELECT model FROM vehicles WHERE id = ?", vehicle.ID) == "" {
+		vehicle.ID = 0
+	}
+	s.auditVehicle(r, &u.ID, u.Username, "import_undone", fmt.Sprintf(
+		"batch %d: removed %d fuel, %d service, %d upgrades, %d vehicles, %d expenses, %d scheduled, %d warranties",
+		id, nFuel, nSvc, nUp, extra["vehicles"], extra["expenses"], extra["reminders"], extra["warranties"]), vehicle)
 	extra["fuel"], extra["service"], extra["upgrades"] = nFuel, nSvc, nUp
 	httpx.JSON(w, http.StatusOK, map[string]any{"removed": extra})
 }

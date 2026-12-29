@@ -928,6 +928,9 @@ func (s *Server) insertSheetRows(ctx context.Context, q *store.Queries, userID, 
 				return err
 			}
 			cid, catID[strings.ToLower(x.category)] = c.ID, c.ID
+			if err := extra("category", c.ID); err != nil {
+				return err
+			}
 		}
 		id, err := q.CreateExpense(ctx, store.CreateExpenseParams{UserID: userID, VehicleID: x.vehicle, CategoryID: cid,
 			ExpenseDate: x.date, AmountCents: x.in.AmountCents, Odometer: x.in.Odometer, Vendor: x.in.Vendor, Notes: x.in.Notes,

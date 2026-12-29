@@ -292,3 +292,47 @@ func TestImportRowErrorsAndChoices(t *testing.T) {
 		t.Fatalf("%q", got)
 	}
 }
+
+// Undoing an import that added a vehicle, and with it a category, leaves an
+// audit entry with the vehicle's name and takes the category along.
+func TestUndoImportWithNewVehicleIsAudited(t *testing.T) {
+	h := newHarness(t)
+	h.user("admin", RoleAdmin)
+	alice := h.user("alice", RoleUser)
+	files := zipOf(t, map[string]string{
+		"vehicles.csv":   "year,make,model\n2019,Sample,Pickup\n",
+		"expenses.csv":   "vehicle,date,category,amount\n2019 Sample Pickup,2026-01-05,Glovebox dues,12\n2019 Sample Pickup,2026-01-06,Insurance,5\n",
+		"warranties.csv": "vehicle,name,end_date\n2019 Sample Pickup,Powertrain,2035-01-01\n",
+	})
+	alice.sheets("commit", "one.zip", files, drivesteadOpts)
+	categories := func() string {
+		var names string
+		if err := h.srv.db.Read.QueryRow("SELECT group_concat(c.name) FROM expense_categories c JOIN users u ON u.id = c.user_id WHERE u.username = 'alice'").Scan(&names); err != nil {
+			t.Fatal(err)
+		}
+		return names
+	}
+	if !strings.Contains(categories(), "Glovebox dues") {
+		t.Fatal(categories())
+	}
+	var batch int64
+	if err := h.srv.db.Read.QueryRow("SELECT max(id) FROM import_batches").Scan(&batch); err != nil {
+		t.Fatal(err)
+	}
+	if st, b := alice.do("DELETE", fmt.Sprintf("/api/imports/%d", batch), nil); st != 200 {
+		t.Fatalf("undo %d %s", st, b)
+	}
+	var detail, vehicle string
+	var vehicleID *int64
+	if err := h.srv.db.Read.QueryRow("SELECT detail, vehicle_name, vehicle_id FROM auth_events WHERE event = 'import_undone'").
+		Scan(&detail, &vehicle, &vehicleID); err != nil {
+		t.Fatalf("no import_undone entry: %v", err)
+	}
+	if vehicleID != nil || !strings.Contains(vehicle, "Sample Pickup") ||
+		!strings.Contains(detail, "1 vehicles, 2 expenses, 0 scheduled, 1 warranties") {
+		t.Fatalf("entry %q %q %v", detail, vehicle, vehicleID)
+	}
+	if got := categories(); strings.Contains(got, "Glovebox dues") || !strings.Contains(got, "Insurance") {
+		t.Fatalf("categories after undo: %s", got)
+	}
+}
