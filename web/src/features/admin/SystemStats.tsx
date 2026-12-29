@@ -6,6 +6,7 @@ import { bytes, dateTime, num } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge, ErrorBox, Loading } from "@/components/ui/misc";
+import { UpdatesCard } from "./Updates";
 
 type SystemStats = {
   records: {
@@ -72,6 +73,7 @@ export function SystemTab() {
           <RefreshCw className={q.isFetching ? "size-4 animate-spin" : "size-4"} /> Refresh
         </Button>
       </div>
+      <UpdatesCard />
       <div className="grid gap-x-10 gap-y-4 md:grid-cols-2">
         <Section
           title="Records"

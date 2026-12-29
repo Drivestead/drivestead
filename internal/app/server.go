@@ -53,6 +53,9 @@ type Server struct {
 	ssoLimiter       *auth.RateLimiter // SSO sign-ins started per client IP
 	storageMu        sync.Mutex        // one upload at a time checks the limits and inserts
 
+	updateMu        sync.Mutex        // version check settings and result
+	updateTransport http.RoundTripper // nil means the default; tests replace it
+
 	challenges   *challengeStore // pending MFA logins, email verifications
 	verifySends  *sendThrottle   // address-verification emails per user
 	lockNotices  *auth.Limiter   // lockout emails per user and kind
@@ -202,6 +205,7 @@ func (s *Server) Background(ctx context.Context) {
 		s.runRecurringExpenses(ctx)
 		s.runReminderNotifications(ctx)
 		s.runScheduledReports(ctx)
+		s.runUpdateCheck(ctx, false)
 	}()
 	for {
 		select {
@@ -248,6 +252,7 @@ func (s *Server) Background(ctx context.Context) {
 		case <-notify.C:
 			s.runRecurringExpenses(ctx)
 			s.runReminderNotifications(ctx)
+			s.runUpdateCheck(ctx, false)
 		case <-reports.C:
 			s.runScheduledReports(ctx)
 		case <-backups.C:

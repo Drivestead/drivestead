@@ -29,7 +29,7 @@ This guide covers deploying Drivestead with Docker. It includes deployment throu
 
 What to open on the firewall in front of your server, and what each port is for. All of it is TCP unless it says otherwise. "Out" means a connection your server starts; replies don't need a rule of their own.
 
-**Drivestead makes no outbound connections unless you turn on email, push notifications, cloud copies or single sign-on.** It has no telemetry, update check or map and font downloads. The rows that need the internet without those features belong to the reverse proxy and to installing the app.
+**Drivestead makes no outbound connections unless you turn on email, push notifications, cloud copies, single sign-on or the new version check.** It has no telemetry or map and font downloads. The rows that need the internet without those features belong to the reverse proxy and to installing the app.
 
 ### Always required
 
@@ -79,6 +79,7 @@ Each of these connections is made by the Drivestead container.
 | Any feature below | Out | 53, UDP and TCP | Your DNS resolver | Not needed if you only use IP addresses or relays on the same Docker network. |
 | [Email](#email-smtp) | Out | 587 (STARTTLS) or 465 (TLS) | Your mail provider's SMTP host | The port you enter under **Admin → Email (SMTP)**. Covers sign-in codes, reminders, reports and security emails. |
 | [Push notifications](#push-notifications) | Out | 443 | `fcm.googleapis.com`, `jmt*.google.com` (Chrome, Android), `*.push.apple.com` (Safari, iPhone), `*.push.services.mozilla.com` (Firefox), `*.notify.windows.com` (Edge) | Only the ones for the browsers your users turn on. |
+| [New version check](#new-version-check) | Out | 443 | `api.github.com` | Off unless an admin turns it on. The server asks once a day. |
 | [Cloud copies of backups](#cloud-copies-s3-compatible-storage) | Out | 443, or the port in the endpoint | Your storage provider's S3 endpoint, such as `s3.<region>.backblazeb2.com` | One host name per provider: the bucket name is in the path, not in front of the host. TLS only. |
 | [OpenID Connect sign-in](#openid-connect-authentik-keycloak-authelia-entra-id) | Out | 443, or the port in the issuer address | Your identity provider | Reads its settings and keys, and exchanges the sign-in code. |
 | [SAML sign-in](#saml-20) | Out | 443, or the port in the metadata address | Your identity provider | Only with `DRIVESTEAD_SAML_IDP_METADATA_URL`. With `DRIVESTEAD_SAML_IDP_METADATA_PATH` there is no outbound connection. |
@@ -331,6 +332,10 @@ Use **Send test email** to check delivery. Reminder emails go only to verified a
 - A device was remembered or revoked because its token was copied, or a passkey was added.
 
 They are sent in the background, so a mail server that is slow or down doesn't hold up signing in. A failed one is not sent again, but it is in the container log, and the event is in the audit log.
+
+## New version check
+
+**Admin → System → New versions** can ask GitHub once a day for the latest release and show admins a banner when there is a newer one. It is off until you turn it on. The request sends nothing about your install, though GitHub sees the server's IP address. Drivestead never downloads or installs anything itself. A server that reaches the internet through a proxy can set `HTTPS_PROXY`. Builds that aren't a release show the latest release number but are never called out of date.
 
 ## Push notifications
 

@@ -8,6 +8,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 - **Fuel economy drop alert.** When a vehicle's last three full tanks are noticeably worse than usual for it, you get an alert on its fuel log, by email, push or both. The switch, the threshold (15% to start) and the channels are under **Settings → Preferences → Notifications**. A tank can be marked unusual, for example after towing, to leave it out. On by default. Migration 0026 only adds columns and one table.
 - The fuel CSV export has an `unusual_tank` column.
+- **New version notice.** Admins can turn on a daily check for new releases under **Admin → System**, and choose whether it shows a banner. Off by default. The server asks `api.github.com` and sends nothing about your install. Drivestead never updates itself.
 
 ### Changed
 
