@@ -263,7 +263,8 @@ func (q *Queries) ImportedServiceTypes(ctx context.Context, arg ImportedServiceT
 const listImportBatches = `-- name: ListImportBatches :many
 SELECT import_batches.id, import_batches.user_id, import_batches.source, import_batches.file_name, import_batches.file_sha256, import_batches.fuel_count, import_batches.service_count, import_batches.upgrade_count, import_batches.skipped_count, import_batches.error_count, import_batches.created_at, import_batches.undone_at, import_batches.vehicle_count, import_batches.expense_count, import_batches.reminder_count, import_batches.warranty_count,
   (SELECT count(*) FROM import_records WHERE import_records.batch_id = import_batches.id)
-    + (SELECT count(*) FROM import_extra_records WHERE import_extra_records.batch_id = import_batches.id) AS remaining
+    + (SELECT count(*) FROM import_extra_records WHERE import_extra_records.batch_id = import_batches.id
+      AND entity <> 'category') AS remaining
 FROM import_batches WHERE import_batches.user_id = ? ORDER BY import_batches.created_at DESC, import_batches.id DESC LIMIT 50
 `
 
@@ -341,6 +342,27 @@ type MarkImportUndoneParams struct {
 func (q *Queries) MarkImportUndone(ctx context.Context, arg MarkImportUndoneParams) error {
 	_, err := q.db.ExecContext(ctx, markImportUndone, arg.Now, arg.ID, arg.UserID)
 	return err
+}
+
+const undoImportCategories = `-- name: UndoImportCategories :execrows
+DELETE FROM expense_categories WHERE expense_categories.user_id = ?1 AND expense_categories.id IN (
+    SELECT entity_id FROM import_extra_records WHERE batch_id = ?2 AND import_extra_records.user_id = ?1 AND entity = 'category')
+  AND NOT EXISTS (SELECT 1 FROM expenses x WHERE x.category_id = expense_categories.id)
+  AND NOT EXISTS (SELECT 1 FROM expense_recurrences x WHERE x.category_id = expense_categories.id)
+`
+
+type UndoImportCategoriesParams struct {
+	UserID  int64
+	BatchID int64
+}
+
+// Run after the imported expenses are gone.
+func (q *Queries) UndoImportCategories(ctx context.Context, arg UndoImportCategoriesParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, undoImportCategories, arg.UserID, arg.BatchID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const undoImportExpenses = `-- name: UndoImportExpenses :execrows

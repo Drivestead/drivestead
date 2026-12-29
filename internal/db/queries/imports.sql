@@ -11,7 +11,8 @@ INSERT INTO import_records (batch_id, user_id, entity, entity_id) VALUES (?, ?, 
 -- name: ListImportBatches :many
 SELECT import_batches.*,
   (SELECT count(*) FROM import_records WHERE import_records.batch_id = import_batches.id)
-    + (SELECT count(*) FROM import_extra_records WHERE import_extra_records.batch_id = import_batches.id) AS remaining
+    + (SELECT count(*) FROM import_extra_records WHERE import_extra_records.batch_id = import_batches.id
+      AND entity <> 'category') AS remaining
 FROM import_batches WHERE import_batches.user_id = ? ORDER BY import_batches.created_at DESC, import_batches.id DESC LIMIT 50;
 
 -- name: GetImportBatch :one
@@ -87,3 +88,10 @@ UPDATE vehicles SET archived_at = @now WHERE id = @id AND user_id = @user_id;
 
 -- name: CompleteImportedReminder :exec
 UPDATE reminders SET completed_at = @now WHERE id = @id AND user_id = @user_id;
+
+-- name: UndoImportCategories :execrows
+-- Run after the imported expenses are gone.
+DELETE FROM expense_categories WHERE expense_categories.user_id = @user_id AND expense_categories.id IN (
+    SELECT entity_id FROM import_extra_records WHERE batch_id = @batch_id AND import_extra_records.user_id = @user_id AND entity = 'category')
+  AND NOT EXISTS (SELECT 1 FROM expenses x WHERE x.category_id = expense_categories.id)
+  AND NOT EXISTS (SELECT 1 FROM expense_recurrences x WHERE x.category_id = expense_categories.id);

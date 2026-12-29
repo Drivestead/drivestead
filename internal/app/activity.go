@@ -56,20 +56,23 @@ func (s *Server) day(r *http.Request, unix int64) string {
 func (s *Server) importVehicle(r *http.Request, userID, batchID int64) *store.Vehicle {
 	var v store.Vehicle
 	err := s.db.Read.QueryRowContext(r.Context(), `
-		SELECT v.id, v.year, v.make, v.model FROM vehicles v WHERE v.id IN (
+		WITH rows(vid) AS (
 			SELECT f.vehicle_id FROM import_records i JOIN fuel_logs f ON f.id = i.entity_id
 				WHERE i.batch_id = ?1 AND i.user_id = ?2 AND i.entity = 'fuel'
-			UNION SELECT s.vehicle_id FROM import_records i JOIN service_records s ON s.id = i.entity_id
-				WHERE i.batch_id = ?1 AND i.user_id = ?2 AND i.entity = 'service'
-			UNION SELECT u.vehicle_id FROM import_records i JOIN upgrades u ON u.id = i.entity_id
-				WHERE i.batch_id = ?1 AND i.user_id = ?2 AND i.entity = 'upgrade')
-		GROUP BY 1 HAVING (SELECT COUNT(DISTINCT vehicle_id) FROM (
-			SELECT f.vehicle_id FROM import_records i JOIN fuel_logs f ON f.id = i.entity_id
-				WHERE i.batch_id = ?1 AND i.entity = 'fuel'
 			UNION ALL SELECT s.vehicle_id FROM import_records i JOIN service_records s ON s.id = i.entity_id
-				WHERE i.batch_id = ?1 AND i.entity = 'service'
+				WHERE i.batch_id = ?1 AND i.user_id = ?2 AND i.entity = 'service'
 			UNION ALL SELECT u.vehicle_id FROM import_records i JOIN upgrades u ON u.id = i.entity_id
-				WHERE i.batch_id = ?1 AND i.entity = 'upgrade')) = 1`,
+				WHERE i.batch_id = ?1 AND i.user_id = ?2 AND i.entity = 'upgrade'
+			UNION ALL SELECT e.vehicle_id FROM import_extra_records i JOIN expenses e ON e.id = i.entity_id
+				WHERE i.batch_id = ?1 AND i.user_id = ?2 AND i.entity = 'expense'
+			UNION ALL SELECT m.vehicle_id FROM import_extra_records i JOIN reminders m ON m.id = i.entity_id
+				WHERE i.batch_id = ?1 AND i.user_id = ?2 AND i.entity = 'reminder'
+			UNION ALL SELECT w.vehicle_id FROM import_extra_records i JOIN warranties w ON w.id = i.entity_id
+				WHERE i.batch_id = ?1 AND i.user_id = ?2 AND i.entity = 'warranty'
+			UNION ALL SELECT i.entity_id FROM import_extra_records i
+				WHERE i.batch_id = ?1 AND i.user_id = ?2 AND i.entity = 'vehicle')
+		SELECT v.id, v.year, v.make, v.model FROM vehicles v
+		WHERE v.id IN (SELECT vid FROM rows) AND (SELECT COUNT(DISTINCT vid) FROM rows) = 1`,
 		batchID, userID).Scan(&v.ID, &v.Year, &v.Make, &v.Model)
 	if err != nil {
 		return nil
