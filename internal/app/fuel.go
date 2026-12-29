@@ -31,6 +31,7 @@ type fuelDTO struct {
 	Station         *string       `json:"station"`
 	FuelGrade       *string       `json:"fuel_grade"`
 	Notes           *string       `json:"notes"`
+	UnusualTank     bool          `json:"unusual_tank"`     // left out of the fuel economy drop alert
 	Economy         *float64      `json:"economy"`          // in the user's economy unit, if this fill closes a segment
 	SegmentDistance *float64      `json:"segment_distance"` // vehicle odometer unit
 	Receipts        []fuelReceipt `json:"receipts"`
@@ -51,7 +52,7 @@ func toFuelDTO(f store.FuelLog) fuelDTO {
 		PricePerUnit: float64(f.PricePerUnitMills) / 1000, TotalCost: float64(f.TotalCostCents) / 100,
 		TotalCostCents: f.TotalCostCents, IsFull: f.IsFull == 1, MissedPrevious: f.MissedPrevious == 1,
 		Station: f.Station, FuelGrade: f.FuelGrade, Notes: f.Notes, CreatedAt: f.CreatedAt,
-		Receipts: []fuelReceipt{},
+		Receipts: []fuelReceipt{}, UnusualTank: f.Unusual == 1,
 	}
 	if f.TripDistanceTenths != nil {
 		t := float64(*f.TripDistanceTenths) / 10
@@ -65,7 +66,8 @@ func fills(logs []store.FuelLog) []economy.Fill {
 	out := make([]economy.Fill, len(logs))
 	for i, l := range logs {
 		f := economy.Fill{ID: l.ID, Odometer: l.Odometer, Liters: units.MilliToLiters(l.VolumeMilli, l.VolumeUnit),
-			IsFull: l.IsFull == 1, MissedPrevious: l.MissedPrevious == 1, CostCents: l.TotalCostCents}
+			IsFull: l.IsFull == 1, MissedPrevious: l.MissedPrevious == 1, CostCents: l.TotalCostCents,
+			At: l.FilledAt, Unusual: l.Unusual == 1}
 		if l.TripDistanceTenths != nil {
 			t := float64(*l.TripDistanceTenths) / 10
 			f.TripDistance = &t
@@ -88,6 +90,9 @@ type fuelIn struct {
 	Station        *string  `json:"station"`
 	FuelGrade      *string  `json:"fuel_grade"`
 	Notes          *string  `json:"notes"`
+	// UnusualTank leaves the tank out of the drop alert. Absent keeps what is
+	// stored, so clients that don't know the field can't clear it.
+	UnusualTank *bool `json:"unusual_tank"`
 	// ConfirmOdometer saves despite odometer sanity warnings (see odocheck.go).
 	ConfirmOdometer bool `json:"confirm_odometer"`
 	// ConfirmTotal saves a total that doesn't match volume x price.
@@ -280,7 +285,15 @@ func (s *Server) handleListFuel(w http.ResponseWriter, r *http.Request) {
 		out[i], out[j] = out[j], out[i]
 	}
 	sum := economy.Summarize(segs, veh.OdometerUnit, p.User.EconomyUnit)
+	var drop *dropDTO
+	if acc.Level == levelOwner {
+		if drop, err = s.economyDrop(r.Context(), p.User, veh, segs); err != nil {
+			s.dbErr(w, r, err)
+			return
+		}
+	}
 	httpx.JSON(w, http.StatusOK, map[string]any{
+		"drop_alert":   drop,
 		"logs":         out,
 		"summary":      sum,
 		"economy_unit": p.User.EconomyUnit,
@@ -331,7 +344,8 @@ func (s *Server) handleCreateFuel(w http.ResponseWriter, r *http.Request) {
 			UserID: acc.OwnerID(), VehicleID: vehicleID, FilledAt: in.FilledAt, Odometer: fv.odometer,
 			TripDistanceTenths: fv.tripTenths, VolumeMilli: fv.volumeMilli, VolumeUnit: in.VolumeUnit,
 			PricePerUnitMills: fv.priceMills, TotalCostCents: fv.cents, IsFull: b2i(in.IsFull),
-			MissedPrevious: b2i(in.MissedPrevious), Station: fv.station, FuelGrade: fv.grade, Notes: fv.notes,
+			MissedPrevious: b2i(in.MissedPrevious), Unusual: b2i(in.UnusualTank != nil && *in.UnusualTank),
+			Station: fv.station, FuelGrade: fv.grade, Notes: fv.notes,
 			CreatedBy: &p.User.ID, Now: s.unix(),
 		})
 		if err != nil {
@@ -347,6 +361,7 @@ func (s *Server) handleCreateFuel(w http.ResponseWriter, r *http.Request) {
 		s.dbErr(w, r, err)
 		return
 	}
+	s.checkEconomyDrop(r.Context(), acc.Vehicle, created.ID)
 	s.activity(r, &acc.Vehicle, "fuel.create", "fill-up %d on %s, %s", created.ID, onVehicle(acc.Vehicle), s.day(r, created.FilledAt))
 	d := toFuelDTO(created)
 	d.loggedBy = s.newNameCache(r.Context()).loggedBy(acc, created.CreatedBy)
@@ -407,6 +422,10 @@ func (s *Server) handleUpdateFuel(w http.ResponseWriter, r *http.Request) {
 	if !proceed {
 		return
 	}
+	unusual := cur.Unusual
+	if in.UnusualTank != nil {
+		unusual = b2i(*in.UnusualTank)
+	}
 	var updated store.FuelLog
 	err = s.db.Tx(r.Context(), func(q *store.Queries) error {
 		var err error
@@ -414,7 +433,7 @@ func (s *Server) handleUpdateFuel(w http.ResponseWriter, r *http.Request) {
 			FilledAt: in.FilledAt, Odometer: fv.odometer, TripDistanceTenths: fv.tripTenths,
 			VolumeMilli: fv.volumeMilli, VolumeUnit: in.VolumeUnit, PricePerUnitMills: fv.priceMills,
 			TotalCostCents: fv.cents, IsFull: b2i(in.IsFull), MissedPrevious: b2i(in.MissedPrevious),
-			Station: fv.station, FuelGrade: fv.grade, Notes: fv.notes, Now: s.unix(), ID: id, UserID: acc.OwnerID(),
+			Unusual: unusual, Station: fv.station, FuelGrade: fv.grade, Notes: fv.notes, Now: s.unix(), ID: id, UserID: acc.OwnerID(),
 		})
 		if err != nil {
 			return err
@@ -429,6 +448,7 @@ func (s *Server) handleUpdateFuel(w http.ResponseWriter, r *http.Request) {
 		s.dbErr(w, r, err)
 		return
 	}
+	s.checkEconomyDrop(r.Context(), acc.Vehicle, 0)
 	s.activity(r, &acc.Vehicle, "fuel.update", "fill-up %d on %s, %s", updated.ID, onVehicle(acc.Vehicle), s.day(r, updated.FilledAt))
 	d := toFuelDTO(updated)
 	d.loggedBy = s.newNameCache(r.Context()).loggedBy(acc, updated.CreatedBy)
@@ -474,6 +494,7 @@ func (s *Server) handleDeleteFuel(w http.ResponseWriter, r *http.Request) {
 	for _, a := range atts {
 		s.removeFiles(a.StorageKey)
 	}
+	s.checkEconomyDrop(r.Context(), acc.Vehicle, 0)
 	s.activity(r, &acc.Vehicle, "fuel.delete", "fill-up %d on %s, %s", id, onVehicle(acc.Vehicle), s.day(r, cur.FilledAt))
 	w.WriteHeader(http.StatusNoContent)
 }

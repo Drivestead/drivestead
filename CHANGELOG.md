@@ -4,6 +4,11 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ## [Unreleased]
 
+### Added
+
+- **Fuel economy drop alert.** When a vehicle's last three full tanks are noticeably worse than usual for it, you get an alert on its fuel log, by email, push or both. The switch, the threshold (15% to start) and the channels are under **Settings → Preferences → Notifications**. A tank can be marked unusual, for example after towing, to leave it out. On by default. Migration 0026 only adds columns and one table.
+- The fuel CSV export has an `unusual_tank` column.
+
 ### Changed
 
 - `compose.yaml`, the examples and the guides now pull `drivestead/drivestead` from Docker Hub. The same signed image stays on GitHub; to keep using it, set `DRIVESTEAD_IMAGE=ghcr.io/drivestead/drivestead:latest`.

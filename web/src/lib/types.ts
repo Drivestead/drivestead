@@ -122,6 +122,8 @@ export interface FuelLog extends LoggedBy {
   total_cost_cents: number;
   is_full: boolean;
   missed_previous: boolean;
+  /** Left out of the fuel economy drop alert. */
+  unusual_tank: boolean;
   station: string | null;
   fuel_grade: string | null;
   notes: string | null;
@@ -145,6 +147,16 @@ export interface FuelList {
   logs: FuelLog[];
   summary: EconomySummary;
   economy_unit: User["economy_unit"];
+  /** The open fuel economy drop alert, sent to the vehicle's owner only. */
+  drop_alert: DropAlert | null;
+}
+
+export interface DropAlert {
+  usual: number;
+  recent: number;
+  percent: number;
+  economy_unit: User["economy_unit"];
+  fill_ids: number[];
 }
 
 export interface Named {

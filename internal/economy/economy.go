@@ -27,6 +27,8 @@ type Fill struct {
 	IsFull         bool
 	MissedPrevious bool
 	CostCents      int64
+	At             int64 // Unix seconds; used by the drop check
+	Unusual        bool  // left out of the drop check only
 }
 
 // Segment is a measured stretch between two full fills.
@@ -35,6 +37,8 @@ type Segment struct {
 	Distance  float64 // vehicle odometer unit
 	Liters    float64
 	CostCents int64
+	EndAt     int64
+	Unusual   bool // any fill in the segment is marked unusual
 }
 
 // Segments returns one Segment per full fill that closes a valid segment.
@@ -47,11 +51,12 @@ func Segments(fills []Fill) []Segment {
 		cost      int64
 		trip      float64
 		tripOK    bool
+		unusual   bool
 	)
 	reset := func(f Fill) {
 		anchored = f.IsFull
 		anchorOdo = f.Odometer
-		liters, cost, trip, tripOK = 0, 0, 0, true
+		liters, cost, trip, tripOK, unusual = 0, 0, 0, true, false
 	}
 	for _, f := range fills {
 		if f.MissedPrevious || !anchored {
@@ -60,6 +65,7 @@ func Segments(fills []Fill) []Segment {
 		}
 		liters += f.Liters
 		cost += f.CostCents
+		unusual = unusual || f.Unusual
 		if f.TripDistance != nil && *f.TripDistance > 0 {
 			trip += *f.TripDistance
 		} else {
@@ -76,7 +82,8 @@ func Segments(fills []Fill) []Segment {
 			dist = trip
 		}
 		if dist > 0 && liters > 0 {
-			out = append(out, Segment{EndFillID: f.ID, Distance: dist, Liters: liters, CostCents: cost})
+			out = append(out, Segment{EndFillID: f.ID, Distance: dist, Liters: liters, CostCents: cost,
+				EndAt: f.At, Unusual: unusual})
 		}
 		reset(f)
 	}

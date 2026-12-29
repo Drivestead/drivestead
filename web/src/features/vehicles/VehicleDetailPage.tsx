@@ -18,6 +18,7 @@ import { EntryViews } from "./EntryViews";
 import { UpgradeForm } from "@/features/upgrades/UpgradeForm";
 import { useViewMode, ViewToggle } from "@/components/ui/view-toggle";
 import { EconomyStrip, PhoneFuelLog } from "./FuelLogViews";
+import { DropNotice } from "./DropNotice";
 import { ReminderForm } from "@/features/reminders/ReminderForm";
 import { DueFacts } from "@/features/reminders/DueFacts";
 import { ReminderCard } from "@/features/reminders/ReminderCard";
@@ -380,6 +381,7 @@ function FuelTab({ v }: { v: Vehicle }) {
         </EmptyState>
       ) : (
         <>
+          {fuel.data!.drop_alert && <DropNotice vehicleId={v.id} alert={fuel.data!.drop_alert} logs={logs} onCheck={setEdit} />}
           <EconomyStrip logs={logs} average={fuel.data!.summary?.average} unit={econ} />
           {phone ? <PhoneFuelLog logs={logs} limit={limit} sort={sort} onSort={applySort} unit={econ} distance={dist} currency={user.currency}
             onEdit={setEdit} note={(l) => <LoggedByNote r={l} />} /> : <div className="relative overflow-x-auto">
@@ -417,6 +419,7 @@ function FuelTab({ v }: { v: Vehicle }) {
                       {num(l.economy, 1)}
                       {!l.is_full && <Badge variant="secondary" className="ml-1">partial</Badge>}
                       {l.missed_previous && <Badge variant="warning" className="ml-1">missed</Badge>}
+                      {l.unusual_tank && <Badge variant="secondary" className="ml-1">unusual</Badge>}
                     </td>
                     <td className="p-2 text-right tabular-nums">{money(l.total_cost_cents, user.currency)}</td>
                     <td className="p-2 text-right tabular-nums">{num(l.volume, 2)} {volumeLabel(l.volume_unit)}</td>

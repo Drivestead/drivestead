@@ -11,10 +11,10 @@ import (
 
 const createFuelLog = `-- name: CreateFuelLog :one
 INSERT INTO fuel_logs (user_id, vehicle_id, filled_at, odometer, trip_distance_tenths, volume_milli, volume_unit,
-  price_per_unit_mills, total_cost_cents, is_full, missed_previous, station, fuel_grade, notes, created_by, created_at, updated_at)
+  price_per_unit_mills, total_cost_cents, is_full, missed_previous, unusual, station, fuel_grade, notes, created_by, created_at, updated_at)
 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7,
-  ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?16)
-RETURNING id, user_id, vehicle_id, filled_at, odometer, trip_distance_tenths, volume_milli, volume_unit, price_per_unit_mills, total_cost_cents, is_full, missed_previous, station, fuel_grade, notes, created_at, updated_at, created_by
+  ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?17)
+RETURNING id, user_id, vehicle_id, filled_at, odometer, trip_distance_tenths, volume_milli, volume_unit, price_per_unit_mills, total_cost_cents, is_full, missed_previous, station, fuel_grade, notes, created_at, updated_at, created_by, unusual
 `
 
 type CreateFuelLogParams struct {
@@ -29,6 +29,7 @@ type CreateFuelLogParams struct {
 	TotalCostCents     int64
 	IsFull             int64
 	MissedPrevious     int64
+	Unusual            int64
 	Station            *string
 	FuelGrade          *string
 	Notes              *string
@@ -49,6 +50,7 @@ func (q *Queries) CreateFuelLog(ctx context.Context, arg CreateFuelLogParams) (F
 		arg.TotalCostCents,
 		arg.IsFull,
 		arg.MissedPrevious,
+		arg.Unusual,
 		arg.Station,
 		arg.FuelGrade,
 		arg.Notes,
@@ -75,6 +77,7 @@ func (q *Queries) CreateFuelLog(ctx context.Context, arg CreateFuelLogParams) (F
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.CreatedBy,
+		&i.Unusual,
 	)
 	return i, err
 }
@@ -131,7 +134,7 @@ func (q *Queries) DeleteFuelStation(ctx context.Context, arg DeleteFuelStationPa
 }
 
 const getFuelLog = `-- name: GetFuelLog :one
-SELECT id, user_id, vehicle_id, filled_at, odometer, trip_distance_tenths, volume_milli, volume_unit, price_per_unit_mills, total_cost_cents, is_full, missed_previous, station, fuel_grade, notes, created_at, updated_at, created_by FROM fuel_logs WHERE id = ?1 AND user_id = ?2
+SELECT id, user_id, vehicle_id, filled_at, odometer, trip_distance_tenths, volume_milli, volume_unit, price_per_unit_mills, total_cost_cents, is_full, missed_previous, station, fuel_grade, notes, created_at, updated_at, created_by, unusual FROM fuel_logs WHERE id = ?1 AND user_id = ?2
 `
 
 type GetFuelLogParams struct {
@@ -161,12 +164,13 @@ func (q *Queries) GetFuelLog(ctx context.Context, arg GetFuelLogParams) (FuelLog
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.CreatedBy,
+		&i.Unusual,
 	)
 	return i, err
 }
 
 const lastFuelLog = `-- name: LastFuelLog :one
-SELECT id, user_id, vehicle_id, filled_at, odometer, trip_distance_tenths, volume_milli, volume_unit, price_per_unit_mills, total_cost_cents, is_full, missed_previous, station, fuel_grade, notes, created_at, updated_at, created_by FROM fuel_logs WHERE coalesce(created_by, user_id) = ? ORDER BY created_at DESC, id DESC LIMIT 1
+SELECT id, user_id, vehicle_id, filled_at, odometer, trip_distance_tenths, volume_milli, volume_unit, price_per_unit_mills, total_cost_cents, is_full, missed_previous, station, fuel_grade, notes, created_at, updated_at, created_by, unusual FROM fuel_logs WHERE coalesce(created_by, user_id) = ? ORDER BY created_at DESC, id DESC LIMIT 1
 `
 
 // The most recent fill-up this person entered, used to default the vehicle on the fill-up form.
@@ -192,12 +196,13 @@ func (q *Queries) LastFuelLog(ctx context.Context, createdBy *int64) (FuelLog, e
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.CreatedBy,
+		&i.Unusual,
 	)
 	return i, err
 }
 
 const latestFuelLogForVehicle = `-- name: LatestFuelLogForVehicle :one
-SELECT id, user_id, vehicle_id, filled_at, odometer, trip_distance_tenths, volume_milli, volume_unit, price_per_unit_mills, total_cost_cents, is_full, missed_previous, station, fuel_grade, notes, created_at, updated_at, created_by FROM fuel_logs WHERE vehicle_id = ?1 AND user_id = ?2
+SELECT id, user_id, vehicle_id, filled_at, odometer, trip_distance_tenths, volume_milli, volume_unit, price_per_unit_mills, total_cost_cents, is_full, missed_previous, station, fuel_grade, notes, created_at, updated_at, created_by, unusual FROM fuel_logs WHERE vehicle_id = ?1 AND user_id = ?2
 ORDER BY filled_at DESC, id DESC LIMIT 1
 `
 
@@ -228,12 +233,13 @@ func (q *Queries) LatestFuelLogForVehicle(ctx context.Context, arg LatestFuelLog
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.CreatedBy,
+		&i.Unusual,
 	)
 	return i, err
 }
 
 const listAllFuelLogs = `-- name: ListAllFuelLogs :many
-SELECT id, user_id, vehicle_id, filled_at, odometer, trip_distance_tenths, volume_milli, volume_unit, price_per_unit_mills, total_cost_cents, is_full, missed_previous, station, fuel_grade, notes, created_at, updated_at, created_by FROM fuel_logs WHERE user_id = ? ORDER BY vehicle_id, filled_at, odometer, id
+SELECT id, user_id, vehicle_id, filled_at, odometer, trip_distance_tenths, volume_milli, volume_unit, price_per_unit_mills, total_cost_cents, is_full, missed_previous, station, fuel_grade, notes, created_at, updated_at, created_by, unusual FROM fuel_logs WHERE user_id = ? ORDER BY vehicle_id, filled_at, odometer, id
 `
 
 func (q *Queries) ListAllFuelLogs(ctx context.Context, userID int64) ([]FuelLog, error) {
@@ -264,6 +270,7 @@ func (q *Queries) ListAllFuelLogs(ctx context.Context, userID int64) ([]FuelLog,
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.CreatedBy,
+			&i.Unusual,
 		); err != nil {
 			return nil, err
 		}
@@ -311,7 +318,7 @@ func (q *Queries) ListFuelGrades(ctx context.Context, userID int64) ([]FuelGrade
 }
 
 const listFuelLogs = `-- name: ListFuelLogs :many
-SELECT id, user_id, vehicle_id, filled_at, odometer, trip_distance_tenths, volume_milli, volume_unit, price_per_unit_mills, total_cost_cents, is_full, missed_previous, station, fuel_grade, notes, created_at, updated_at, created_by FROM fuel_logs WHERE vehicle_id = ?1 AND user_id = ?2 ORDER BY filled_at, odometer, id
+SELECT id, user_id, vehicle_id, filled_at, odometer, trip_distance_tenths, volume_milli, volume_unit, price_per_unit_mills, total_cost_cents, is_full, missed_previous, station, fuel_grade, notes, created_at, updated_at, created_by, unusual FROM fuel_logs WHERE vehicle_id = ?1 AND user_id = ?2 ORDER BY filled_at, odometer, id
 `
 
 type ListFuelLogsParams struct {
@@ -347,6 +354,7 @@ func (q *Queries) ListFuelLogs(ctx context.Context, arg ListFuelLogsParams) ([]F
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.CreatedBy,
+			&i.Unusual,
 		); err != nil {
 			return nil, err
 		}
@@ -397,10 +405,10 @@ const updateFuelLog = `-- name: UpdateFuelLog :one
 UPDATE fuel_logs SET
   filled_at = ?1, odometer = ?2, trip_distance_tenths = ?3, volume_milli = ?4, volume_unit = ?5,
   price_per_unit_mills = ?6, total_cost_cents = ?7,
-  is_full = ?8, missed_previous = ?9, station = ?10, fuel_grade = ?11, notes = ?12,
-  updated_at = ?13
-WHERE id = ?14 AND user_id = ?15
-RETURNING id, user_id, vehicle_id, filled_at, odometer, trip_distance_tenths, volume_milli, volume_unit, price_per_unit_mills, total_cost_cents, is_full, missed_previous, station, fuel_grade, notes, created_at, updated_at, created_by
+  is_full = ?8, missed_previous = ?9, unusual = ?10, station = ?11, fuel_grade = ?12, notes = ?13,
+  updated_at = ?14
+WHERE id = ?15 AND user_id = ?16
+RETURNING id, user_id, vehicle_id, filled_at, odometer, trip_distance_tenths, volume_milli, volume_unit, price_per_unit_mills, total_cost_cents, is_full, missed_previous, station, fuel_grade, notes, created_at, updated_at, created_by, unusual
 `
 
 type UpdateFuelLogParams struct {
@@ -413,6 +421,7 @@ type UpdateFuelLogParams struct {
 	TotalCostCents     int64
 	IsFull             int64
 	MissedPrevious     int64
+	Unusual            int64
 	Station            *string
 	FuelGrade          *string
 	Notes              *string
@@ -432,6 +441,7 @@ func (q *Queries) UpdateFuelLog(ctx context.Context, arg UpdateFuelLogParams) (F
 		arg.TotalCostCents,
 		arg.IsFull,
 		arg.MissedPrevious,
+		arg.Unusual,
 		arg.Station,
 		arg.FuelGrade,
 		arg.Notes,
@@ -459,6 +469,7 @@ func (q *Queries) UpdateFuelLog(ctx context.Context, arg UpdateFuelLogParams) (F
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.CreatedBy,
+		&i.Unusual,
 	)
 	return i, err
 }

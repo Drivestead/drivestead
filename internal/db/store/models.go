@@ -98,6 +98,14 @@ type DocumentFile struct {
 	CreatedAt    int64
 }
 
+type EconomyAlert struct {
+	VehicleID   int64
+	RaisedAt    int64
+	DismissedAt *int64
+	PushOwed    int64
+	EmailOwed   int64
+}
+
 type Expense struct {
 	ID             int64
 	UserID         int64
@@ -165,6 +173,7 @@ type FuelLog struct {
 	CreatedAt          int64
 	UpdatedAt          int64
 	CreatedBy          *int64
+	Unusual            int64
 }
 
 type FuelStation struct {
@@ -446,6 +455,10 @@ type User struct {
 	UpdatedAt               int64
 	DefaultVehicleID        *int64
 	HideArchived            int64
+	EconomyAlert            int64
+	EconomyAlertPct         int64
+	EconomyAlertEmail       *int64
+	EconomyAlertPush        int64
 }
 
 type UserIdentity struct {

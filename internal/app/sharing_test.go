@@ -304,6 +304,8 @@ func TestVehicleSharingMatrix(t *testing.T) {
 		{"DELETE", "/api/fuel/{id}", p("/api/fuel/%d", fx.ownerFuel), nil, nil, st(skip, 403, 403, 404, 404, 404, 403, 403)},
 		{"DELETE", "/api/fuel/{id}", p("/api/fuel/%d", fx.loggerFuel), nil, nil, st(skip, skip, 403, 404, 404, 404, 403, skip)},
 		{"DELETE", "/api/fuel/{id}", p("/api/fuel/%d", fx.carBFuel), nil, nil, st(skip, 404, 404, 404, 404, 404, 403, 404)},
+		{"POST", "/api/vehicles/{id}/economy-alert/dismiss", p("/api/vehicles/%d/economy-alert/dismiss", A), nil, nil, st(204, 403, 403, 404, 404, 404, 403, 403)},
+		{"POST", "/api/vehicles/{id}/economy-alert/dismiss", p("/api/vehicles/%d/economy-alert/dismiss", B), nil, nil, st(204, 404, 404, 404, 404, 404, 403, 404)},
 		// Service records and the owner's service types.
 		{"GET", "/api/service-types", p("/api/service-types?vehicle_id=%d", A), nil, nil, st(200, 200, 200, 404, 404, 404, 200, 200)},
 		{"GET", "/api/service-types", p("/api/service-types?vehicle_id=%d", B), nil, nil, st(200, 404, 404, 404, 404, 404, 404, 404)},

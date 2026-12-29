@@ -26,6 +26,7 @@ type Values = {
   volume_unit: "gal_us" | "l";
   is_full: boolean;
   missed_previous: boolean;
+  unusual_tank: boolean;
   station: string;
   fuel_grade: string;
   notes: string;
@@ -220,6 +221,7 @@ export function FuelForm({ vehicleId, existing, onSaved }: { vehicleId: number; 
           volume_unit: existing.volume_unit,
           is_full: existing.is_full,
           missed_previous: existing.missed_previous,
+          unusual_tank: existing.unusual_tank,
           station: existing.station ?? "",
           fuel_grade: existing.fuel_grade ?? "",
           notes: existing.notes ?? "",
@@ -230,6 +232,7 @@ export function FuelForm({ vehicleId, existing, onSaved }: { vehicleId: number; 
           volume_unit: user.volume_unit,
           is_full: true,
           missed_previous: false,
+          unusual_tank: false,
           station: defaults.data?.stations[0]?.name ?? "",
           fuel_grade: defaults.data?.vehicles.find((v) => v.vehicle_id === vehicleId)?.last_fuel_grade ?? "",
         },
@@ -316,6 +319,7 @@ export function FuelForm({ vehicleId, existing, onSaved }: { vehicleId: number; 
       volume_unit: v.volume_unit,
       is_full: v.is_full,
       missed_previous: v.missed_previous,
+      unusual_tank: v.unusual_tank,
       station: v.station || null,
       fuel_grade: v.fuel_grade || null,
       notes: v.notes || null,
@@ -421,6 +425,7 @@ export function FuelForm({ vehicleId, existing, onSaved }: { vehicleId: number; 
         </summary>
         <div className="mt-1 grid gap-4 pb-2">
           <Checkbox className="min-h-11" label="I missed logging the previous fill-up" {...register("missed_previous")} />
+          <Checkbox className="min-h-11" label="Unusual tank, such as towing (leave it out of the economy drop alert)" {...register("unusual_tank")} />
           <Field label="Date and time" htmlFor="filled_at" error={e.filled_at?.message}>
             <Input id="filled_at" type="datetime-local" {...register("filled_at")} />
           </Field>

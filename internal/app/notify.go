@@ -12,6 +12,7 @@ import (
 	"github.com/Drivestead/drivestead/internal/db/store"
 	"github.com/Drivestead/drivestead/internal/push"
 	"github.com/Drivestead/drivestead/internal/reminders"
+	"github.com/Drivestead/drivestead/internal/units"
 )
 
 func fmtInt(n int64) string { return strconv.FormatInt(n, 10) }
@@ -43,6 +44,15 @@ func (s *Server) runReminderNotifications(ctx context.Context) {
 		s.log.Error("reminder notifications: list warranties", "err", err)
 		return
 	}
+	drops, err := s.db.R.ListOwedEconomyAlerts(ctx)
+	if err != nil {
+		s.log.Error("reminder notifications: list economy alerts", "err", err)
+		return
+	}
+	dropsByUser := map[int64][]store.ListOwedEconomyAlertsRow{}
+	for _, d := range drops {
+		dropsByUser[d.UserID] = append(dropsByUser[d.UserID], d)
+	}
 	byUser := map[int64][]store.Reminder{}
 	for _, r := range open {
 		byUser[r.UserID] = append(byUser[r.UserID], r)
@@ -65,6 +75,9 @@ func (s *Server) runReminderNotifications(ctx context.Context) {
 		}
 	}
 	for id := range warrantiesByUser {
+		userIDs = append(userIDs, id)
+	}
+	for id := range dropsByUser {
 		userIDs = append(userIDs, id)
 	}
 	slices.Sort(userIDs)
@@ -100,7 +113,12 @@ func (s *Server) runReminderNotifications(ctx context.Context) {
 			s.log.Error("reminder notifications: evaluate warranties", "user_id", userID, "err", err)
 			continue
 		}
-		if len(services)+len(documents)+len(covered) == 0 {
+		dropped, err := s.economyNotices(ctx, u, dropsByUser[userID])
+		if err != nil {
+			s.log.Error("reminder notifications: evaluate economy alerts", "user_id", userID, "err", err)
+			continue
+		}
+		if len(services)+len(documents)+len(covered)+len(dropped) == 0 {
 			continue
 		}
 		prefs, err := s.notificationPrefs(ctx, u)
@@ -115,6 +133,7 @@ func (s *Server) runReminderNotifications(ctx context.Context) {
 			return alertChannels{Email: p.Email && canEmail, Push: p.Push && len(subs) > 0}
 		}
 		wantService, wantDocument, wantWarranty := want(alertService), want(alertDocument), want(alertWarranty)
+		wantEconomy := want(alertEconomy)
 
 		// Each channel sends what it still owes and is marked on its own, so
 		// one that fails is retried without repeating the other.
@@ -137,8 +156,14 @@ func (s *Server) runReminderNotifications(ctx context.Context) {
 					warrantyLines = append(warrantyLines, n.line)
 				}
 			}
-			if len(items)+len(docLines)+len(warrantyLines) > 0 {
-				pushed = s.sendPush(ctx, subs, pushNotice(items, lines, docLines, warrantyLines))
+			var drops []economyNotice
+			for _, n := range dropped {
+				if n.push && wantEconomy.Push {
+					drops = append(drops, n)
+				}
+			}
+			if len(items)+len(docLines)+len(warrantyLines)+len(drops) > 0 {
+				pushed = s.sendPush(ctx, subs, pushNotice(items, lines, docLines, warrantyLines, drops))
 			}
 		}
 		{
@@ -159,8 +184,14 @@ func (s *Server) runReminderNotifications(ctx context.Context) {
 					warrantyLines = append(warrantyLines, n.line)
 				}
 			}
-			if len(items)+len(docLines)+len(warrantyLines) > 0 {
-				if err := s.sendReminderEmail(ctx, u, items, lines, docLines, warrantyLines); err != nil {
+			var drops []economyNotice
+			for _, n := range dropped {
+				if n.email && wantEconomy.Email {
+					drops = append(drops, n)
+				}
+			}
+			if len(items)+len(docLines)+len(warrantyLines)+len(drops) > 0 {
+				if err := s.sendReminderEmail(ctx, u, items, lines, docLines, warrantyLines, drops); err != nil {
 					s.log.Error("reminder notifications: send", "user_id", userID, "err", err)
 				} else {
 					emailed = true
@@ -190,6 +221,10 @@ func (s *Server) runReminderNotifications(ctx context.Context) {
 			push, email := mark(n.channels, wantWarranty)
 			s.markWarrantyNotified(ctx, n.id, n.state, push, email)
 		}
+		for _, n := range dropped {
+			push, email := mark(n.channels, wantEconomy)
+			s.markEconomyNotified(ctx, n.vehicleID, channels{push: n.push && !push, email: n.email && !email})
+		}
 		if emailed || pushed > 0 {
 			s.log.Info("reminders sent", "user_id", userID, "email", emailed, "push", pushed)
 		}
@@ -201,8 +236,8 @@ type channels struct{ push, email bool }
 
 // pushNotice is the short form of a reminder digest. It names vehicles and
 // items only; it can show on a locked screen.
-func pushNotice(services []reminderDTO, serviceLines, docLines, warrantyLines []string) push.Message {
-	items := make([]string, 0, len(services)+len(docLines)+len(warrantyLines))
+func pushNotice(services []reminderDTO, serviceLines, docLines, warrantyLines []string, drops []economyNotice) push.Message {
+	items := make([]string, 0, len(services)+len(docLines)+len(warrantyLines)+len(drops))
 	for _, d := range services {
 		status := map[string]string{
 			reminders.StatusUpcoming: "coming up",
@@ -220,6 +255,9 @@ func pushNotice(services []reminderDTO, serviceLines, docLines, warrantyLines []
 	for _, l := range warrantyLines {
 		items = append(items, strings.TrimPrefix(l, "- "))
 	}
+	for _, d := range drops {
+		items = append(items, d.summary())
+	}
 	title := fmt.Sprintf("%d items need attention", len(items))
 	if len(items) == 1 {
 		title = "1 item needs attention"
@@ -232,13 +270,17 @@ func pushNotice(services []reminderDTO, serviceLines, docLines, warrantyLines []
 	case len(serviceLines) > 0:
 	case len(docLines) > 0:
 		path = "vehicles"
-	default:
+	case len(warrantyLines) > 0:
 		path = "service?tab=warranties"
+	case len(drops) == 1:
+		path = fmt.Sprintf("vehicles/%d?tab=fuel", drops[0].vehicleID)
+	default:
+		path = "vehicles"
 	}
 	return push.Message{Title: title, Body: strings.Join(items, "\n"), Path: path, Tag: "reminders"}
 }
 
-func (s *Server) sendReminderEmail(ctx context.Context, u store.User, notify []reminderDTO, lines, docLines, warrantyLines []string) error {
+func (s *Server) sendReminderEmail(ctx context.Context, u store.User, notify []reminderDTO, lines, docLines, warrantyLines []string, drops []economyNotice) error {
 	docs, covers := len(docLines), len(warrantyLines)
 	estimated := ""
 	for _, d := range notify {
@@ -261,10 +303,25 @@ func (s *Server) sendReminderEmail(ctx context.Context, u store.User, notify []r
 			body.WriteString("Items marked ESTIMATED are projected from your recent driving.\n\n")
 		}
 	}
-	body.WriteString("Open " + brand.Name + " to log the service, renew the document or adjust the schedule: " + s.cfg.BaseURL.String() + "/\n" +
-		"\nYou can change reminder thresholds or turn off these emails in Settings.\n")
+	if len(drops) > 0 {
+		body.WriteString("Fuel economy has dropped:\n\n")
+		for _, d := range drops {
+			fmt.Fprintf(&body, "- %s (%d%% %s)\n  Fill-ups: %svehicles/%d?tab=fuel\n", d.summary(), d.drop.Percent,
+				worseWord(d.drop.EconomyUnit), strings.TrimSuffix(s.cfg.BaseURL.String(), "/")+"/", d.vehicleID)
+		}
+		body.WriteString("\nTire pressure, a dragging brake or a dirty air filter are common causes. Cold weather, towing " +
+			"and short trips lower economy too. A mistyped odometer or volume looks the same, so check the fill-ups first.\n\n")
+	}
+	if len(lines)+docs+covers > 0 {
+		body.WriteString("Open " + brand.Name + " to log the service, renew the document or adjust the schedule: " + s.cfg.BaseURL.String() + "/\n")
+	}
+	body.WriteString("\nYou can change reminder thresholds or turn off these emails in Settings.\n")
 	var subject string
 	switch {
+	case len(notify)+docs+covers == 0:
+		subject = brand.Name + ": fuel economy has dropped"
+	case len(drops) > 0:
+		subject = fmt.Sprintf(brand.Name+": %d item(s) need attention", len(notify)+docs+covers+len(drops))
 	case docs+covers == 0:
 		subject = fmt.Sprintf(brand.Name+": %d scheduled service(s) need attention", len(notify))
 	case len(notify)+covers == 0:
@@ -421,6 +478,14 @@ func describeDocument(d store.Document, v store.Vehicle, res reminders.Result) s
 		when = fmt.Sprintf("EXPIRED %d day(s) ago, on %s", -days, *d.ExpiresOn)
 	}
 	return fmt.Sprintf("- %s: %s %s", vehicleName(v), name, when)
+}
+
+// worseWord says which way the figures move when economy drops in a unit.
+func worseWord(unit string) string {
+	if unit == units.LPer100Km {
+		return "more fuel than usual"
+	}
+	return "below usual"
 }
 
 // oneLine strips line breaks from user text placed in a plain-text email.

@@ -166,7 +166,7 @@ func (q *Queries) InsertVehicleGrant(ctx context.Context, arg InsertVehicleGrant
 }
 
 const listAccessibleFuelLogs = `-- name: ListAccessibleFuelLogs :many
-SELECT id, user_id, vehicle_id, filled_at, odometer, trip_distance_tenths, volume_milli, volume_unit, price_per_unit_mills, total_cost_cents, is_full, missed_previous, station, fuel_grade, notes, created_at, updated_at, created_by FROM fuel_logs
+SELECT id, user_id, vehicle_id, filled_at, odometer, trip_distance_tenths, volume_milli, volume_unit, price_per_unit_mills, total_cost_cents, is_full, missed_previous, station, fuel_grade, notes, created_at, updated_at, created_by, unusual FROM fuel_logs
 WHERE vehicle_id IN (SELECT vehicle_id FROM vehicle_access WHERE vehicle_access.user_id = ?)
 ORDER BY vehicle_id, filled_at, odometer, id
 `
@@ -199,6 +199,7 @@ func (q *Queries) ListAccessibleFuelLogs(ctx context.Context, userID int64) ([]F
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.CreatedBy,
+			&i.Unusual,
 		); err != nil {
 			return nil, err
 		}

@@ -9,16 +9,16 @@ SELECT * FROM fuel_logs WHERE id = @id AND user_id = @user_id;
 
 -- name: CreateFuelLog :one
 INSERT INTO fuel_logs (user_id, vehicle_id, filled_at, odometer, trip_distance_tenths, volume_milli, volume_unit,
-  price_per_unit_mills, total_cost_cents, is_full, missed_previous, station, fuel_grade, notes, created_by, created_at, updated_at)
+  price_per_unit_mills, total_cost_cents, is_full, missed_previous, unusual, station, fuel_grade, notes, created_by, created_at, updated_at)
 VALUES (@user_id, @vehicle_id, @filled_at, @odometer, @trip_distance_tenths, @volume_milli, @volume_unit,
-  @price_per_unit_mills, @total_cost_cents, @is_full, @missed_previous, @station, @fuel_grade, @notes, @created_by, @now, @now)
+  @price_per_unit_mills, @total_cost_cents, @is_full, @missed_previous, @unusual, @station, @fuel_grade, @notes, @created_by, @now, @now)
 RETURNING *;
 
 -- name: UpdateFuelLog :one
 UPDATE fuel_logs SET
   filled_at = @filled_at, odometer = @odometer, trip_distance_tenths = @trip_distance_tenths, volume_milli = @volume_milli, volume_unit = @volume_unit,
   price_per_unit_mills = @price_per_unit_mills, total_cost_cents = @total_cost_cents,
-  is_full = @is_full, missed_previous = @missed_previous, station = @station, fuel_grade = @fuel_grade, notes = @notes,
+  is_full = @is_full, missed_previous = @missed_previous, unusual = @unusual, station = @station, fuel_grade = @fuel_grade, notes = @notes,
   updated_at = @now
 WHERE id = @id AND user_id = @user_id
 RETURNING *;
