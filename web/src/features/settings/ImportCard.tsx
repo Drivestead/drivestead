@@ -1,7 +1,7 @@
 import { APP_NAME } from "@/lib/brand";
 import * as React from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { FileUp, FolderOpen, Undo2 } from "lucide-react";
+import { Download, FileUp, FolderOpen, Undo2 } from "lucide-react";
 import { del, get, upload } from "@/lib/api";
 import { dataKeys, useVehicles } from "@/lib/queries";
 import { civilDate, dateTime, moneyAmount, num, vehicleTitle } from "@/lib/format";
@@ -11,11 +11,12 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useConfirm } from "@/components/ui/dialog";
 import { Checkbox, Select } from "@/components/ui/input";
 import { Badge, ErrorBox, Field, Notice, Spinner } from "@/components/ui/misc";
+import { ColumnGuide, SheetBadges, SheetFiles, useSheets, type SheetFile } from "./SheetImport";
 
-// Import from Fuelly or LubeLogger: choose a file, preview (nothing is
+// Import from Fuelly, LubeLogger, Drivestead's CSV template or any other CSV: choose a file, preview (nothing is
 // saved), adjust formats if needed, then import. Each import can be undone.
 
-type Source = "fuelly" | "lubelogger";
+type Source = "fuelly" | "lubelogger" | "drivestead" | "csv";
 
 interface Options {
   date_order: "auto" | "mdy" | "dmy";
@@ -48,7 +49,11 @@ interface Preview {
   files: { name: string; kind: string; rows: number; columns: { header: string; field: string }[]; unmapped: string[] | null; note?: string; choosable: boolean }[];
   vehicles: string[] | null;
   warnings: string[] | null;
-  counts: { fuel: number; service: number; upgrades: number; duplicates: number; skipped: number; errors: number };
+  needs?: string[];
+  counts: {
+    fuel: number; service: number; upgrades: number; vehicles: number; expenses: number; reminders: number; warranties: number;
+    duplicates: number; skipped: number; errors: number;
+  };
   rows: PreviewRow[];
   rows_truncated: boolean;
 }
@@ -60,6 +65,10 @@ interface ImportBatch {
   fuel: number;
   service: number;
   upgrades: number;
+  vehicles: number;
+  expenses: number;
+  reminders: number;
+  warranties: number;
   skipped: number;
   errors: number;
   remaining: number;
@@ -67,7 +76,16 @@ interface ImportBatch {
   undone_at: number | null;
 }
 
-const sourceLabel: Record<string, string> = { fuelly: "Fuelly", lubelogger: "LubeLogger" };
+const sourceLabel: Record<string, string> = { fuelly: "Fuelly", lubelogger: "LubeLogger", drivestead: "a CSV template or export", csv: "another CSV" };
+const recordLabels = [
+  ["vehicles", "vehicle", "vehicles"], ["fuel", "fill-up", "fill-ups"], ["service", "service record", "service records"],
+  ["upgrades", "upgrade", "upgrades"], ["expenses", "expense", "expenses"], ["reminders", "scheduled service", "scheduled services"],
+  ["warranties", "warranty", "warranties"],
+] as const;
+type Counted = Record<(typeof recordLabels)[number][0], number>;
+const recordList = (c: Counted) =>
+  recordLabels.filter(([k]) => c[k] > 0).map(([k, one, many]) => `${num(c[k])} ${c[k] === 1 ? one : many}`).join(", ");
+const recordTotal = (c: Counted) => recordLabels.reduce((n, [k]) => n + (c[k] ?? 0), 0);
 const kindLabel: Record<string, string> = {
   fuel: "Fill-ups", service: "Service records", repair: "Repairs (as service records)", upgrade: "Upgrades", unsupported: "Not imported",
   unknown: "Choose a record type", skip: "Not imported",
@@ -90,6 +108,9 @@ export function ImportCard() {
   const [opts, setOpts] = React.useState<Options>(defaultOptions);
   const [vehicleMap, setVehicleMap] = React.useState<Record<string, number>>({});
   const [fileKinds, setFileKinds] = React.useState<Record<string, string>>({});
+  const [columnMap, setColumnMap] = React.useState<Record<string, Record<string, string>>>({});
+  const sheets = useSheets().data?.sheets ?? [];
+  const isSheet = source === "drivestead" || source === "csv";
   const [preview, setPreview] = React.useState<Preview | null>(null);
   const [busy, setBusy] = React.useState<"" | "preview" | "commit">("");
   const [err, setErr] = React.useState<unknown>(null);
@@ -103,38 +124,50 @@ export function ImportCard() {
 
   const set = <K extends keyof Options>(k: K, v: Options[K]) => { setOpts((o) => ({ ...o, [k]: v })); setPreview(null); };
 
-  const form = (kinds = fileKinds) => {
+  // Choices made a moment ago are passed in, as state isn't updated yet.
+  interface Choices {
+    opts?: Options;
+    kinds?: Record<string, string>;
+    vehicles?: Record<string, number>;
+    columns?: Record<string, Record<string, string>>;
+  }
+
+  const form = (c: Choices = {}) => {
     const fd = new FormData();
-    const mapped = Object.keys(vehicleMap).length ? { vehicle_map: vehicleMap } : {};
-    fd.append("options", JSON.stringify({ source, vehicle_id: vehicleId, ...opts, ...mapped, file_kinds: kinds }));
+    const map = c.vehicles ?? vehicleMap;
+    const columns = c.columns ?? columnMap;
+    const mapped = Object.keys(map).length ? { vehicle_map: map } : {};
+    const matched = Object.keys(columns).length ? { column_map: columns } : {};
+    fd.append("options", JSON.stringify({ source, vehicle_id: vehicleId, ...(c.opts ?? opts), ...mapped, ...matched, file_kinds: c.kinds ?? fileKinds }));
     fd.append("file", file as File);
     return fd;
   };
 
-  const runPreview = async (kinds = fileKinds) => {
+  const runPreview = async (c: Choices = {}) => {
     if (!file) return;
     setErr(null); setDone(""); setBusy("preview");
     try {
-      const p = await upload<Preview>("api/import/preview", form(kinds));
+      const p = await upload<Preview>("api/import/preview", form(c));
       setPreview(p);
     } catch (e) { setErr(e); setPreview(null); } finally { setBusy(""); }
   };
+
+  const reset = () => { setVehicleMap({}); setFileKinds({}); setColumnMap({}); setPreview(null); };
 
   const commit = async () => {
     setErr(null); setBusy("commit");
     try {
       const r = await upload<{ counts: Preview["counts"] }>("api/import/commit", form());
       const c = r.counts;
-      setDone(`Imported ${c.fuel} fill-ups, ${c.service} service records and ${c.upgrades} upgrades.` +
-        (c.duplicates ? ` Skipped ${c.duplicates} already in ${APP_NAME}.` : ""));
-      setPreview(null); setFile(null); setVehicleMap({}); setFileKinds({});
+      setDone(`Imported ${recordList(c)}.` + (c.duplicates ? ` Skipped ${c.duplicates} already in ${APP_NAME}.` : ""));
+      reset(); setFile(null);
       if (fileInput.current) fileInput.current.value = "";
       for (const k of [...dataKeys, "imports", "service-types"]) qc.invalidateQueries({ queryKey: [k] });
     } catch (e) { setErr(e); } finally { setBusy(""); }
   };
 
   const undo = async (b: ImportBatch) => {
-    if (!confirm(`Undo the import of ${b.file_name}? This deletes the ${b.remaining} record(s) it added that still exist, including any edits made to them since and files attached to them. Service types left unused are removed too.`)) return;
+    if (!confirm(`Undo the import of ${b.file_name}? This deletes the ${b.remaining} record(s) it added that still exist, including any edits made to them since and files attached to them. Service types left unused are removed too.${b.vehicles > 0 ? " A vehicle it added is kept if anything has been put on it since." : ""}`)) return;
     setErr(null);
     try {
       await del(`api/imports/${b.id}`);
@@ -142,36 +175,66 @@ export function ImportCard() {
     } catch (e) { setErr(e); }
   };
 
-  const total = preview ? preview.counts.fuel + preview.counts.service + preview.counts.upgrades : 0;
+  const total = preview ? recordTotal(preview.counts) : 0;
+  const needs = preview?.needs ?? [];
   const fileVehicles = preview?.vehicles ?? [];
-  const needsKind = preview?.files.some((f) => f.kind === "unknown") ?? false;
+  const needsKind = !isSheet && (preview?.files.some((f) => f.kind === "unknown") ?? false);
+  const incomplete = needsKind || needs.length > 0;
   const hasService = preview?.files.some((f) => f.kind === "service" || f.kind === "repair");
   const chooseKind = (name: string, kind: string) => {
     const next = { ...fileKinds, [name]: kind };
     setFileKinds(next);
-    runPreview(next);
+    // The matched columns belonged to the old kind.
+    const columns = { ...columnMap };
+    delete columns[name];
+    setColumnMap(columns);
+    runPreview({ kinds: next, columns });
+  };
+  const chooseColumn = (f: SheetFile, field: string, header: string) => {
+    const columns = { ...columnMap, [f.name]: { ...f.columns, [field]: header } };
+    setColumnMap(columns);
+    runPreview({ columns });
+  };
+  const answer = <K extends keyof Options>(k: K, v: Options[K]) => {
+    const next = { ...opts, [k]: v };
+    setOpts(next);
+    runPreview({ opts: next });
+  };
+  const chooseVehicle = (name: string, id: number) => {
+    const next = { ...vehicleMap, [name]: id };
+    setVehicleMap(next);
+    if (isSheet) runPreview({ vehicles: next });
+    else setPreview(null);
   };
 
   return (
     <Card>
-      <CardHeader><CardTitle>Import from another app</CardTitle></CardHeader>
+      <CardHeader><CardTitle>Import</CardTitle></CardHeader>
       <CardContent className="grid gap-4 text-sm">
         <p className="text-muted-foreground">
-          Bring in history from <strong>Fuelly</strong> (the fuel-up and service CSV exports) or <strong>LubeLogger</strong> (the CSV export of each tab:
-          Fuel, Service, Repairs, Upgrades; several CSVs can go in one zip). You see a preview first, and nothing is saved until you
-          confirm. Rows already in {APP_NAME} are skipped, so importing the same file twice is safe.
+          Bring in history from <strong>Fuelly</strong>, <strong>LubeLogger</strong>, the {APP_NAME} <strong>CSV template</strong> or
+          exports, or <strong>any other CSV</strong>. Several CSVs can go in one zip. You see a preview first, and nothing is saved until
+          you confirm. Rows already in {APP_NAME} are skipped, so importing the same file twice is safe.
         </p>
+        <div>
+          <Button variant="outline" size="sm" asChild>
+            <a href="api/import/template" download><Download /> Download the template</a>
+          </Button>
+        </div>
+        {sheets.length > 0 && <ColumnGuide sheets={sheets} />}
         <ErrorBox error={err} />
         {done && <Notice className="border-success/40 bg-success/10" ><span role="status">{done}</span></Notice>}
 
         <div className="grid gap-3 sm:grid-cols-3">
           <Field label="From" htmlFor="imp-source">
-            <Select id="imp-source" value={source} onChange={(e) => { setSource(e.target.value as Source); setPreview(null); }}>
+            <Select id="imp-source" value={source} onChange={(e) => { setSource(e.target.value as Source); reset(); }}>
               <option value="fuelly">Fuelly</option>
               <option value="lubelogger">LubeLogger</option>
+              <option value="drivestead">{APP_NAME} template or export</option>
+              <option value="csv">Another CSV</option>
             </Select>
           </Field>
-          <Field label="Into vehicle" htmlFor="imp-vehicle">
+          <Field label={isSheet ? "Vehicle, if a row names none" : "Into vehicle"} htmlFor="imp-vehicle">
             <Select id="imp-vehicle" value={vehicleId} onChange={(e) => { setVehicleId(Number(e.target.value)); setPreview(null); }}>
               {active.length === 0 && <option value={0}>Add a vehicle first</option>}
               {active.map((v) => <option key={v.id} value={v.id}>{vehicleTitle(v)}</option>)}
@@ -186,7 +249,7 @@ export function ImportCard() {
               <span id="imp-file-name" className="min-w-0 truncate text-muted-foreground">{file?.name ?? "No file chosen"}</span>
               <input id="imp-file" ref={fileInput} type="file" className="sr-only" tabIndex={-1}
                 accept=".csv,.zip,text/csv,application/zip"
-                onChange={(e) => { setFile(e.target.files?.[0] ?? null); setFileKinds({}); setPreview(null); setDone(""); }} />
+                onChange={(e) => { setFile(e.target.files?.[0] ?? null); reset(); setDone(""); }} />
             </div>
           </Field>
           </div>
@@ -238,10 +301,10 @@ export function ImportCard() {
         </details>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Button variant={preview ? "outline" : "default"} onClick={() => runPreview()} disabled={!file || !vehicleId || busy !== ""}>
+          <Button variant={preview ? "outline" : "default"} onClick={() => runPreview()} disabled={!file || (!vehicleId && !isSheet) || busy !== ""}>
             {busy === "preview" ? <Spinner className="size-4" /> : <FileUp />} Preview
           </Button>
-          {preview && !needsKind && (
+          {preview && !incomplete && (
             <Button variant="default" onClick={commit} disabled={total === 0 || busy !== ""}>
               {busy === "commit" && <Spinner className="size-4" />} Import {num(total)} record{total === 1 ? "" : "s"}
             </Button>
@@ -256,7 +319,50 @@ export function ImportCard() {
                 exports look the same, so {APP_NAME} can't tell them apart.
               </Notice>
             )}
-            {!needsKind && <div className="flex flex-wrap gap-2">
+            {needs.some((n) => !n.includes(":")) && (
+              <Notice className="grid gap-3 border-warning/50 bg-warning/10">
+                <strong>The file doesn't say. Please choose:</strong>
+                {needs.includes("date_order") && (
+                  <Field label="Dates like 03/04/2026 are" htmlFor="ask-date">
+                    <Select id="ask-date" value="" onChange={(e) => answer("date_order", e.target.value as Options["date_order"])}>
+                      <option value="" disabled>Choose…</option>
+                      <option value="mdy">Month/day/year (March 4)</option>
+                      <option value="dmy">Day/month/year (April 3)</option>
+                    </Select>
+                  </Field>
+                )}
+                {needs.includes("decimal") && (
+                  <Field label="A number like 1,234 is" htmlFor="ask-dec">
+                    <Select id="ask-dec" value="" onChange={(e) => answer("decimal", e.target.value as Options["decimal"])}>
+                      <option value="" disabled>Choose…</option>
+                      <option value="dot">One thousand two hundred thirty-four</option>
+                      <option value="comma">One point two three four</option>
+                    </Select>
+                  </Field>
+                )}
+                {needs.includes("volume_unit") && (
+                  <Field label="Fuel volume is in" htmlFor="ask-vol">
+                    <Select id="ask-vol" value="" onChange={(e) => answer("volume_unit", e.target.value as Options["volume_unit"])}>
+                      <option value="" disabled>Choose…</option>
+                      <option value="gal_us">US gallons</option>
+                      <option value="gal_uk">UK (imperial) gallons</option>
+                      <option value="l">Liters</option>
+                    </Select>
+                  </Field>
+                )}
+                {needs.includes("distance_unit") && (
+                  <Field label="Distances are in" htmlFor="ask-dist">
+                    <Select id="ask-dist" value="" onChange={(e) => answer("distance_unit", e.target.value as Options["distance_unit"])}>
+                      <option value="" disabled>Choose…</option>
+                      <option value="mi">Miles</option>
+                      <option value="km">Kilometers</option>
+                    </Select>
+                  </Field>
+                )}
+              </Notice>
+            )}
+            {isSheet && !incomplete && <SheetBadges counts={preview.counts} />}
+            {!isSheet && !needsKind && <div className="flex flex-wrap gap-2">
               {(preview.counts.fuel > 0 || total === 0) && <Badge variant="success">{preview.counts.fuel} new fill-ups</Badge>}
               {preview.counts.service > 0 && <Badge variant="success">{preview.counts.service} new service records</Badge>}
               {preview.counts.upgrades > 0 && <Badge variant="success">{preview.counts.upgrades} new upgrades</Badge>}
@@ -264,7 +370,7 @@ export function ImportCard() {
               {preview.counts.skipped > 0 && <Badge variant="outline">{preview.counts.skipped} skipped</Badge>}
               {preview.counts.errors > 0 && <Badge variant="destructive">{preview.counts.errors} can't be read</Badge>}
             </div>}
-            {!needsKind && <p className="text-xs text-muted-foreground">
+            {!incomplete && <p className="text-xs text-muted-foreground">
               Read as {sourceLabel[preview.detected.source]}, dates {preview.detected.date_order === "dmy" ? "day/month" : "month/day"}
               {", "}decimal {preview.detected.decimal === "comma" ? "comma" : "dot"}, volume {
                 ({ gal_us: "US gallons", gal_uk: "UK gallons", l: "liters" } as Record<string, string>)[preview.detected.volume_unit] ?? preview.detected.volume_unit
@@ -272,7 +378,10 @@ export function ImportCard() {
             </p>}
             {(preview.warnings ?? []).map((w) => <Notice key={w} className="border-warning/50 bg-warning/10">{w}</Notice>)}
 
-            <ul className="grid gap-1">
+            {isSheet && <SheetFiles files={preview.files as unknown as SheetFile[]} sheets={sheets} matchColumns={source === "csv"}
+              disabled={busy !== ""} onKind={chooseKind} onColumn={chooseColumn} />}
+
+            {!isSheet && <ul className="grid gap-1">
               {preview.files.map((f) => (
                 <li key={f.name} className="rounded-md border p-2">
                   <div className="flex flex-wrap items-center gap-2">
@@ -309,21 +418,24 @@ export function ImportCard() {
                   )}
                 </li>
               ))}
-            </ul>
+            </ul>}
 
-            {fileVehicles.length > 1 && (
+            {fileVehicles.length > (isSheet ? 0 : 1) && (
               <div className="grid gap-2 rounded-md border p-3">
-                <p className="font-medium">This file has more than one vehicle. Choose where each one goes.</p>
+                <p className="font-medium">
+                  {isSheet ? "Which vehicle is each of these?" : "This file has more than one vehicle. Choose where each one goes."}
+                </p>
                 {fileVehicles.map((name) => (
                   <Field key={name} label={name} htmlFor={`imp-map-${name}`}>
-                    <Select id={`imp-map-${name}`} value={vehicleMap[name] ?? vehicleId}
-                      onChange={(e) => { setVehicleMap((m) => ({ ...m, [name]: Number(e.target.value) })); setPreview(null); }}>
+                    <Select id={`imp-map-${name}`} value={vehicleMap[name] ?? (isSheet ? "" : vehicleId)}
+                      onChange={(e) => chooseVehicle(name, Number(e.target.value))}>
+                      {isSheet && <option value="" disabled>Choose…</option>}
                       {active.map((v) => <option key={v.id} value={v.id}>{vehicleTitle(v)}</option>)}
                       <option value={0}>Don't import</option>
                     </Select>
                   </Field>
                 ))}
-                <p className="text-xs text-muted-foreground">Changing these clears the preview; preview again before importing.</p>
+                {!isSheet && <p className="text-xs text-muted-foreground">Changing these clears the preview; preview again before importing.</p>}
               </div>
             )}
 
@@ -348,7 +460,7 @@ export function ImportCard() {
                         {r.summary}
                         {r.message && <div className={r.status === "error" ? "text-destructive" : "text-muted-foreground"}>{r.message}</div>}
                       </td>
-                      <td className="p-2 text-right">{r.status === "error" ? "" : moneyAmount(r.amount, user.currency)}</td>
+                      <td className="p-2 text-right">{r.status === "error" || (isSheet && r.amount === 0) ? "" : moneyAmount(r.amount, user.currency)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -367,9 +479,9 @@ export function ImportCard() {
                   <div>
                     <div className="font-medium break-all">{b.file_name} <span className="font-normal text-muted-foreground">from {sourceLabel[b.source] ?? b.source}</span></div>
                     <div className="text-xs text-muted-foreground">
-                      {dateTime(b.created_at)}, {b.fuel} fill-ups, {b.service} service, {b.upgrades} upgrades
+                      {dateTime(b.created_at)}, {recordList(b) || "nothing"}
                       {b.skipped > 0 && `, ${b.skipped} skipped`}
-                      {b.undone_at ? `, undone ${dateTime(b.undone_at)}` : b.remaining < b.fuel + b.service + b.upgrades ? `, ${b.remaining} still present` : ""}
+                      {b.undone_at ? `, undone ${dateTime(b.undone_at)}` : b.remaining < recordTotal(b) ? `, ${b.remaining} still present` : ""}
                     </div>
                   </div>
                   {!b.undone_at && (

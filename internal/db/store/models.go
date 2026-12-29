@@ -184,18 +184,29 @@ type FuelStation struct {
 }
 
 type ImportBatch struct {
-	ID           int64
-	UserID       int64
-	Source       string
-	FileName     string
-	FileSha256   string
-	FuelCount    int64
-	ServiceCount int64
-	UpgradeCount int64
-	SkippedCount int64
-	ErrorCount   int64
-	CreatedAt    int64
-	UndoneAt     *int64
+	ID            int64
+	UserID        int64
+	Source        string
+	FileName      string
+	FileSha256    string
+	FuelCount     int64
+	ServiceCount  int64
+	UpgradeCount  int64
+	SkippedCount  int64
+	ErrorCount    int64
+	CreatedAt     int64
+	UndoneAt      *int64
+	VehicleCount  int64
+	ExpenseCount  int64
+	ReminderCount int64
+	WarrantyCount int64
+}
+
+type ImportExtraRecord struct {
+	BatchID  int64
+	UserID   int64
+	Entity   string
+	EntityID int64
 }
 
 type ImportRecord struct {

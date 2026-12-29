@@ -470,6 +470,8 @@ func TestVehicleSharingMatrix(t *testing.T) {
 		"PUT /api/expense-categories/{id}": "caller's own categories (TestExpensesCRUDAndIsolation)",
 		"GET /api/export/{kind}":           "TestVehicleSharingLists",
 		"GET /api/insights/year":           "aggregate over accessible vehicles (TestInsightsSharing)",
+		"GET /api/import/schema":           "column definitions; no user data",
+		"GET /api/import/template":         "empty template; no user data",
 		"POST /api/import/preview":         "imports only into the caller's own vehicles (TestImportIntoSharedVehicleIsOwnerOnly)",
 		"POST /api/import/commit":          "imports only into the caller's own vehicles (TestImportIntoSharedVehicleIsOwnerOnly)",
 		"GET /api/imports":                 "caller's own import history (user_id-scoped)",
@@ -799,6 +801,12 @@ func TestImportIntoSharedVehicleIsOwnerOnly(t *testing.T) {
 		t.Errorf("log user preview offers rows for the owner's car: %+v", p.Counts)
 	}
 	// The owner's own import is recorded as logged by the owner.
+	// The same holds for the CSV layout, whether the vehicle is picked or named.
+	sheet := []byte("vehicle,date,category,amount\n,2026-01-02,Parking,4\n")
+	if st, b := fx.c["logger"].importReq("/api/import/commit", "expenses.csv", sheet,
+		map[string]any{"source": "drivestead", "vehicle_id": opts["vehicle_id"]}); st != 422 {
+		t.Fatalf("logger sheet commit %d %s", st, b)
+	}
 	if st, b := fx.c["owner"].importReq("/api/import/commit", "f.csv", data, opts); st != 201 {
 		t.Fatalf("owner import: %d %s", st, b)
 	}

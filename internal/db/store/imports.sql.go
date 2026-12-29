@@ -9,6 +9,27 @@ import (
 	"context"
 )
 
+const addImportExtraRecord = `-- name: AddImportExtraRecord :exec
+INSERT INTO import_extra_records (batch_id, user_id, entity, entity_id) VALUES (?, ?, ?, ?)
+`
+
+type AddImportExtraRecordParams struct {
+	BatchID  int64
+	UserID   int64
+	Entity   string
+	EntityID int64
+}
+
+func (q *Queries) AddImportExtraRecord(ctx context.Context, arg AddImportExtraRecordParams) error {
+	_, err := q.db.ExecContext(ctx, addImportExtraRecord,
+		arg.BatchID,
+		arg.UserID,
+		arg.Entity,
+		arg.EntityID,
+	)
+	return err
+}
+
 const addImportRecord = `-- name: AddImportRecord :exec
 INSERT INTO import_records (batch_id, user_id, entity, entity_id) VALUES (?, ?, ?, ?)
 `
@@ -30,25 +51,59 @@ func (q *Queries) AddImportRecord(ctx context.Context, arg AddImportRecordParams
 	return err
 }
 
+const archiveImportedVehicle = `-- name: ArchiveImportedVehicle :exec
+UPDATE vehicles SET archived_at = ?1 WHERE id = ?2 AND user_id = ?3
+`
+
+type ArchiveImportedVehicleParams struct {
+	Now    *int64
+	ID     int64
+	UserID int64
+}
+
+func (q *Queries) ArchiveImportedVehicle(ctx context.Context, arg ArchiveImportedVehicleParams) error {
+	_, err := q.db.ExecContext(ctx, archiveImportedVehicle, arg.Now, arg.ID, arg.UserID)
+	return err
+}
+
+const completeImportedReminder = `-- name: CompleteImportedReminder :exec
+UPDATE reminders SET completed_at = ?1 WHERE id = ?2 AND user_id = ?3
+`
+
+type CompleteImportedReminderParams struct {
+	Now    *int64
+	ID     int64
+	UserID int64
+}
+
+func (q *Queries) CompleteImportedReminder(ctx context.Context, arg CompleteImportedReminderParams) error {
+	_, err := q.db.ExecContext(ctx, completeImportedReminder, arg.Now, arg.ID, arg.UserID)
+	return err
+}
+
 const createImportBatch = `-- name: CreateImportBatch :one
 INSERT INTO import_batches (user_id, source, file_name, file_sha256, fuel_count, service_count, upgrade_count,
-  skipped_count, error_count, created_at)
+  skipped_count, error_count, created_at, vehicle_count, expense_count, reminder_count, warranty_count)
 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7,
-  ?8, ?9, ?10)
-RETURNING id, user_id, source, file_name, file_sha256, fuel_count, service_count, upgrade_count, skipped_count, error_count, created_at, undone_at
+  ?8, ?9, ?10, ?11, ?12, ?13, ?14)
+RETURNING id, user_id, source, file_name, file_sha256, fuel_count, service_count, upgrade_count, skipped_count, error_count, created_at, undone_at, vehicle_count, expense_count, reminder_count, warranty_count
 `
 
 type CreateImportBatchParams struct {
-	UserID       int64
-	Source       string
-	FileName     string
-	FileSha256   string
-	FuelCount    int64
-	ServiceCount int64
-	UpgradeCount int64
-	SkippedCount int64
-	ErrorCount   int64
-	Now          int64
+	UserID        int64
+	Source        string
+	FileName      string
+	FileSha256    string
+	FuelCount     int64
+	ServiceCount  int64
+	UpgradeCount  int64
+	SkippedCount  int64
+	ErrorCount    int64
+	Now           int64
+	VehicleCount  int64
+	ExpenseCount  int64
+	ReminderCount int64
+	WarrantyCount int64
 }
 
 func (q *Queries) CreateImportBatch(ctx context.Context, arg CreateImportBatchParams) (ImportBatch, error) {
@@ -63,6 +118,10 @@ func (q *Queries) CreateImportBatch(ctx context.Context, arg CreateImportBatchPa
 		arg.SkippedCount,
 		arg.ErrorCount,
 		arg.Now,
+		arg.VehicleCount,
+		arg.ExpenseCount,
+		arg.ReminderCount,
+		arg.WarrantyCount,
 	)
 	var i ImportBatch
 	err := row.Scan(
@@ -78,12 +137,16 @@ func (q *Queries) CreateImportBatch(ctx context.Context, arg CreateImportBatchPa
 		&i.ErrorCount,
 		&i.CreatedAt,
 		&i.UndoneAt,
+		&i.VehicleCount,
+		&i.ExpenseCount,
+		&i.ReminderCount,
+		&i.WarrantyCount,
 	)
 	return i, err
 }
 
 const getImportBatch = `-- name: GetImportBatch :one
-SELECT id, user_id, source, file_name, file_sha256, fuel_count, service_count, upgrade_count, skipped_count, error_count, created_at, undone_at FROM import_batches WHERE id = ?1 AND user_id = ?2
+SELECT id, user_id, source, file_name, file_sha256, fuel_count, service_count, upgrade_count, skipped_count, error_count, created_at, undone_at, vehicle_count, expense_count, reminder_count, warranty_count FROM import_batches WHERE id = ?1 AND user_id = ?2
 `
 
 type GetImportBatchParams struct {
@@ -107,6 +170,10 @@ func (q *Queries) GetImportBatch(ctx context.Context, arg GetImportBatchParams) 
 		&i.ErrorCount,
 		&i.CreatedAt,
 		&i.UndoneAt,
+		&i.VehicleCount,
+		&i.ExpenseCount,
+		&i.ReminderCount,
+		&i.WarrantyCount,
 	)
 	return i, err
 }
@@ -119,7 +186,9 @@ WHERE attachments.user_id = ?1 AND (
   OR attachments.upgrade_id IN (SELECT entity_id FROM import_records
     WHERE import_records.batch_id = ?2 AND import_records.user_id = ?1 AND entity = 'upgrade')
   OR attachments.fuel_log_id IN (SELECT entity_id FROM import_records
-    WHERE import_records.batch_id = ?2 AND import_records.user_id = ?1 AND entity = 'fuel'))
+    WHERE import_records.batch_id = ?2 AND import_records.user_id = ?1 AND entity = 'fuel')
+  OR attachments.expense_id IN (SELECT entity_id FROM import_extra_records
+    WHERE import_extra_records.batch_id = ?2 AND import_extra_records.user_id = ?1 AND entity = 'expense'))
 `
 
 type ImportedAttachmentKeysParams struct {
@@ -192,25 +261,30 @@ func (q *Queries) ImportedServiceTypes(ctx context.Context, arg ImportedServiceT
 }
 
 const listImportBatches = `-- name: ListImportBatches :many
-SELECT import_batches.id, import_batches.user_id, import_batches.source, import_batches.file_name, import_batches.file_sha256, import_batches.fuel_count, import_batches.service_count, import_batches.upgrade_count, import_batches.skipped_count, import_batches.error_count, import_batches.created_at, import_batches.undone_at,
-  (SELECT count(*) FROM import_records WHERE import_records.batch_id = import_batches.id) AS remaining
+SELECT import_batches.id, import_batches.user_id, import_batches.source, import_batches.file_name, import_batches.file_sha256, import_batches.fuel_count, import_batches.service_count, import_batches.upgrade_count, import_batches.skipped_count, import_batches.error_count, import_batches.created_at, import_batches.undone_at, import_batches.vehicle_count, import_batches.expense_count, import_batches.reminder_count, import_batches.warranty_count,
+  (SELECT count(*) FROM import_records WHERE import_records.batch_id = import_batches.id)
+    + (SELECT count(*) FROM import_extra_records WHERE import_extra_records.batch_id = import_batches.id) AS remaining
 FROM import_batches WHERE import_batches.user_id = ? ORDER BY import_batches.created_at DESC, import_batches.id DESC LIMIT 50
 `
 
 type ListImportBatchesRow struct {
-	ID           int64
-	UserID       int64
-	Source       string
-	FileName     string
-	FileSha256   string
-	FuelCount    int64
-	ServiceCount int64
-	UpgradeCount int64
-	SkippedCount int64
-	ErrorCount   int64
-	CreatedAt    int64
-	UndoneAt     *int64
-	Remaining    int64
+	ID            int64
+	UserID        int64
+	Source        string
+	FileName      string
+	FileSha256    string
+	FuelCount     int64
+	ServiceCount  int64
+	UpgradeCount  int64
+	SkippedCount  int64
+	ErrorCount    int64
+	CreatedAt     int64
+	UndoneAt      *int64
+	VehicleCount  int64
+	ExpenseCount  int64
+	ReminderCount int64
+	WarrantyCount int64
+	Remaining     int64
 }
 
 func (q *Queries) ListImportBatches(ctx context.Context, userID int64) ([]ListImportBatchesRow, error) {
@@ -235,6 +309,10 @@ func (q *Queries) ListImportBatches(ctx context.Context, userID int64) ([]ListIm
 			&i.ErrorCount,
 			&i.CreatedAt,
 			&i.UndoneAt,
+			&i.VehicleCount,
+			&i.ExpenseCount,
+			&i.ReminderCount,
+			&i.WarrantyCount,
 			&i.Remaining,
 		); err != nil {
 			return nil, err
@@ -265,6 +343,24 @@ func (q *Queries) MarkImportUndone(ctx context.Context, arg MarkImportUndonePara
 	return err
 }
 
+const undoImportExpenses = `-- name: UndoImportExpenses :execrows
+DELETE FROM expenses WHERE expenses.user_id = ?1 AND expenses.id IN (
+  SELECT entity_id FROM import_extra_records WHERE batch_id = ?2 AND import_extra_records.user_id = ?1 AND entity = 'expense')
+`
+
+type UndoImportExpensesParams struct {
+	UserID  int64
+	BatchID int64
+}
+
+func (q *Queries) UndoImportExpenses(ctx context.Context, arg UndoImportExpensesParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, undoImportExpenses, arg.UserID, arg.BatchID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const undoImportFuel = `-- name: UndoImportFuel :execrows
 DELETE FROM fuel_logs WHERE fuel_logs.user_id = ?1 AND fuel_logs.id IN (
   SELECT entity_id FROM import_records WHERE batch_id = ?2 AND import_records.user_id = ?1 AND entity = 'fuel')
@@ -277,6 +373,24 @@ type UndoImportFuelParams struct {
 
 func (q *Queries) UndoImportFuel(ctx context.Context, arg UndoImportFuelParams) (int64, error) {
 	result, err := q.db.ExecContext(ctx, undoImportFuel, arg.UserID, arg.BatchID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const undoImportReminders = `-- name: UndoImportReminders :execrows
+DELETE FROM reminders WHERE reminders.user_id = ?1 AND reminders.id IN (
+  SELECT entity_id FROM import_extra_records WHERE batch_id = ?2 AND import_extra_records.user_id = ?1 AND entity = 'reminder')
+`
+
+type UndoImportRemindersParams struct {
+	UserID  int64
+	BatchID int64
+}
+
+func (q *Queries) UndoImportReminders(ctx context.Context, arg UndoImportRemindersParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, undoImportReminders, arg.UserID, arg.BatchID)
 	if err != nil {
 		return 0, err
 	}
@@ -313,6 +427,54 @@ type UndoImportUpgradesParams struct {
 
 func (q *Queries) UndoImportUpgrades(ctx context.Context, arg UndoImportUpgradesParams) (int64, error) {
 	result, err := q.db.ExecContext(ctx, undoImportUpgrades, arg.UserID, arg.BatchID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const undoImportVehicles = `-- name: UndoImportVehicles :execrows
+DELETE FROM vehicles WHERE vehicles.user_id = ?1 AND vehicles.id IN (
+    SELECT entity_id FROM import_extra_records WHERE batch_id = ?2 AND import_extra_records.user_id = ?1 AND entity = 'vehicle')
+  AND NOT EXISTS (SELECT 1 FROM fuel_logs x WHERE x.vehicle_id = vehicles.id)
+  AND NOT EXISTS (SELECT 1 FROM service_records x WHERE x.vehicle_id = vehicles.id)
+  AND NOT EXISTS (SELECT 1 FROM upgrades x WHERE x.vehicle_id = vehicles.id)
+  AND NOT EXISTS (SELECT 1 FROM expenses x WHERE x.vehicle_id = vehicles.id)
+  AND NOT EXISTS (SELECT 1 FROM expense_recurrences x WHERE x.vehicle_id = vehicles.id)
+  AND NOT EXISTS (SELECT 1 FROM reminders x WHERE x.vehicle_id = vehicles.id)
+  AND NOT EXISTS (SELECT 1 FROM warranties x WHERE x.vehicle_id = vehicles.id)
+  AND NOT EXISTS (SELECT 1 FROM documents x WHERE x.vehicle_id = vehicles.id)
+  AND NOT EXISTS (SELECT 1 FROM attachments x WHERE x.vehicle_id = vehicles.id)
+`
+
+type UndoImportVehiclesParams struct {
+	UserID  int64
+	BatchID int64
+}
+
+// Only vehicles that hold nothing: deleting one takes everything on it along,
+// and what was added after the import must not be lost. Run after the rows of
+// the import itself are gone.
+func (q *Queries) UndoImportVehicles(ctx context.Context, arg UndoImportVehiclesParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, undoImportVehicles, arg.UserID, arg.BatchID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const undoImportWarranties = `-- name: UndoImportWarranties :execrows
+DELETE FROM warranties WHERE warranties.user_id = ?1 AND warranties.id IN (
+  SELECT entity_id FROM import_extra_records WHERE batch_id = ?2 AND import_extra_records.user_id = ?1 AND entity = 'warranty')
+`
+
+type UndoImportWarrantiesParams struct {
+	UserID  int64
+	BatchID int64
+}
+
+func (q *Queries) UndoImportWarranties(ctx context.Context, arg UndoImportWarrantiesParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, undoImportWarranties, arg.UserID, arg.BatchID)
 	if err != nil {
 		return 0, err
 	}

@@ -53,6 +53,10 @@ type importCounts struct {
 	Fuel       int `json:"fuel"`
 	Service    int `json:"service"`
 	Upgrades   int `json:"upgrades"`
+	Vehicles   int `json:"vehicles"`
+	Expenses   int `json:"expenses"`
+	Reminders  int `json:"reminders"`
+	Warranties int `json:"warranties"`
 	Duplicates int `json:"duplicates"`
 	Skipped    int `json:"skipped"`
 	Errors     int `json:"errors"`
@@ -65,6 +69,12 @@ type preparedImport struct {
 	counts  importCounts
 	fuel    map[int64][]importer.PlannedFuel // new rows only, by vehicle
 	records map[int64][]importer.PlannedRecord
+	sheets  *sheetImport // the Drivestead CSV layout; see imports_sheets.go
+}
+
+// adds counts the rows a commit would write.
+func (c importCounts) adds() int {
+	return c.Fuel + c.Service + c.Upgrades + c.Vehicles + c.Expenses + c.Reminders + c.Warranties
 }
 
 const (
@@ -132,6 +142,10 @@ func (s *Server) readImportUpload(w http.ResponseWriter, r *http.Request) (name 
 		httpx.FieldErrors(w, map[string]string{"file_kinds": "too many files"})
 		return
 	}
+	if len(req.ColumnMap) > importer.MaxZipCSVFiles {
+		httpx.FieldErrors(w, map[string]string{"column_map": "too many files"})
+		return
+	}
 	if len(req.VehicleMap) > 50 {
 		httpx.FieldErrors(w, map[string]string{"vehicle_map": "too many vehicles"})
 		return
@@ -153,6 +167,9 @@ func (s *Server) prepareImport(ctx context.Context, q *store.Queries, u store.Us
 	files, err := importer.Open(name, data)
 	if err != nil {
 		return nil, userError{err}
+	}
+	if req.Source == importer.SourceDrivestead || req.Source == importer.SourceCSV {
+		return s.prepareSheets(ctx, q, u, files, req)
 	}
 	parsed, err := importer.Parse(files, req.Options, importer.Defaults{VolumeUnit: u.VolumeUnit})
 	if err != nil {
@@ -506,7 +523,7 @@ func (pi *preparedImport) response() map[string]any {
 	if rows == nil {
 		rows = []importRow{} // the client expects a list, also when no file has a type yet
 	}
-	return map[string]any{
+	out := map[string]any{
 		"detected":       pi.parsed.Detected,
 		"files":          pi.parsed.Files,
 		"vehicles":       pi.parsed.Vehicles,
@@ -515,6 +532,10 @@ func (pi *preparedImport) response() map[string]any {
 		"rows":           rows,
 		"rows_truncated": truncated,
 	}
+	if pi.sheets != nil {
+		out["files"], out["vehicles"], out["needs"] = pi.sheets.files, pi.sheets.unmatched, pi.sheets.needs
+	}
+	return out
 }
 
 func (s *Server) handleImportPreview(w http.ResponseWriter, r *http.Request) {
@@ -562,7 +583,10 @@ func (s *Server) handleImportCommit(w http.ResponseWriter, r *http.Request) {
 		if files := pi.parsed.NeedsKind(); len(files) > 0 {
 			return userError{fmt.Errorf("choose what %s holds (service, repair or upgrade) before importing", strings.Join(files, ", "))}
 		}
-		if pi.counts.Fuel+pi.counts.Service+pi.counts.Upgrades == 0 {
+		if pi.sheets != nil && len(pi.sheets.needs) > 0 {
+			return userError{errors.New("some choices are still missing; preview again")}
+		}
+		if pi.counts.adds() == 0 {
 			return userError{errors.New("nothing new to import")}
 		}
 		label := string(pi.parsed.Detected.Source)
@@ -571,11 +595,25 @@ func (s *Server) handleImportCommit(w http.ResponseWriter, r *http.Request) {
 			UserID: u.ID, Source: label, FileName: fileName, FileSha256: hex.EncodeToString(sum[:]),
 			FuelCount: int64(pi.counts.Fuel), ServiceCount: int64(pi.counts.Service), UpgradeCount: int64(pi.counts.Upgrades),
 			SkippedCount: int64(pi.counts.Duplicates + pi.counts.Skipped), ErrorCount: int64(pi.counts.Errors), Now: s.unix(),
+			VehicleCount: int64(pi.counts.Vehicles), ExpenseCount: int64(pi.counts.Expenses),
+			ReminderCount: int64(pi.counts.Reminders), WarrantyCount: int64(pi.counts.Warranties),
 		})
 		if err != nil {
 			return err
 		}
-		return s.insertImport(r.Context(), q, u.ID, batch.ID, req, pi)
+		if pi.sheets != nil {
+			// First the new vehicles: the other rows need their ids.
+			if err := s.insertSheetVehicles(r.Context(), q, u.ID, batch.ID, pi); err != nil {
+				return err
+			}
+		}
+		if err := s.insertImport(r.Context(), q, u.ID, batch.ID, req, pi); err != nil {
+			return err
+		}
+		if pi.sheets != nil {
+			return s.insertSheetRows(r.Context(), q, u.ID, batch.ID, req, pi)
+		}
+		return nil
 	})
 	if err != nil {
 		if isConstraint(err, "UNIQUE") {
@@ -586,8 +624,15 @@ func (s *Server) handleImportCommit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.auditVehicle(r, &u.ID, u.Username, "import_committed",
-		fmt.Sprintf("batch %d from %s: %d fuel, %d service, %d upgrades", batch.ID, batch.Source, batch.FuelCount, batch.ServiceCount, batch.UpgradeCount),
+		fmt.Sprintf("batch %d from %s: %d fuel, %d service, %d upgrades, %d vehicles, %d expenses, %d scheduled, %d warranties",
+			batch.ID, batch.Source, batch.FuelCount, batch.ServiceCount, batch.UpgradeCount,
+			batch.VehicleCount, batch.ExpenseCount, batch.ReminderCount, batch.WarrantyCount),
 		s.importVehicle(r, u.ID, batch.ID))
+	if pi.sheets != nil {
+		if err := s.quietExpired(r.Context(), u.ID, pi.sheets.added); err != nil {
+			s.log.Warn("import: marking expired warranties", "err", err)
+		}
+	}
 	httpx.JSON(w, http.StatusCreated, map[string]any{"batch": batch, "counts": pi.counts})
 }
 
@@ -601,7 +646,7 @@ func (s *Server) insertImport(ctx context.Context, q *store.Queries, userID, bat
 			created, err := q.CreateFuelLog(ctx, store.CreateFuelLogParams{
 				UserID: userID, VehicleID: vid, FilledAt: f.FilledAt, Odometer: f.Odometer, TripDistanceTenths: f.TripTenths,
 				VolumeMilli: f.VolumeMilli, VolumeUnit: f.VolumeUnit, PricePerUnitMills: f.PriceMills, TotalCostCents: f.Cents,
-				IsFull: b2i(f.IsFull), MissedPrevious: b2i(f.Missed), Station: f.Station, FuelGrade: f.Grade, Notes: f.Notes, CreatedBy: &userID, Now: now,
+				IsFull: b2i(f.IsFull), MissedPrevious: b2i(f.Missed), Unusual: b2i(f.Unusual), Station: f.Station, FuelGrade: f.Grade, Notes: f.Notes, CreatedBy: &userID, Now: now,
 			})
 			if err != nil {
 				return err
@@ -669,17 +714,22 @@ func (s *Server) insertImport(ctx context.Context, q *store.Queries, userID, bat
 }
 
 type importBatchDTO struct {
-	ID        int64  `json:"id"`
-	Source    string `json:"source"`
-	FileName  string `json:"file_name"`
-	Fuel      int64  `json:"fuel"`
-	Service   int64  `json:"service"`
-	Upgrades  int64  `json:"upgrades"`
-	Skipped   int64  `json:"skipped"`
-	Errors    int64  `json:"errors"`
-	Remaining int64  `json:"remaining"` // imported rows that still exist
-	CreatedAt int64  `json:"created_at"`
-	UndoneAt  *int64 `json:"undone_at"`
+	ID       int64  `json:"id"`
+	Source   string `json:"source"`
+	FileName string `json:"file_name"`
+	Fuel     int64  `json:"fuel"`
+	Service  int64  `json:"service"`
+	Upgrades int64  `json:"upgrades"`
+	// The types only the CSV template has.
+	Vehicles   int64  `json:"vehicles"`
+	Expenses   int64  `json:"expenses"`
+	Reminders  int64  `json:"reminders"`
+	Warranties int64  `json:"warranties"`
+	Skipped    int64  `json:"skipped"`
+	Errors     int64  `json:"errors"`
+	Remaining  int64  `json:"remaining"` // imported rows that still exist
+	CreatedAt  int64  `json:"created_at"`
+	UndoneAt   *int64 `json:"undone_at"`
 }
 
 func (s *Server) handleListImports(w http.ResponseWriter, r *http.Request) {
@@ -690,8 +740,10 @@ func (s *Server) handleListImports(w http.ResponseWriter, r *http.Request) {
 	}
 	out := make([]importBatchDTO, len(rows))
 	for i, b := range rows {
-		out[i] = importBatchDTO{b.ID, b.Source, b.FileName, b.FuelCount, b.ServiceCount, b.UpgradeCount,
-			b.SkippedCount, b.ErrorCount, b.Remaining, b.CreatedAt, b.UndoneAt}
+		out[i] = importBatchDTO{ID: b.ID, Source: b.Source, FileName: b.FileName, Fuel: b.FuelCount, Service: b.ServiceCount,
+			Upgrades: b.UpgradeCount, Vehicles: b.VehicleCount, Expenses: b.ExpenseCount, Reminders: b.ReminderCount,
+			Warranties: b.WarrantyCount, Skipped: b.SkippedCount, Errors: b.ErrorCount, Remaining: b.Remaining,
+			CreatedAt: b.CreatedAt, UndoneAt: b.UndoneAt}
 	}
 	httpx.JSON(w, http.StatusOK, map[string]any{"imports": out})
 }
@@ -708,6 +760,7 @@ func (s *Server) handleUndoImport(w http.ResponseWriter, r *http.Request) {
 	var (
 		keys             []string
 		nFuel, nSvc, nUp int64
+		extra            = map[string]int64{}
 	)
 	// Looked up before the undo removes the rows.
 	vehicle := s.importVehicle(r, u.ID, id)
@@ -735,6 +788,19 @@ func (s *Server) handleUndoImport(w http.ResponseWriter, r *http.Request) {
 		if nUp, err = q.UndoImportUpgrades(r.Context(), store.UndoImportUpgradesParams{UserID: u.ID, BatchID: id}); err != nil {
 			return err
 		}
+		if extra["expenses"], err = q.UndoImportExpenses(r.Context(), store.UndoImportExpensesParams{UserID: u.ID, BatchID: id}); err != nil {
+			return err
+		}
+		if extra["reminders"], err = q.UndoImportReminders(r.Context(), store.UndoImportRemindersParams{UserID: u.ID, BatchID: id}); err != nil {
+			return err
+		}
+		if extra["warranties"], err = q.UndoImportWarranties(r.Context(), store.UndoImportWarrantiesParams{UserID: u.ID, BatchID: id}); err != nil {
+			return err
+		}
+		// Last: a vehicle goes only once nothing is left on it.
+		if extra["vehicles"], err = q.UndoImportVehicles(r.Context(), store.UndoImportVehiclesParams{UserID: u.ID, BatchID: id}); err != nil {
+			return err
+		}
 		// Drop the service types the import leaves behind, so a wrong import
 		// doesn't stay in the type list. The starter types are kept.
 		for _, t := range types {
@@ -755,7 +821,8 @@ func (s *Server) handleUndoImport(w http.ResponseWriter, r *http.Request) {
 		s.removeFiles(k)
 	}
 	s.auditVehicle(r, &u.ID, u.Username, "import_undone", fmt.Sprintf("batch %d: removed %d fuel, %d service, %d upgrades", id, nFuel, nSvc, nUp), vehicle)
-	httpx.JSON(w, http.StatusOK, map[string]any{"removed": map[string]int64{"fuel": nFuel, "service": nSvc, "upgrades": nUp}})
+	extra["fuel"], extra["service"], extra["upgrades"] = nFuel, nSvc, nUp
+	httpx.JSON(w, http.StatusOK, map[string]any{"removed": extra})
 }
 
 func ptrI64(n int64) *int64 { return &n }

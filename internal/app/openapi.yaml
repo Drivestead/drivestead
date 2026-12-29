@@ -722,7 +722,7 @@ paths:
   /api/import/preview:
     post:
       tags: [Import]
-      summary: Parse a Fuelly or LubeLogger export and report what would be imported (writes nothing)
+      summary: Parse a Fuelly, LubeLogger, Drivestead template or other CSV upload and report what would be imported (writes nothing)
       description: |
         Multipart upload with two parts: `file` (a CSV, or a zip of CSVs, at most 20 MB) and
         `options` (JSON). Rows already in Drivestead are reported as duplicates. One import runs at a
@@ -742,6 +742,18 @@ paths:
         "413": { description: File too large }
         "422": { $ref: "#/components/responses/Invalid" }
         "429": { description: Another import is running }
+  /api/import/schema:
+    get:
+      tags: [Import]
+      summary: The files and columns of the Drivestead CSV layout
+      responses:
+        "200": { description: OK }
+  /api/import/template:
+    get:
+      tags: [Import]
+      summary: Zip of empty CSV templates with an example row each
+      responses:
+        "200": { description: A zip file }
   /api/import/commit:
     post:
       tags: [Import]
@@ -793,9 +805,9 @@ components:
       type: object
       additionalProperties: false
       properties:
-        source: { type: string, enum: [auto, fuelly, lubelogger] }
+        source: { type: string, enum: [auto, fuelly, lubelogger, drivestead, csv], description: "drivestead is the template or an export; csv is any other CSV, matched with file_kinds and column_map" }
         kind: { type: string, enum: [auto, service, repair, upgrade], description: "Fallback for LubeLogger record CSVs whose file name doesn't say which tab they came from" }
-        file_kinds: { type: object, additionalProperties: { type: string, enum: [service, repair, upgrade, skip] }, description: "Choice per CSV file name; wins over detection. Commit is refused while any file's type is unknown." }
+        file_kinds: { type: object, additionalProperties: { type: string, enum: [vehicle, fuel, service, repair, upgrade, expense, reminder, warranty, skip] }, description: "Choice per CSV file name; wins over detection. Commit is refused while any file's type is unknown." }
         date_order: { type: string, enum: [auto, mdy, dmy] }
         decimal: { type: string, enum: [auto, dot, comma] }
         volume_unit: { type: string, enum: [auto, gal_us, gal_uk, l] }
@@ -804,6 +816,7 @@ components:
         vehicle_map: { type: object, additionalProperties: { type: integer }, description: "Vehicle name in the file -> vehicle id; 0 skips that vehicle" }
         mark_gap: { type: boolean, default: true, description: "Flag the first imported fill-up after one already in Drivestead as missed-previous" }
         performed_by: { type: string, enum: [shop, diy], default: shop }
+        column_map: { type: object, additionalProperties: { type: object, additionalProperties: { type: string } }, description: "For drivestead and csv: file name -> column name in the template -> header in the file" }
     Error:
       type: object
       properties:

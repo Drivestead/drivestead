@@ -51,6 +51,7 @@ type PlannedFuel struct {
 	Station     *string
 	Grade       *string
 	Notes       *string
+	Unusual     bool
 }
 
 // Key is the dedupe key: same vehicle, day, odometer or trip, and cost.
@@ -154,7 +155,7 @@ func i64v(p *int64) int64 {
 }
 
 func planFuel(r FuelRow, t Target) (PlannedFuel, error) {
-	p := PlannedFuel{File: r.File, Line: r.Line, IsFull: !r.Partial, Missed: r.Missed}
+	p := PlannedFuel{File: r.File, Line: r.Line, IsFull: !r.Partial, Missed: r.Missed, Unusual: r.Unusual}
 	at, err := checkDate(r.Date, t)
 	if err != nil {
 		return p, err
