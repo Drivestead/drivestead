@@ -217,6 +217,9 @@ func (s *Server) routes(mux *http.ServeMux) {
 	mux.HandleFunc("PUT /api/admin/settings/features", admin(s.handlePutFeature))
 	mux.HandleFunc("PUT /api/admin/settings/mcp", admin(s.handlePutMCPEnabled))       // step-up
 	mux.HandleFunc("PUT /api/admin/settings/app-signin", admin(s.handlePutAppSignin)) // step-up
+	mux.HandleFunc("GET /api/admin/updates", admin(s.handleGetUpdates))
+	mux.HandleFunc("PUT /api/admin/updates", admin(s.handlePutUpdates))
+	mux.HandleFunc("POST /api/admin/updates/dismiss", admin(s.handleDismissUpdate))
 	mux.HandleFunc("GET /api/admin/apps", admin(s.handleAdminListApps))
 	mux.HandleFunc("DELETE /api/admin/apps/{id}", admin(s.handleAdminDisconnectApp))
 	mux.HandleFunc("GET /api/admin/users", admin(s.handleAdminListUsers))

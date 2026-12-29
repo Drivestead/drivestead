@@ -13,6 +13,7 @@ import { Loading } from "@/components/ui/misc";
 import { useShown } from "@/lib/features";
 import { useUser } from "@/features/auth/auth";
 import { PullToRefresh } from "./PullToRefresh";
+import { UpdateBanner } from "./UpdateBanner";
 import { getTheme, setTheme, type Theme } from "./theme";
 
 const nav = [
@@ -141,6 +142,8 @@ export function AppShell() {
           </div>
         </div>
       </header>
+
+      {user.role === "admin" && <UpdateBanner />}
 
       <main className="pull-along mx-auto max-w-6xl px-4 pb-28 pt-4 lg:pb-10">
         <React.Suspense fallback={<Loading />}><Outlet /></React.Suspense>
