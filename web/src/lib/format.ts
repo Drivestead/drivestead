@@ -95,19 +95,6 @@ export function vehicleTitle(v: { year: number | null; make: string; model: stri
 export const costPerDistanceLabel = (u: Pick<User, "distance_unit">) => `per ${distanceLabel(u.distance_unit)}`;
 
 /** Parse a decimal string ("36.4", "36,40") to a number, or undefined if empty/invalid. */
-export function parseDecimal(s: string | undefined | null): number | undefined {
-  if (s == null) return undefined;
-  const t = String(s).trim().replace(",", ".");
-  if (t === "") return undefined;
-  const n = Number(t);
-  return Number.isFinite(n) ? n : undefined;
-}
-
-export const toCents = (s: string | undefined | null) => {
-  const n = parseDecimal(s);
-  return n === undefined ? undefined : Math.round(n * 100);
-};
-
 export const centsToInput = (c: number | null | undefined) => (c == null ? "" : (c / 100).toFixed(2));
 
 export const distanceWord = (u: string) => (u === "km" ? "kilometer" : "mile");

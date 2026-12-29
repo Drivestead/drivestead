@@ -72,7 +72,7 @@ export function StepUpProvider({ children }: { children: React.ReactNode }) {
   return (
     <>
       {children}
-      <Dialog open={open} onClose={() => finish(false)} title="Confirm it's you">
+      <Dialog open={open} onClose={() => finish(false)} title="Confirm it's you" guard={false}>
         <form onSubmit={submit} className="grid gap-3" noValidate>
           <p className="flex items-start gap-2 text-sm text-muted-foreground">
             <ShieldCheck className="mt-0.5 size-4 shrink-0" />

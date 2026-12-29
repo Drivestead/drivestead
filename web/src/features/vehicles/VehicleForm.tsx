@@ -4,9 +4,12 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useQueryClient } from "@tanstack/react-query";
 import { applyFieldErrors, post, put } from "@/lib/api";
-import { centsToInput, toCents } from "@/lib/format";
+import { centsToInput } from "@/lib/format";
+import { parseNumber, UNREADABLE_WHOLE } from "@/lib/numbers";
+import { vehicleBody } from "@/lib/payloads";
 import type { Vehicle } from "@/lib/types";
 import { Button } from "@/components/ui/button";
+import { useMarkSaved } from "@/components/ui/dialog";
 import { Checkbox, Input, Select, Textarea } from "@/components/ui/input";
 import { SubmitErrors } from "@/components/ui/submit-errors";
 import { ErrorBox, Field } from "@/components/ui/misc";
@@ -20,17 +23,16 @@ const schema = z.object({
   plate: z.string().max(20),
   odometer_unit: z.enum(["mi", "km"]),
   purchase_date: z.string(),
-  purchase_price: z.string().regex(/^(\d+([.,]\d{1,2})?)?$/, "Amount like 12500.00"),
-  purchase_odometer: z.string().regex(/^\d*$/, "Whole number"),
+  purchase_price: z.string().refine((s) => (parseNumber(s, "money") ?? 0) >= 0 && parseNumber(s, "money") !== undefined, "Amount like 12500.00"),
+  purchase_odometer: z.string().refine((s) => (parseNumber(s, "whole") ?? 0) >= 0 && parseNumber(s, "whole") !== undefined, UNREADABLE_WHOLE),
   notes: z.string().max(4000),
   archived: z.boolean(),
 });
 type Values = z.infer<typeof schema>;
 
-const opt = (s: string) => (s.trim() === "" ? null : s.trim());
-
 export function VehicleForm({ vehicle, onSaved }: { vehicle?: Vehicle; onSaved: (v: Vehicle) => void }) {
   const qc = useQueryClient();
+  const markSaved = useMarkSaved();
   const [err, setErr] = React.useState<string | null>(null);
   const { register, handleSubmit, setError, formState } = useForm<Values>({
     resolver: zodResolver(schema),
@@ -51,18 +53,12 @@ export function VehicleForm({ vehicle, onSaved }: { vehicle?: Vehicle; onSaved: 
   });
   const submit = handleSubmit(async (v) => {
     setErr(null);
-    const body = {
-      year: v.year ? Number(v.year) : null,
-      make: v.make, model: v.model, trim: opt(v.trim), vin: opt(v.vin), plate: opt(v.plate),
-      odometer_unit: v.odometer_unit, purchase_date: opt(v.purchase_date),
-      purchase_price_cents: toCents(v.purchase_price) ?? null,
-      purchase_odometer: v.purchase_odometer ? Number(v.purchase_odometer) : null,
-      notes: opt(v.notes), archived: v.archived,
-    };
+    const { body } = vehicleBody(v);
     try {
       const saved = vehicle ? await put<Vehicle>(`api/vehicles/${vehicle.id}`, body) : await post<Vehicle>("api/vehicles", body);
       qc.invalidateQueries({ queryKey: ["vehicles"] });
       qc.invalidateQueries({ queryKey: ["dashboard"] });
+      markSaved();
       onSaved(saved);
     } catch (e) {
       const m = applyFieldErrors(e, setError);

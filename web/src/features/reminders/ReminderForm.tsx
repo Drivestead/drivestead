@@ -4,6 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { applyFieldErrors, post, put } from "@/lib/api";
 import { useServiceTypes, useVehicles, dataKeys } from "@/lib/queries";
 import { distanceLabel, vehicleTitle } from "@/lib/format";
+import { reminderBody } from "@/lib/payloads";
 import type { Reminder } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Input, Select, Textarea } from "@/components/ui/input";
@@ -14,7 +15,6 @@ type Values = {
   vehicle_id: string; title: string; service_type_id: string; due_mode: Reminder["due_mode"];
   due_odometer: string; due_date: string; interval_distance: string; interval_months: string; notes: string;
 };
-const optInt = (s: string) => (s.trim() === "" ? null : Math.round(Number(s)));
 
 /** A scheduled (required) service: due by mileage, date, or whichever comes first. */
 export function ReminderForm({ vehicleId, reminder, onSaved }: { vehicleId?: number; reminder?: Reminder; onSaved: () => void }) {
@@ -38,12 +38,11 @@ export function ReminderForm({ vehicleId, reminder, onSaved }: { vehicleId?: num
 
   const submit = handleSubmit(async (v) => {
     setErr(null);
-    const body = {
-      title: v.title, service_type_id: v.service_type_id ? Number(v.service_type_id) : null, due_mode: v.due_mode,
-      due_odometer: optInt(v.due_odometer), due_date: v.due_date || null,
-      interval_distance: optInt(v.interval_distance), interval_months: optInt(v.interval_months),
-      notes: v.notes.trim() || null, completed: reminder?.completed ?? false,
-    };
+    const { body, errors } = reminderBody(v, reminder?.completed ?? false);
+    if (Object.keys(errors).length) {
+      for (const [k, message] of Object.entries(errors)) setError(k as keyof Values, { message });
+      return;
+    }
     try {
       if (reminder) await put(`api/reminders/${reminder.id}`, body);
       else await post(`api/vehicles/${v.vehicle_id}/reminders`, body);

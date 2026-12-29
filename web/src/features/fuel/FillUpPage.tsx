@@ -9,11 +9,14 @@ import { shrinkPhoto } from "@/lib/photo";
 import { Attachments } from "@/features/vehicles/Attachments";
 import { useFuel, useFuelDefaults, useVehicles, dataKeys } from "@/lib/queries";
 import type { FuelLog, Vehicle } from "@/lib/types";
-import { distanceLabel, economyLabel, economyOf, fromLocalInput, moneyAmount, num, parseDecimal, shortNames, toLocalInput, vehicleTitle } from "@/lib/format";
+import { distanceLabel, economyLabel, economyOf, fromLocalInput, moneyAmount, num, shortNames, toLocalInput, vehicleTitle } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Checkbox, Input, Select, Textarea } from "@/components/ui/input";
 import { ALIGNED_FIELD, Band, EmptyState, ErrorBox, Field, Loading } from "@/components/ui/misc";
 import { useUser } from "@/features/auth/auth";
+import { LeaveGuard } from "@/lib/leave";
+import { parseNumber, type NumberKind } from "@/lib/numbers";
+import { fillUpBody } from "@/lib/payloads";
 
 type Values = {
   vehicle_id: string;
@@ -31,6 +34,9 @@ type Values = {
   fuel_grade: string;
   notes: string;
 };
+
+/** For the live preview; the save reports what can't be read. */
+const typed = (s: string | undefined, kind: NumberKind) => parseNumber(s, kind) ?? undefined;
 
 /** One warning from the server (422, code "odometer_confirm" or "total_confirm"). */
 type Warning = { field: "odometer" | "trip_distance" | "total_cost"; code: string; message: string };
@@ -244,7 +250,7 @@ export function FuelForm({ vehicleId, existing, onSaved }: { vehicleId: number; 
   const [repriced, setRepriced] = React.useState(false);
   const reprice = () => {
     if (!existing || priceTyped.current) return;
-    const volume = parseDecimal(getValues("volume")), total = parseDecimal(getValues("total_cost"));
+    const volume = typed(getValues("volume"), "decimal"), total = typed(getValues("total_cost"), "money");
     if (!volume || !total || volume < 0 || total < 0) return;
     const unchanged = volume === existing.volume && total === existing.total_cost;
     setValue("price_per_unit", unchanged ? existing.price_per_unit.toString() : String(Number((total / volume).toFixed(3))));
@@ -257,10 +263,11 @@ export function FuelForm({ vehicleId, existing, onSaved }: { vehicleId: number; 
   const veh = vehicles.data?.find((v) => v.id === vid);
   const prev = defaults.data?.vehicles.find((v) => v.vehicle_id === vid);
   const unit = veh?.odometer_unit ?? "mi";
+  const lastPrice = prev?.last_price_per_unit?.toFixed(3);
 
   // Live preview of the third value, mirroring the server's "any two of three".
   // It shows in the box left empty, and is read out from the hint.
-  const vol = parseDecimal(w.volume), price = parseDecimal(w.price_per_unit), total = parseDecimal(w.total_cost);
+  const vol = typed(w.volume, "decimal"), price = typed(w.price_per_unit, "decimal"), total = typed(w.total_cost, "money");
   const worked = {
     volume: price && total && vol === undefined ? (total / price).toFixed(3) : undefined,
     price: vol && total && price === undefined ? (total / vol).toFixed(3) : undefined,
@@ -270,14 +277,14 @@ export function FuelForm({ vehicleId, existing, onSaved }: { vehicleId: number; 
   const preview = worked.total ? `Total: about ${moneyAmount(Number(worked.total), user.currency)}`
     : worked.price ? `Price per ${volumeName}: about ${moneyAmount(Number(worked.price), user.currency, 3)}`
     : worked.volume ? `Volume: about ${num(Number(worked.volume), 3)} ${volumeName}s` : "";
-  const odo = parseDecimal(w.odometer);
+  const odo = typed(w.odometer, "whole");
   const sinceLast = odo !== undefined && prev?.last_odometer != null && !existing ? odo - prev.last_odometer : undefined;
 
   // The economy this fill-up will show, when the one before it allows it: both
   // full, nothing missed, and a reading or trip to measure from.
   const log = useFuel(vid);
   const last = existing ? undefined : log.data?.logs[0];
-  const driven = parseDecimal(w.trip_distance) ?? (odo !== undefined && last?.odometer != null ? odo - last.odometer : undefined);
+  const driven = typed(w.trip_distance, "distance") ?? (odo !== undefined && last?.odometer != null ? odo - last.odometer : undefined);
   const volume = vol ?? (total && price ? total / price : undefined);
   const economy = driven && driven > 0 && volume && last?.is_full && w.is_full && !w.missed_previous
     ? economyOf(driven, unit, volume, w.volume_unit ?? "gal_us", user.economy_unit) : undefined;
@@ -309,20 +316,14 @@ export function FuelForm({ vehicleId, existing, onSaved }: { vehicleId: number; 
 
   const save = async (v: Values, confirmed: Warning[]) => {
     setErr(null);
+    const read = fillUpBody(v, fromLocalInput(v.filled_at));
+    const bad = Object.entries(read.errors);
+    if (bad.length) {
+      for (const [k, message] of bad) setError(k as keyof Values, { message });
+      return;
+    }
     const body = {
-      filled_at: fromLocalInput(v.filled_at),
-      odometer: v.odometer.trim() === "" ? null : Math.round(Number(v.odometer)),
-      trip_distance: parseDecimal(v.trip_distance) ?? null,
-      volume: parseDecimal(v.volume) ?? null,
-      price_per_unit: parseDecimal(v.price_per_unit) ?? null,
-      total_cost: parseDecimal(v.total_cost) ?? null,
-      volume_unit: v.volume_unit,
-      is_full: v.is_full,
-      missed_previous: v.missed_previous,
-      unusual_tank: v.unusual_tank,
-      station: v.station || null,
-      fuel_grade: v.fuel_grade || null,
-      notes: v.notes || null,
+      ...read.body,
       ...(confirmed.some((x) => x.field !== "total_cost") ? { confirm_odometer: true } : {}),
       ...(confirmed.some((x) => x.field === "total_cost") ? { confirm_total: true } : {}),
     };
@@ -347,6 +348,8 @@ export function FuelForm({ vehicleId, existing, onSaved }: { vehicleId: number; 
         }
       }
       setWarnings(null);
+      savedRef.current = true;
+      unsavedRef.current = false;
       dataKeys.forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
       if (onSaved) onSaved();
       else navigate(`/vehicles/${v.vehicle_id}?tab=fuel&saved=1${receiptFailed ? "&receipt=failed" : ""}`);
@@ -363,6 +366,13 @@ export function FuelForm({ vehicleId, existing, onSaved }: { vehicleId: number; 
   };
   const submit = handleSubmit((v) => save(v, []));
   const confirmSave = handleSubmit((v) => save(v, warnings?.list ?? []));
+
+  // A new fill-up is its own page: ask before a link or the back gesture
+  // throws away what was typed. Picking a vehicle or station alone doesn't count.
+  const unsaved = !existing && (!!receipt || [w.odometer, w.trip_distance, w.volume, w.price_per_unit, w.total_cost, w.notes].some((x) => !!x));
+  const unsavedRef = React.useRef(false);
+  const savedRef = React.useRef(false);
+  unsavedRef.current = unsaved && !savedRef.current;
 
   const e = formState.errors;
   const numeric = { inputMode: "decimal" as const, autoComplete: "off", enterKeyHint: "next" as const };
@@ -399,8 +409,14 @@ export function FuelForm({ vehicleId, existing, onSaved }: { vehicleId: number; 
         <Field label={w.volume_unit === "l" ? "Liters" : "Gallons"} htmlFor="volume" error={e.volume?.message} className={ALIGNED_FIELD}>
           <Input id="volume" {...numeric} placeholder={worked.volume} {...register("volume", { onChange: reprice })} />
         </Field>
-        <Field label={`Price per ${volumeName}`} htmlFor="price_per_unit" error={e.price_per_unit?.message} className={ALIGNED_FIELD}>
-          <Input id="price_per_unit" {...numeric} placeholder={worked.price ?? prev?.last_price_per_unit?.toFixed(3)} {...register("price_per_unit", { onChange: () => { priceTyped.current = true; setRepriced(false); } })} />
+        <Field label={`Price per ${volumeName}`} htmlFor="price_per_unit" error={e.price_per_unit?.message} className={ALIGNED_FIELD}
+          hint={!existing && !w.price_per_unit && lastPrice ? (
+            <button type="button" className="min-h-9 text-left underline underline-offset-4" onClick={() => {
+              priceTyped.current = true;
+              setValue("price_per_unit", lastPrice, { shouldDirty: true });
+            }}>Use last: {lastPrice}</button>
+          ) : undefined}>
+          <Input id="price_per_unit" {...numeric} placeholder={worked.price} {...register("price_per_unit", { onChange: () => { priceTyped.current = true; setRepriced(false); } })} />
         </Field>
       </div>
       <Field label="Total" htmlFor="total_cost" error={e.total_cost?.message}
@@ -478,6 +494,7 @@ export function FuelForm({ vehicleId, existing, onSaved }: { vehicleId: number; 
   }
   return (
     <form onSubmit={submit} className="fill-up max-lg:-mb-28 max-lg:flex max-lg:min-h-[calc(100dvh-4.5rem)] max-lg:flex-col" noValidate>
+      {unsaved && <LeaveGuard dirty={unsavedRef} />}
       <Band>
         <div className="mx-auto max-w-lg">
           <div className="flex items-center justify-between md:mb-2 md:pt-2">

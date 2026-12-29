@@ -3,6 +3,7 @@ import { useForm } from "react-hook-form";
 import { useQueryClient } from "@tanstack/react-query";
 import { Camera, FileText, ImagePlus, Trash2, X } from "lucide-react";
 import { ApiError, applyFieldErrors, apiUrl, del, post, put, upload } from "@/lib/api";
+import { parseNumber, UNREADABLE_WHOLE } from "@/lib/numbers";
 import type { DocumentFile, DocumentType, VehicleDocument } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Input, Select, Textarea } from "@/components/ui/input";
@@ -111,10 +112,15 @@ export function DocumentForm({ vehicleId, doc, onSaved }: {
   const type = watch("doc_type");
   const submit = handleSubmit(async (v) => {
     setErr(null);
+    const remindDays = parseNumber(v.remind_days, "whole");
+    if (remindDays === undefined) {
+      setError("remind_days", { message: UNREADABLE_WHOLE });
+      return;
+    }
     const body = {
       doc_type: v.doc_type, label: opt(v.label), number: opt(v.number), issuer: opt(v.issuer),
       issued_on: opt(v.issued_on), expires_on: opt(v.expires_on),
-      remind_days: v.remind_days.trim() === "" ? null : Math.round(Number(v.remind_days)), notes: opt(v.notes),
+      remind_days: remindDays, notes: opt(v.notes),
     };
     try {
       const saved = doc

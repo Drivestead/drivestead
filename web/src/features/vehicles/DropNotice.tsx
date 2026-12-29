@@ -7,6 +7,9 @@ import type { DropAlert, FuelLog } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { ErrorBox } from "@/components/ui/misc";
 
+const why = "Tire pressure, a dragging brake or a dirty air filter are common causes. Cold weather, towing and short trips " +
+  "lower economy too. A mistyped odometer or volume looks the same, so check these fill-ups first.";
+
 /** The fuel economy drop alert at the top of a vehicle's fuel log. */
 export function DropNotice({ vehicleId, alert, logs, onCheck }: {
   vehicleId: number; alert: DropAlert; logs: FuelLog[]; onCheck: (l: FuelLog) => void;
@@ -36,10 +39,12 @@ export function DropNotice({ vehicleId, alert, logs, onCheck }: {
       <p>
         The last {alert.fill_ids.length} full tanks averaged <strong>{num(alert.recent, 1)} {unit}</strong>. The usual is {num(alert.usual, 1)}.
       </p>
-      <p className="text-muted-foreground">
-        Tire pressure, a dragging brake or a dirty air filter are common causes. Cold weather, towing and short trips lower economy too.
-        A mistyped odometer or volume looks the same, so check these fill-ups first.
-      </p>
+      {/* On a phone the explanation is folded, so the log stays in view. */}
+      <p className="hidden text-muted-foreground sm:block">{why}</p>
+      <details className="sm:hidden">
+        <summary className="min-h-9 cursor-pointer py-1.5 font-medium">Why?</summary>
+        <p className="text-muted-foreground">{why}</p>
+      </details>
       <ErrorBox error={err} />
       <div className="flex flex-wrap items-center gap-2">
         {tanks.map((l) => (
