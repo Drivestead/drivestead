@@ -281,3 +281,17 @@ func Text(s string, max int) *string {
 	}
 	return &t
 }
+
+// DecimalAmbiguous reports that nothing in the numbers shows which mark is
+// the decimal separator, yet one of them could be read both ways ("1,234").
+func DecimalAmbiguous(values []string) bool {
+	doubt := false
+	for _, v := range values {
+		v = stripNumber(v)
+		if commaDecimalRe.MatchString(v) || dotDecimalRe.MatchString(v) {
+			return false
+		}
+		doubt = doubt || strings.Contains(v, ",")
+	}
+	return doubt
+}

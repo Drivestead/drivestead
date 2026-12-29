@@ -189,6 +189,8 @@ func (s *Server) routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/insights/year", user(s.handleYearReview))
 	mux.HandleFunc("GET /api/vehicles/{id}/history.pdf", user(s.handleHistoryPDF))
 	mux.HandleFunc("POST /api/import/preview", user(s.handleImportPreview))
+	mux.HandleFunc("GET /api/import/schema", user(s.handleImportSchema))
+	mux.HandleFunc("GET /api/import/template", user(s.handleImportTemplate))
 	mux.HandleFunc("POST /api/import/commit", user(s.handleImportCommit))
 	mux.HandleFunc("GET /api/imports", user(s.handleListImports))
 	mux.HandleFunc("DELETE /api/imports/{id}", user(s.handleUndoImport))

@@ -36,7 +36,7 @@
 - **Maintenance that comes to you.** Schedule by mileage, date or whichever comes first. Due dates are estimated from your recent driving, with email and push alerts.
 - **The whole cost.** Fuel, service, upgrades and other expenses, per vehicle and per mile, with reports you design yourself.
 - **Papers in your pocket.** Registration, insurance and warranties, with expiry reminders and optional offline copies on your phone.
-- **Yours to keep.** One container, one data folder, optional encrypted backups, CSV export, and imports from Fuelly and LubeLogger.
+- **Yours to keep.** One container, one data folder, optional encrypted backups, CSV export, and imports from Fuelly, LubeLogger or any CSV.
 - **Locked down by default.** No open sign-up, two-factor and passkeys, optional single sign-on, and a non-root, read-only container.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/home-dark.webp"><img src="docs/images/home-light.webp" alt="Home page with the odometer and economy of two sample vehicles, the next service due, an expiring document and the spending for the year" width="100%"></picture>
@@ -162,6 +162,7 @@ Open a section for the details.
 <summary><b>Bring your history</b></summary>
 
 - Import from Fuelly (fuel-up and service CSVs) and LubeLogger (Fuel, Service, Repairs and Upgrades CSV exports, or a zip of them), with a preview, unit and locale detection, duplicate skipping and one-click undo.
+- Import your own spreadsheet: a downloadable CSV template, or any CSV with its columns matched by hand. See [docs/IMPORT.md](docs/IMPORT.md).
 
 </details>
 

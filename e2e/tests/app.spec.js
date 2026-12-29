@@ -672,7 +672,7 @@ test("past imports are closed until opened, and can be undone", async () => {
     "Date,Odometer,FuelConsumed,Cost,FuelEconomy,IsFillToFull,MissedFuelUp,Notes,Tags,ExtraFields\n1/5/2024,310,8.2,28.70,0,True,False,,,\n") });
   await page.getByRole("button", { name: "Preview" }).click();
   await page.getByRole("button", { name: "Import 1 record" }).click();
-  await expect(page.getByText(/^Imported 1 fill-ups/)).toBeVisible();
+  await expect(page.getByText(/^Imported 1 fill-up\./)).toBeVisible();
   const undo = page.getByRole("button", { name: "Undo", exact: true });
   await expect(page.getByText("Past imports (1)")).toBeVisible();
   await expect(undo).toBeHidden();

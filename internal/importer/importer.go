@@ -69,6 +69,9 @@ type Options struct {
 	Decimal      string          `json:"decimal"`       // auto | dot | comma
 	VolumeUnit   string          `json:"volume_unit"`   // auto | gal_us | gal_uk | l
 	DistanceUnit string          `json:"distance_unit"` // auto | mi | km
+	// ColumnMap is the user's column matching for the "csv" source: file
+	// name -> field name -> header.
+	ColumnMap map[string]map[string]string `json:"column_map"`
 }
 
 // Defaults supply "auto" fallbacks that come from the user's preferences.
@@ -94,6 +97,7 @@ type FuelRow struct {
 	Station      string
 	Grade        string
 	Notes        string
+	Unusual      bool
 }
 
 // RecordRow is one service, repair or upgrade record.
