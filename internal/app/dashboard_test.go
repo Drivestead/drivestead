@@ -160,3 +160,41 @@ func TestDashboardLastEntry(t *testing.T) {
 	expense(day(30))
 	want("expense in the future", veh, start(-5))
 }
+
+// The small chart on the home page: the last ten measured tanks, oldest first.
+func TestDashboardRecentEconomy(t *testing.T) {
+	h := newHarness(t)
+	pinNow(h, "2026-12-15T12:00:00Z")
+	h.user("admin", RoleAdmin)
+	alice := h.user("alice", RoleUser)
+	veh := alice.mustID("POST", "/api/vehicles", map[string]any{"make": "Test", "model": "Car", "odometer_unit": "mi"})
+	recent := func() []float64 {
+		t.Helper()
+		st, b := alice.do("GET", "/api/dashboard", nil)
+		var d struct {
+			Vehicles []struct {
+				Recent []float64 `json:"recent_economy"`
+			} `json:"vehicles"`
+		}
+		if err := json.Unmarshal(b, &d); st != 200 || err != nil || len(d.Vehicles) != 1 || d.Vehicles[0].Recent == nil {
+			t.Fatalf("dashboard: %d %v %s", st, err, b)
+		}
+		return d.Vehicles[0].Recent
+	}
+	if got := recent(); len(got) != 0 {
+		t.Errorf("without fill-ups: %v", got)
+	}
+	// Thirteen full tanks of 10 gallons make twelve measured ones: 201, 202, ... 212 miles.
+	odo, day := 1000, h.srv.now().AddDate(0, 0, -100)
+	for i := 0; i <= 12; i++ {
+		if i > 0 {
+			odo += 200 + i
+		}
+		alice.mustID("POST", fmt.Sprintf("/api/vehicles/%d/fuel", veh), map[string]any{
+			"filled_at": day.AddDate(0, 0, 7*i).Unix(), "odometer": odo, "volume": f(10), "price_per_unit": f(3), "volume_unit": "gal_us", "is_full": true})
+	}
+	got := recent()
+	if len(got) != 10 || math.Abs(got[0]-20.3) > 0.01 || math.Abs(got[9]-21.2) > 0.01 {
+		t.Errorf("recent = %v, want ten from 20.3 to 21.2", got)
+	}
+}

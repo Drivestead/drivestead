@@ -113,7 +113,7 @@ func (q *Queries) DeleteUserDevices(ctx context.Context, userID int64) (int64, e
 }
 
 const getDeviceByID = `-- name: GetDeviceByID :one
-SELECT trusted_devices.id, trusted_devices.user_id, trusted_devices.name, trusted_devices.token_hash, trusted_devices.prev_token_hash, trusted_devices.rotated_at, trusted_devices.created_at, trusted_devices.last_used_at, trusted_devices.expires_at, trusted_devices.last_ip, trusted_devices.user_agent, users.id, users.username, users.email, users.email_verified_at, users.password_hash, users.role, users.mfa_method, users.totp_secret_enc, users.distance_unit, users.volume_unit, users.economy_unit, users.currency, users.timezone, users.fuel_tracking, users.reminder_lead_distance, users.reminder_lead_days, users.reminder_overdue_distance, users.reminder_overdue_days, users.notify_email, users.disabled_at, users.created_at, users.updated_at, users.default_vehicle_id, users.hide_archived, users.economy_alert, users.economy_alert_pct, users.economy_alert_email, users.economy_alert_push
+SELECT trusted_devices.id, trusted_devices.user_id, trusted_devices.name, trusted_devices.token_hash, trusted_devices.prev_token_hash, trusted_devices.rotated_at, trusted_devices.created_at, trusted_devices.last_used_at, trusted_devices.expires_at, trusted_devices.last_ip, trusted_devices.user_agent, users.id, users.username, users.email, users.email_verified_at, users.password_hash, users.role, users.mfa_method, users.totp_secret_enc, users.distance_unit, users.volume_unit, users.economy_unit, users.currency, users.timezone, users.fuel_tracking, users.reminder_lead_distance, users.reminder_lead_days, users.reminder_overdue_distance, users.reminder_overdue_days, users.notify_email, users.disabled_at, users.created_at, users.updated_at, users.default_vehicle_id, users.hide_archived, users.economy_alert, users.economy_alert_pct, users.economy_alert_email, users.economy_alert_push, users.home_vehicles
 FROM trusted_devices JOIN users ON users.id = trusted_devices.user_id
 WHERE trusted_devices.id = ?
 `
@@ -166,12 +166,13 @@ func (q *Queries) GetDeviceByID(ctx context.Context, id int64) (GetDeviceByIDRow
 		&i.User.EconomyAlertPct,
 		&i.User.EconomyAlertEmail,
 		&i.User.EconomyAlertPush,
+		&i.User.HomeVehicles,
 	)
 	return i, err
 }
 
 const getDeviceByPrevToken = `-- name: GetDeviceByPrevToken :one
-SELECT trusted_devices.id, trusted_devices.user_id, trusted_devices.name, trusted_devices.token_hash, trusted_devices.prev_token_hash, trusted_devices.rotated_at, trusted_devices.created_at, trusted_devices.last_used_at, trusted_devices.expires_at, trusted_devices.last_ip, trusted_devices.user_agent, users.id, users.username, users.email, users.email_verified_at, users.password_hash, users.role, users.mfa_method, users.totp_secret_enc, users.distance_unit, users.volume_unit, users.economy_unit, users.currency, users.timezone, users.fuel_tracking, users.reminder_lead_distance, users.reminder_lead_days, users.reminder_overdue_distance, users.reminder_overdue_days, users.notify_email, users.disabled_at, users.created_at, users.updated_at, users.default_vehicle_id, users.hide_archived, users.economy_alert, users.economy_alert_pct, users.economy_alert_email, users.economy_alert_push
+SELECT trusted_devices.id, trusted_devices.user_id, trusted_devices.name, trusted_devices.token_hash, trusted_devices.prev_token_hash, trusted_devices.rotated_at, trusted_devices.created_at, trusted_devices.last_used_at, trusted_devices.expires_at, trusted_devices.last_ip, trusted_devices.user_agent, users.id, users.username, users.email, users.email_verified_at, users.password_hash, users.role, users.mfa_method, users.totp_secret_enc, users.distance_unit, users.volume_unit, users.economy_unit, users.currency, users.timezone, users.fuel_tracking, users.reminder_lead_distance, users.reminder_lead_days, users.reminder_overdue_distance, users.reminder_overdue_days, users.notify_email, users.disabled_at, users.created_at, users.updated_at, users.default_vehicle_id, users.hide_archived, users.economy_alert, users.economy_alert_pct, users.economy_alert_email, users.economy_alert_push, users.home_vehicles
 FROM trusted_devices JOIN users ON users.id = trusted_devices.user_id
 WHERE trusted_devices.prev_token_hash = ?
 `
@@ -224,12 +225,13 @@ func (q *Queries) GetDeviceByPrevToken(ctx context.Context, prevTokenHash []byte
 		&i.User.EconomyAlertPct,
 		&i.User.EconomyAlertEmail,
 		&i.User.EconomyAlertPush,
+		&i.User.HomeVehicles,
 	)
 	return i, err
 }
 
 const getDeviceByToken = `-- name: GetDeviceByToken :one
-SELECT trusted_devices.id, trusted_devices.user_id, trusted_devices.name, trusted_devices.token_hash, trusted_devices.prev_token_hash, trusted_devices.rotated_at, trusted_devices.created_at, trusted_devices.last_used_at, trusted_devices.expires_at, trusted_devices.last_ip, trusted_devices.user_agent, users.id, users.username, users.email, users.email_verified_at, users.password_hash, users.role, users.mfa_method, users.totp_secret_enc, users.distance_unit, users.volume_unit, users.economy_unit, users.currency, users.timezone, users.fuel_tracking, users.reminder_lead_distance, users.reminder_lead_days, users.reminder_overdue_distance, users.reminder_overdue_days, users.notify_email, users.disabled_at, users.created_at, users.updated_at, users.default_vehicle_id, users.hide_archived, users.economy_alert, users.economy_alert_pct, users.economy_alert_email, users.economy_alert_push
+SELECT trusted_devices.id, trusted_devices.user_id, trusted_devices.name, trusted_devices.token_hash, trusted_devices.prev_token_hash, trusted_devices.rotated_at, trusted_devices.created_at, trusted_devices.last_used_at, trusted_devices.expires_at, trusted_devices.last_ip, trusted_devices.user_agent, users.id, users.username, users.email, users.email_verified_at, users.password_hash, users.role, users.mfa_method, users.totp_secret_enc, users.distance_unit, users.volume_unit, users.economy_unit, users.currency, users.timezone, users.fuel_tracking, users.reminder_lead_distance, users.reminder_lead_days, users.reminder_overdue_distance, users.reminder_overdue_days, users.notify_email, users.disabled_at, users.created_at, users.updated_at, users.default_vehicle_id, users.hide_archived, users.economy_alert, users.economy_alert_pct, users.economy_alert_email, users.economy_alert_push, users.home_vehicles
 FROM trusted_devices JOIN users ON users.id = trusted_devices.user_id
 WHERE trusted_devices.token_hash = ?
 `
@@ -282,6 +284,7 @@ func (q *Queries) GetDeviceByToken(ctx context.Context, tokenHash []byte) (GetDe
 		&i.User.EconomyAlertPct,
 		&i.User.EconomyAlertEmail,
 		&i.User.EconomyAlertPush,
+		&i.User.HomeVehicles,
 	)
 	return i, err
 }

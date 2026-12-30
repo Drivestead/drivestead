@@ -45,6 +45,7 @@ type userDTO struct {
 	ReminderOverdueDays     int64   `json:"reminder_overdue_days"`
 	NotifyEmail             bool    `json:"notify_email"`
 	HideArchived            bool    `json:"hide_archived"`
+	HomeVehicles            string  `json:"home_vehicles"`
 	Disabled                bool    `json:"disabled"`
 	CreatedAt               int64   `json:"created_at"`
 	// VehicleAccess is set in the admin user list only.
@@ -59,7 +60,7 @@ func toUserDTO(u store.User) userDTO {
 		Currency: u.Currency, Timezone: u.Timezone, FuelTracking: u.FuelTracking,
 		ReminderLeadDistance: u.ReminderLeadDistance, ReminderLeadDays: u.ReminderLeadDays,
 		ReminderOverdueDistance: u.ReminderOverdueDistance, ReminderOverdueDays: u.ReminderOverdueDays,
-		NotifyEmail: u.NotifyEmail == 1, HideArchived: u.HideArchived == 1,
+		NotifyEmail: u.NotifyEmail == 1, HideArchived: u.HideArchived == 1, HomeVehicles: u.HomeVehicles,
 		Disabled: u.DisabledAt != nil, CreatedAt: u.CreatedAt,
 	}
 }

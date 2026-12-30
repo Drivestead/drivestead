@@ -709,6 +709,13 @@ function SessionsCard() {
 const COMMON_TZ = ["America/New_York", "America/Chicago", "America/Denver", "America/Phoenix", "America/Los_Angeles",
   "America/Anchorage", "Pacific/Honolulu", "America/Toronto", "Europe/London", "Europe/Berlin", "Australia/Sydney", "UTC"];
 
+const HOME_VEHICLES: Record<User["home_vehicles"], { name: string; hint: string }> = {
+  road: { name: "Road", hint: "A car drives toward the next service set by mileage." },
+  bars: { name: "Fuel economy bars", hint: "The last ten full tanks as small bars, with the average as a dashed line. They appear after two." },
+  photos: { name: "Photos", hint: "Each vehicle's cover photo beside its figures." },
+  table: { name: "Table", hint: "Only the figures, one line per vehicle." },
+};
+
 function PreferencesCard() {
   const user = useUser();
   const setUser = useSetUser();
@@ -716,7 +723,7 @@ function PreferencesCard() {
   const [ok, setOk] = React.useState(false);
   const [err, setErr] = React.useState<string | null>(null);
   type V = Omit<Record<keyof Pick<User, "distance_unit" | "volume_unit" | "economy_unit" | "currency" | "timezone" | "fuel_tracking">, string>, never> & {
-    reminder_lead_distance: string; reminder_lead_days: string; reminder_overdue_distance: string; reminder_overdue_days: string; notify_email: boolean; hide_archived: boolean;
+    reminder_lead_distance: string; reminder_lead_days: string; reminder_overdue_distance: string; reminder_overdue_days: string; notify_email: boolean; hide_archived: boolean; home_vehicles: User["home_vehicles"];
   };
   const { register, handleSubmit, setError, formState, setValue, watch } = useForm<V>({
     defaultValues: {
@@ -724,7 +731,7 @@ function PreferencesCard() {
       currency: user.currency, timezone: user.timezone, fuel_tracking: user.fuel_tracking,
       reminder_lead_distance: String(user.reminder_lead_distance), reminder_lead_days: String(user.reminder_lead_days),
       reminder_overdue_distance: String(user.reminder_overdue_distance), reminder_overdue_days: String(user.reminder_overdue_days),
-      notify_email: user.notify_email, hide_archived: user.hide_archived,
+      notify_email: user.notify_email, hide_archived: user.hide_archived, home_vehicles: user.home_vehicles,
     },
   });
   const submit = handleSubmit(async (v) => {
@@ -778,6 +785,16 @@ function PreferencesCard() {
             <Select id="fuel_tracking" {...register("fuel_tracking")}>
               <option value="odometer">Odometer reading (recommended)</option>
               <option value="trip">Trip distance per fill-up</option>
+            </Select>
+          </Field>
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader><CardTitle>Vehicles on Home</CardTitle></CardHeader>
+        <CardContent>
+          <Field label="Style" htmlFor="home_vehicles" error={e.home_vehicles?.message} hint={HOME_VEHICLES[watch("home_vehicles")].hint}>
+            <Select id="home_vehicles" className="sm:max-w-xs" {...register("home_vehicles")}>
+              {Object.entries(HOME_VEHICLES).map(([style, { name }]) => <option key={style} value={style}>{name}</option>)}
             </Select>
           </Field>
         </CardContent>

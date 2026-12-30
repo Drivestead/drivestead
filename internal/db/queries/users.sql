@@ -50,6 +50,7 @@ UPDATE users SET
   economy_alert_email = CASE WHEN notify_email <> @notify_email THEN NULL ELSE economy_alert_email END,
   notify_email = @notify_email,
   hide_archived = @hide_archived,
+  home_vehicles = @home_vehicles,
   updated_at = @now
 WHERE id = @id
 RETURNING *;

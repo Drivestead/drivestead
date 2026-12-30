@@ -25,6 +25,8 @@ export interface User {
   reminder_overdue_days: number;
   notify_email: boolean;
   hide_archived: boolean;
+  /** How the vehicles look at the top of Home. */
+  home_vehicles: "road" | "bars" | "photos" | "table";
   disabled: boolean;
   created_at: number;
   /** Admin user list only. */
@@ -381,6 +383,8 @@ export interface Dashboard {
     odometer_unit: string;
     last_economy: number | null;
     avg_economy: number | null;
+    /** The last measured tanks, oldest first, ten at most. */
+    recent_economy: number[];
     fuel_cost_per_distance: number | null;
     total_cost_per_distance: number | null;
     tracked_distance: number;

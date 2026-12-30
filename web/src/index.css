@@ -210,3 +210,14 @@
   .sections-2 > .section:nth-child(2) { border-top-width: 0; }
   .sections-2 > .section:nth-child(2) > :first-child { padding-top: 0; }
 }
+
+/* The road to a vehicle's next service on Home. The same in light and dark: it lies on the dark band. */
+.service-road { position: relative; height: 1.75rem; overflow: hidden; border-radius: .375rem; padding-right: 2.4rem; background: repeating-linear-gradient(90deg, #ffcd3c 0 1rem, transparent 1rem 1.7rem) 0 calc(100% - .3rem) / 100% 2px no-repeat #323a47; }
+.service-road-track { position: relative; height: 100%; margin-left: .25rem; }
+/* 60 by 26, so that its nose is at the sign when --at is 1. */
+.service-car { --w: 3.23rem; position: absolute; bottom: .2rem; left: calc(var(--at, 0) * (100% - var(--w))); width: var(--w); height: 1.4rem; }
+.service-sign { position: absolute; right: .3rem; top: .2rem; display: grid; place-items: center; width: 1.35rem; height: 1.35rem; border-radius: .25rem; background: #ffcd3c; color: #14181f; }
+@media (prefers-reduced-motion: no-preference) {
+  .service-car { animation: drive-up .9s cubic-bezier(.22, 1, .36, 1); }
+  @keyframes drive-up { from { left: 0; } }
+}

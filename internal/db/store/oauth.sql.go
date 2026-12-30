@@ -275,7 +275,7 @@ func (q *Queries) GetOAuthClient(ctx context.Context, id string) (OauthClient, e
 }
 
 const getOAuthCode = `-- name: GetOAuthCode :one
-SELECT oauth_codes.hash, oauth_codes.grant_id, oauth_codes.redirect_uri, oauth_codes.challenge, oauth_codes.expires_at, oauth_codes.used_at, oauth_grants.id, oauth_grants.user_id, oauth_grants.client_id, oauth_grants.redirect_host, oauth_grants.created_at, oauth_grants.activated_at, oauth_grants.last_used_at, oauth_grants.expires_at, users.id, users.username, users.email, users.email_verified_at, users.password_hash, users.role, users.mfa_method, users.totp_secret_enc, users.distance_unit, users.volume_unit, users.economy_unit, users.currency, users.timezone, users.fuel_tracking, users.reminder_lead_distance, users.reminder_lead_days, users.reminder_overdue_distance, users.reminder_overdue_days, users.notify_email, users.disabled_at, users.created_at, users.updated_at, users.default_vehicle_id, users.hide_archived, users.economy_alert, users.economy_alert_pct, users.economy_alert_email, users.economy_alert_push
+SELECT oauth_codes.hash, oauth_codes.grant_id, oauth_codes.redirect_uri, oauth_codes.challenge, oauth_codes.expires_at, oauth_codes.used_at, oauth_grants.id, oauth_grants.user_id, oauth_grants.client_id, oauth_grants.redirect_host, oauth_grants.created_at, oauth_grants.activated_at, oauth_grants.last_used_at, oauth_grants.expires_at, users.id, users.username, users.email, users.email_verified_at, users.password_hash, users.role, users.mfa_method, users.totp_secret_enc, users.distance_unit, users.volume_unit, users.economy_unit, users.currency, users.timezone, users.fuel_tracking, users.reminder_lead_distance, users.reminder_lead_days, users.reminder_overdue_distance, users.reminder_overdue_days, users.notify_email, users.disabled_at, users.created_at, users.updated_at, users.default_vehicle_id, users.hide_archived, users.economy_alert, users.economy_alert_pct, users.economy_alert_email, users.economy_alert_push, users.home_vehicles
 FROM oauth_codes
 JOIN oauth_grants ON oauth_grants.id = oauth_codes.grant_id
 JOIN users ON users.id = oauth_grants.user_id
@@ -334,12 +334,13 @@ func (q *Queries) GetOAuthCode(ctx context.Context, hash []byte) (GetOAuthCodeRo
 		&i.User.EconomyAlertPct,
 		&i.User.EconomyAlertEmail,
 		&i.User.EconomyAlertPush,
+		&i.User.HomeVehicles,
 	)
 	return i, err
 }
 
 const getOAuthToken = `-- name: GetOAuthToken :one
-SELECT oauth_tokens.hash, oauth_tokens.grant_id, oauth_tokens.kind, oauth_tokens.expires_at, oauth_tokens.used_at, oauth_grants.id, oauth_grants.user_id, oauth_grants.client_id, oauth_grants.redirect_host, oauth_grants.created_at, oauth_grants.activated_at, oauth_grants.last_used_at, oauth_grants.expires_at, users.id, users.username, users.email, users.email_verified_at, users.password_hash, users.role, users.mfa_method, users.totp_secret_enc, users.distance_unit, users.volume_unit, users.economy_unit, users.currency, users.timezone, users.fuel_tracking, users.reminder_lead_distance, users.reminder_lead_days, users.reminder_overdue_distance, users.reminder_overdue_days, users.notify_email, users.disabled_at, users.created_at, users.updated_at, users.default_vehicle_id, users.hide_archived, users.economy_alert, users.economy_alert_pct, users.economy_alert_email, users.economy_alert_push, oauth_clients.name AS client_name
+SELECT oauth_tokens.hash, oauth_tokens.grant_id, oauth_tokens.kind, oauth_tokens.expires_at, oauth_tokens.used_at, oauth_grants.id, oauth_grants.user_id, oauth_grants.client_id, oauth_grants.redirect_host, oauth_grants.created_at, oauth_grants.activated_at, oauth_grants.last_used_at, oauth_grants.expires_at, users.id, users.username, users.email, users.email_verified_at, users.password_hash, users.role, users.mfa_method, users.totp_secret_enc, users.distance_unit, users.volume_unit, users.economy_unit, users.currency, users.timezone, users.fuel_tracking, users.reminder_lead_distance, users.reminder_lead_days, users.reminder_overdue_distance, users.reminder_overdue_days, users.notify_email, users.disabled_at, users.created_at, users.updated_at, users.default_vehicle_id, users.hide_archived, users.economy_alert, users.economy_alert_pct, users.economy_alert_email, users.economy_alert_push, users.home_vehicles, oauth_clients.name AS client_name
 FROM oauth_tokens
 JOIN oauth_grants ON oauth_grants.id = oauth_tokens.grant_id
 JOIN oauth_clients ON oauth_clients.id = oauth_grants.client_id
@@ -399,6 +400,7 @@ func (q *Queries) GetOAuthToken(ctx context.Context, hash []byte) (GetOAuthToken
 		&i.User.EconomyAlertPct,
 		&i.User.EconomyAlertEmail,
 		&i.User.EconomyAlertPush,
+		&i.User.HomeVehicles,
 		&i.ClientName,
 	)
 	return i, err
