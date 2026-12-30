@@ -3,7 +3,34 @@ import { Fuel, Wallet } from "lucide-react";
 import { distanceLabel, distanceWord, economyLabel, money, moneyAmount, num, volumeLabel } from "@/lib/format";
 import { useShown } from "@/lib/features";
 import type { Dashboard } from "@/lib/types";
+import { cn } from "@/lib/utils";
 import { Facts, HomeBox } from "./HomeBox";
+
+/** One bar and the labelled amounts it is made of. */
+export function Split({ parts, currency, className = "sm:grid-cols-4" }: {
+  parts: { name: string; cents: number; color: string }[]; currency: string; className?: string;
+}) {
+  const paid = parts.filter((p) => p.cents > 0);
+  return (
+    <>
+      {paid.length > 0 && (
+        <div className="flex h-7 gap-0.5 overflow-hidden rounded-sm" aria-hidden>
+          {paid.map((p) => <div key={p.name} style={{ flexGrow: p.cents, background: p.color }} />)}
+        </div>
+      )}
+      <dl className={cn("grid-pair grid gap-x-6 gap-y-2", className)}>
+        {parts.map((p) => (
+          <div key={p.name}>
+            <dt className="flex items-center gap-2 text-sm text-muted-foreground">
+              <span aria-hidden className="size-2.5 rounded-[2px]" style={{ background: p.color }} />{p.name}
+            </dt>
+            <dd className="text-lg font-semibold tabular-nums">{money(p.cents, currency)}</dd>
+          </div>
+        ))}
+      </dl>
+    </>
+  );
+}
 
 /** The year's spending: a total, one bar, four labelled amounts, and what that makes per mile. */
 export function YearSpend({ d, className }: { d: Dashboard; className?: string }) {
@@ -22,21 +49,7 @@ export function YearSpend({ d, className }: { d: Dashboard; className?: string }
     <HomeBox title={`Spent in ${y.year}`} icon={Wallet} className={className}
       aside={<span className="text-xl font-semibold tabular-nums">{money(y.total_cents, cur)}</span>}>
       <div className="grid gap-3">
-        {y.total_cents > 0 && (
-          <div className="flex h-7 gap-0.5 overflow-hidden rounded-sm" aria-hidden>
-            {parts.filter((p) => p.cents > 0).map((p) => <div key={p.name} style={{ flexGrow: p.cents, background: p.color }} />)}
-          </div>
-        )}
-        <dl className="grid-pair grid gap-x-6 gap-y-2 sm:grid-cols-4">
-          {parts.map((p) => (
-            <div key={p.name}>
-              <dt className="flex items-center gap-2 text-sm text-muted-foreground">
-                <span aria-hidden className="size-2.5 rounded-[2px]" style={{ background: p.color }} />{p.name}
-              </dt>
-              <dd className="text-lg font-semibold tabular-nums">{money(p.cents, cur)}</dd>
-            </div>
-          ))}
-        </dl>
+        <Split parts={parts} currency={cur} />
         <Facts className="border-t pt-2.5" items={[
           y.cost_per_distance != null && [`Cost per ${word}`, about + moneyAmount(y.cost_per_distance, cur, 3)],
           y.fuel_cost_per_distance != null && [`Fuel per ${word}`, about + moneyAmount(y.fuel_cost_per_distance, cur, 3)],
