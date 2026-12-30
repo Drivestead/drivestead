@@ -17,18 +17,19 @@ import { FuelForm } from "@/features/fuel/FillUpPage";
 import { ServiceForm } from "@/features/service/ServiceForm";
 import { EntryViews } from "./EntryViews";
 import { UpgradeForm } from "@/features/upgrades/UpgradeForm";
-import { useViewMode, ViewToggle } from "@/components/ui/view-toggle";
+import { useViewMode, ViewToggle, type ViewMode } from "@/components/ui/view-toggle";
 import { EconomyStrip, PhoneFuelLog } from "./FuelLogViews";
 import { DropNotice } from "./DropNotice";
 import { ReminderForm } from "@/features/reminders/ReminderForm";
 import { DueFacts } from "@/features/reminders/DueFacts";
 import { ReminderCard } from "@/features/reminders/ReminderCard";
+import { ReminderRows } from "@/features/reminders/ReminderRows";
 import { byUrgency, groupByVehicle, nextService } from "@/features/reminders/schedule";
 import { ExpenseForm, RecurrenceForm, intervalLabel } from "@/features/expenses/ExpenseForm";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Facts, HomeBox } from "@/features/dashboard/HomeBox";
-import { Split } from "@/features/dashboard/YearSpend";
+import { Facts, TitledBox } from "@/components/ui/titled-box";
+import { Split } from "@/components/SpendSplit";
 import { Dialog, useConfirm } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Badge, Band, EmptyState, ErrorBox, Field, Loading, Notice, Tabs } from "@/components/ui/misc";
@@ -256,7 +257,7 @@ function Overview({ v, onTab }: { v: Vehicle; onTab: (t: Tab) => void }) {
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-3 md:gap-5 lg:grid-cols-2">
-      <HomeBox title="Fuel economy" note={econ} icon={Fuel}>
+      <TitledBox title="Fuel economy" note={econ} icon={Fuel}>
         <Facts className="lg:grid-cols-2 lg:gap-y-4" items={[
           ["Last", num(s?.last, 1)],
           ["Average", num(s?.average, 1)],
@@ -265,8 +266,8 @@ function Overview({ v, onTab }: { v: Vehicle; onTab: (t: Tab) => void }) {
           [`Fuel per ${distanceWord(user.distance_unit)}`, moneyAmount(s?.cost_per_distance, user.currency, 3)],
           ["Fill-ups", num(fuel.data?.logs.length ?? 0)],
         ]} />
-      </HomeBox>
-      <HomeBox title="Spending" note="All time" icon={Wallet}
+      </TitledBox>
+      <TitledBox title="Spending" note="All time" icon={Wallet}
         aside={<span className="text-xl font-semibold tabular-nums"><span className="sr-only">Total: </span>{money(allSpent, user.currency)}</span>}>
         <div className="grid gap-3">
           <Split parts={parts} currency={user.currency} className="sm:grid-cols-4 lg:grid-cols-2" />
@@ -277,8 +278,8 @@ function Overview({ v, onTab }: { v: Vehicle; onTab: (t: Tab) => void }) {
             ]} />
           )}
         </div>
-      </HomeBox>
-      <HomeBox title="Scheduled services" icon={CalendarClock} className="lg:col-span-full"
+      </TitledBox>
+      <TitledBox title="Scheduled services" icon={CalendarClock} className="lg:col-span-full"
         aside={<button type="button" className="min-h-11 text-sm font-medium underline underline-offset-4" onClick={() => onTab("schedule")}>View schedule</button>}>
         {open.length === 0 ? <p className="text-muted-foreground">Nothing scheduled.</p> : (
           <ul className="-my-1 divide-y">
@@ -290,17 +291,17 @@ function Overview({ v, onTab }: { v: Vehicle; onTab: (t: Tab) => void }) {
             ))}
           </ul>
         )}
-      </HomeBox>
+      </TitledBox>
       {(v.vin || v.notes) && (
-        <HomeBox title="Details" icon={ClipboardList} className={sharedWith.length ? undefined : "lg:col-span-full"}>
+        <TitledBox title="Details" icon={ClipboardList} className={sharedWith.length ? undefined : "lg:col-span-full"}>
           <div className="grid gap-2">
             {v.vin && <div><span className="text-muted-foreground">VIN: </span><span className="font-mono wrap-anywhere">{v.vin}</span></div>}
             {v.notes && <p className="whitespace-pre-wrap">{v.notes}</p>}
           </div>
-        </HomeBox>
+        </TitledBox>
       )}
       {sharedWith.length > 0 && (
-        <HomeBox title="Shared with" icon={Users} className={v.vin || v.notes ? undefined : "lg:col-span-full"}>
+        <TitledBox title="Shared with" icon={Users} className={v.vin || v.notes ? undefined : "lg:col-span-full"}>
           <ul className="grid gap-1">
             {sharedWith.map((s) => (
               <li key={s.user_id} className="flex items-center justify-between gap-2">
@@ -310,7 +311,7 @@ function Overview({ v, onTab }: { v: Vehicle; onTab: (t: Tab) => void }) {
             ))}
           </ul>
           <p className="mt-2 text-sm text-muted-foreground">An admin manages sharing under Admin, Users.</p>
-        </HomeBox>
+        </TitledBox>
       )}
     </div>
   );
@@ -751,7 +752,7 @@ function ExpensesTab({ v }: { v: Vehicle }) {
 }
 
 /** Reminder list with complete/edit/delete; shared by the vehicle page and the Service page. */
-export function ReminderList({ reminders, showVehicle }: { reminders: Reminder[]; showVehicle?: boolean }) {
+export function ReminderList({ reminders, showVehicle, view = "grid" }: { reminders: Reminder[]; showVehicle?: boolean; view?: ViewMode }) {
   const [edit, setEdit] = React.useState<Reminder | null>(null);
   const [complete, setComplete] = React.useState<Reminder | null>(null);
   const [err, setErr] = React.useState<unknown>(null);
@@ -759,13 +760,18 @@ export function ReminderList({ reminders, showVehicle }: { reminders: Reminder[]
   const vehicles = useVehicles();
   const groups = groupByVehicle([...reminders].sort(byUrgency));
 
-  const actions = (r: Reminder) => {
+  // The same buttons in both layouts; a row on a phone has room for icons only.
+  const actions = (r: Reminder, row = false) => {
     const canComplete = !r.completed && r.access !== "view";
     const canManage = (r.access ?? "owner") === "owner";
     if (!canComplete && !canManage) return null;
     return (
       <>
-        {canComplete && <Button variant="outline" size="sm" onClick={() => setComplete(r)}><CheckCircle2 /> Mark done</Button>}
+        {canComplete && (
+          <Button variant="outline" size="sm" className={row ? "max-sm:w-11 max-sm:px-0" : undefined} onClick={() => setComplete(r)}>
+            <CheckCircle2 /> <span className={row ? "max-sm:sr-only" : undefined}>Mark done</span>
+          </Button>
+        )}
         {canManage && (
           <div className="ml-auto flex gap-1">
             <Button variant="ghost" size="icon" aria-label={`Edit ${r.title}`} onClick={() => setEdit(r)}><Pencil /></Button>
@@ -796,7 +802,9 @@ export function ReminderList({ reminders, showVehicle }: { reminders: Reminder[]
             ) : (
               <section key={g.vehicleId} className="grid gap-2" aria-label={g.name}>
                 {projected && <EstimateNote r={projected} />}
-                <div className="grid gap-x-10 lg:grid-cols-2">{list}</div>
+                {view === "list"
+                  ? <ReminderRows items={g.items} actions={(r) => actions(r, true)} />
+                  : <div className="grid gap-x-10 lg:grid-cols-2">{list}</div>}
               </section>
             );
           })}
@@ -861,12 +869,16 @@ function CompleteForm({ reminder, onDone }: { reminder: Reminder; onDone: () => 
 function ScheduleTab({ v }: { v: Vehicle }) {
   const reminders = useReminders(v.id);
   const [adding, setAdding] = React.useState(false);
+  const [view, setView] = useViewMode("vet-schedule-view");
   if (reminders.isLoading) return <Loading />;
   if (reminders.error) return <ErrorBox error={reminders.error} />;
   return (
     <>
-      {v.access === "owner" && <div className="mb-3 flex justify-end"><Button onClick={() => setAdding(true)}><Plus /> Schedule service</Button></div>}
-      <ReminderList reminders={reminders.data ?? []} />
+      <div className="mb-3 flex flex-wrap justify-end gap-2">
+        {!!reminders.data?.length && <ViewToggle label="Schedule layout" view={view} onChange={setView} />}
+        {v.access === "owner" && <Button onClick={() => setAdding(true)}><Plus /> Schedule service</Button>}
+      </div>
+      <ReminderList reminders={reminders.data ?? []} view={view} />
       <Dialog open={adding} onClose={() => setAdding(false)} title="Schedule service">
         {adding && <ReminderForm vehicleId={v.id} onSaved={() => setAdding(false)} />}
       </Dialog>

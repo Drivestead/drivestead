@@ -706,6 +706,29 @@ test("the Service page has a box for each vehicle, which folds", async () => {
   await expect(page.getByText("E2E later service")).toBeVisible();
 });
 
+test("a vehicle's schedule as a list, with the same buttons", async () => {
+  await page.goto("/vehicles");
+  await page.getByRole("link", { name: /Sharedcar/ }).first().click();
+  await tab("Schedule").click();
+  await page.getByRole("button", { name: "List view" }).click();
+  const row = page.getByRole("listitem").filter({ hasText: "E2E late service" });
+  await expect(row.getByText("Past due")).toBeVisible();
+  await expect(row.getByText("One time")).toBeVisible();
+  await expect(row.getByRole("button", { name: "Mark done" })).toBeVisible();
+  await expect(row.getByRole("button", { name: "Delete E2E late service" })).toBeVisible();
+  await row.getByRole("button", { name: "Edit E2E late service" }).click();
+  await expect(dialog().getByLabel("Title")).toHaveValue("E2E late service");
+  await page.keyboard.press("Escape");
+  await page.reload();
+  await expect(row).toBeVisible(); // the choice stays
+  await row.getByRole("button", { name: "Mark done" }).click();
+  await dialog().getByRole("button", { name: "Mark done" }).click();
+  await expect(dialog()).toBeHidden();
+  await expect(row.getByRole("button", { name: "Mark done" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Grid view" }).click();
+  await expect(row).toHaveCount(0);
+});
+
 test("a preference hides archived vehicles", async () => {
   const name = "2015 E2E Oldtimer";
   await page.goto("/vehicles?new=1");

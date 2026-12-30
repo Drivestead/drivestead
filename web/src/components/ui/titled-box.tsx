@@ -2,11 +2,11 @@ import * as React from "react";
 import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-/** The edge every box on Home shares. On phones a box reaches into the page's margin, so its content keeps its width. */
+/** The edge the boxes on Home and a vehicle's overview share. On phones a box reaches into the page's margin, so its content keeps its width. */
 export const BOX = "rounded-lg border border-input/60 max-sm:-mx-2";
 
-/** A section of Home in a box, under a filled strip with its title. */
-export function HomeBox({ title, note, icon: Icon, aside, children, className }: {
+/** A section of a page in a box, under a filled strip with its title. */
+export function TitledBox({ title, note, icon: Icon, aside, children, className }: {
   title: string; note?: string; icon: LucideIcon; aside?: React.ReactNode; children: React.ReactNode; className?: string;
 }) {
   return (

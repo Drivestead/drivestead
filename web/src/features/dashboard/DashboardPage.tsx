@@ -19,7 +19,7 @@ import { useInSight } from "@/features/vehicles/archived";
 import { DocIcon, ExpiryBadge, docTitle } from "@/features/documents/shared";
 import { ConnectedTo } from "./ConnectedTo";
 import { economyAxis } from "./economyAxis";
-import { HomeBox } from "./HomeBox";
+import { TitledBox } from "@/components/ui/titled-box";
 import { HomeVehicles } from "./HomeVehicles";
 import { YearFuel, YearSpend } from "./YearSpend";
 
@@ -102,7 +102,7 @@ function Attention({ reminders: due }: { reminders: Reminder[] }) {
   return (
     <>
       {service && (
-        <HomeBox title={next ? "Next service" : "Service needed"} icon={CalendarClock} className={wide}
+        <TitledBox title={next ? "Next service" : "Service needed"} icon={CalendarClock} className={wide}
           aside={<Link to="/service" className="inline-flex min-h-11 items-center text-sm font-medium underline underline-offset-4">View all</Link>}>
           {next && (
             <Link to={`/vehicles/${next.vehicle_id}?tab=schedule`} className={cn(panelLink, "grid gap-2")}>
@@ -125,10 +125,10 @@ function Attention({ reminders: due }: { reminders: Reminder[] }) {
               <StatusBadge status={r.status} estimated={r.status_estimated} />
             </Link>
           ))}
-        </HomeBox>
+        </TitledBox>
       )}
       {expiring.length > 0 && (
-        <HomeBox title="Documents expiring" icon={FileClock} className={wide}>
+        <TitledBox title="Documents expiring" icon={FileClock} className={wide}>
           {expiring.map((x) => (
             <Link key={x.id} to={`/vehicles/${x.vehicle_id}?tab=documents`} className={cn(panelLink, "flex flex-wrap items-center justify-between gap-x-3 gap-y-1")}>
               <span className="flex min-w-0 flex-1 basis-32 items-center gap-2">
@@ -141,7 +141,7 @@ function Attention({ reminders: due }: { reminders: Reminder[] }) {
               <ExpiryBadge status={x.status} days={x.days_remaining} expires={x.expires_on} />
             </Link>
           ))}
-        </HomeBox>
+        </TitledBox>
       )}
     </>
   );
@@ -186,7 +186,7 @@ function Figures({ d, busy }: { d: Dashboard; busy: boolean }) {
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-3 md:gap-5 lg:col-span-full lg:grid-cols-2" aria-busy={busy}>
       <YearSpend d={d} className="lg:col-span-full" />
-      <HomeBox title="Monthly cost" note="Last 12 months" icon={BarChart3}
+      <TitledBox title="Monthly cost" note="Last 12 months" icon={BarChart3}
         aside={hasSpend && <Button variant="ghost" size="sm" className="-mr-2" onClick={() => setShowTable(!showTable)}>{showTable ? "Show chart" : "Show table"}</Button>}>
         {!hasSpend ? (
           <p className="py-8 text-center text-sm text-muted-foreground">No spending recorded in the last 12 months.</p>
@@ -233,7 +233,7 @@ function Figures({ d, busy }: { d: Dashboard; busy: boolean }) {
             </div>
           </>
         )}
-      </HomeBox>
+      </TitledBox>
       <YearFuel d={d} chart={economy} />
     </div>
   );
