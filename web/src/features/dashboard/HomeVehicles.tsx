@@ -6,7 +6,7 @@ import type { Dashboard, User, Vehicle } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { Band } from "@/components/ui/misc";
 import { Thumb } from "@/features/vehicles/Thumb";
-import { BOX } from "./HomeBox";
+import { BOX } from "@/components/ui/titled-box";
 import { mostRecent } from "./recent";
 import { ServiceRoad } from "./ServiceRoad";
 import { TankBars } from "./TankBars";

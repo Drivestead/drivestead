@@ -13,11 +13,12 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - Closing a form, or leaving the fill-up or report screen, asks first when you have typed something.
 - **Import from any CSV.** A downloadable template covers vehicles, fill-ups, service records, upgrades, other expenses, scheduled services and warranties; Drivestead's CSV exports import the same way. For any other CSV you say what it holds and match its columns. The preview lists problems by row, and asks when a date or unit is unclear. Imports can be undone. See [docs/IMPORT.md](docs/IMPORT.md). Migration 0027 only adds columns and one table.
 - **New version notice.** Admins can turn on a daily check for new releases under **Admin → System**, and choose whether it shows a banner. Off by default. The server asks `api.github.com` and sends nothing about your install. Drivestead never updates itself.
-
 - **Choose how vehicles look on Home** under **Settings → Preferences → Vehicles on Home**: a road to the next service, fuel economy bars, photos, or a table. Each user has their own choice; the road is the default. Migration 0028 only adds one column.
+- A vehicle's **Schedule** tab has a list view, like Service and Upgrades.
 
 ### Changed
 
+- A vehicle's overview has the same boxes as Home, and a bar that shows what its spending is made of.
 - Home has a box for each section: next service, documents expiring, the year's spending, monthly cost, and fuel. The vehicles at the top take less room.
 - `compose.yaml`, the examples and the guides now pull `drivestead/drivestead` from Docker Hub. The same signed image stays on GitHub; to keep using it, set `DRIVESTEAD_IMAGE=ghcr.io/drivestead/drivestead:latest`.
 

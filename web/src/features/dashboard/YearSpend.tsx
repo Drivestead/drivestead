@@ -3,34 +3,8 @@ import { Fuel, Wallet } from "lucide-react";
 import { distanceLabel, distanceWord, economyLabel, money, moneyAmount, num, volumeLabel } from "@/lib/format";
 import { useShown } from "@/lib/features";
 import type { Dashboard } from "@/lib/types";
-import { cn } from "@/lib/utils";
-import { Facts, HomeBox } from "./HomeBox";
-
-/** One bar and the labelled amounts it is made of. */
-export function Split({ parts, currency, className = "sm:grid-cols-4" }: {
-  parts: { name: string; cents: number; color: string }[]; currency: string; className?: string;
-}) {
-  const paid = parts.filter((p) => p.cents > 0);
-  return (
-    <>
-      {paid.length > 0 && (
-        <div className="flex h-7 gap-0.5 overflow-hidden rounded-sm" aria-hidden>
-          {paid.map((p) => <div key={p.name} style={{ flexGrow: p.cents, background: p.color }} />)}
-        </div>
-      )}
-      <dl className={cn("grid-pair grid gap-x-6 gap-y-2", className)}>
-        {parts.map((p) => (
-          <div key={p.name}>
-            <dt className="flex items-center gap-2 text-sm text-muted-foreground">
-              <span aria-hidden className="size-2.5 rounded-[2px]" style={{ background: p.color }} />{p.name}
-            </dt>
-            <dd className="text-lg font-semibold tabular-nums">{money(p.cents, currency)}</dd>
-          </div>
-        ))}
-      </dl>
-    </>
-  );
-}
+import { Split } from "@/components/SpendSplit";
+import { Facts, TitledBox } from "@/components/ui/titled-box";
 
 /** The year's spending: a total, one bar, four labelled amounts, and what that makes per mile. */
 export function YearSpend({ d, className }: { d: Dashboard; className?: string }) {
@@ -46,7 +20,7 @@ export function YearSpend({ d, className }: { d: Dashboard; className?: string }
   const estimated = y.distance_estimated || y.cost_estimated;
   const about = estimated ? "About " : "";
   return (
-    <HomeBox title={`Spent in ${y.year}`} icon={Wallet} className={className}
+    <TitledBox title={`Spent in ${y.year}`} icon={Wallet} className={className}
       aside={<span className="text-xl font-semibold tabular-nums">{money(y.total_cents, cur)}</span>}>
       <div className="grid gap-3">
         <Split parts={parts} currency={cur} />
@@ -58,7 +32,7 @@ export function YearSpend({ d, className }: { d: Dashboard; className?: string }
         {estimated && <p className="text-sm text-muted-foreground">The distance is an estimate from readings before and after January 1.</p>}
         {y.distance > 0 && y.no_fuel && <p className="text-sm text-muted-foreground">No fuel logged in {y.year}.</p>}
       </div>
-    </HomeBox>
+    </TitledBox>
   );
 }
 
@@ -67,7 +41,7 @@ export function YearFuel({ d, chart, className }: { d: Dashboard; chart: React.R
   const y = d.ytd, unit = economyLabel(d.units.economy);
   if (!y.fill_ups && !chart && d.overall_economy == null) return null;
   return (
-    <HomeBox title={`Fuel in ${y.year}`} icon={Fuel} className={className}>
+    <TitledBox title={`Fuel in ${y.year}`} icon={Fuel} className={className}>
       <Facts items={[
         ["Fill-ups", num(y.fill_ups)],
         y.fill_ups > 0 && ["Bought", `${num(y.volume, 1)} ${volumeLabel(d.units.volume)}`],
@@ -80,6 +54,6 @@ export function YearFuel({ d, chart, className }: { d: Dashboard; chart: React.R
         </div>
       )}
       {chart}
-    </HomeBox>
+    </TitledBox>
   );
 }
