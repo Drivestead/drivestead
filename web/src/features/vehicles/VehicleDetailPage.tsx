@@ -1,12 +1,12 @@
 import * as React from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, ArrowDown, ArrowUp, ArrowUpDown, CalendarClock, CheckCircle2, Eye, Fuel, Pencil, Plus, Receipt, Trash2, Users, Wrench, Zap } from "lucide-react";
+import { AlertTriangle, ArrowDown, ArrowUp, ArrowUpDown, CalendarClock, CheckCircle2, ClipboardList, Eye, Fuel, Pencil, Plus, Receipt, Trash2, Users, Wallet, Wrench, Zap } from "lucide-react";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 import { apiUrl, del, post } from "@/lib/api";
 import { dataKeys, useExpenses, useFuel, useReminders, useService, useUpgrades, useVehicle, useVehicles } from "@/lib/queries";
 import {
-  civilDate, dateTime, distanceLabel, economyLabel, money, moneyAmount, num, todayISO, vehicleTitle, volumeLabel,
+  civilDate, dateTime, distanceLabel, distanceWord, economyLabel, money, moneyAmount, num, todayISO, vehicleTitle, volumeLabel,
 } from "@/lib/format";
 import { parseNumber, UNREADABLE_WHOLE } from "@/lib/numbers";
 import type { Expense, ExpenseRecurrence, FuelLog, LoggedBy, Part, Reminder, ServiceRecord, Upgrade, Vehicle } from "@/lib/types";
@@ -27,6 +27,8 @@ import { byUrgency, groupByVehicle, nextService } from "@/features/reminders/sch
 import { ExpenseForm, RecurrenceForm, intervalLabel } from "@/features/expenses/ExpenseForm";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Facts, HomeBox } from "@/features/dashboard/HomeBox";
+import { Split } from "@/features/dashboard/YearSpend";
 import { Dialog, useConfirm } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Badge, Band, EmptyState, ErrorBox, Field, Loading, Notice, Tabs } from "@/components/ui/misc";
@@ -243,89 +245,73 @@ function Overview({ v, onTab }: { v: Vehicle; onTab: (t: Tab) => void }) {
     ? totalFuel + totalService + totalUpgrades + totalOther
     : null;
 
-  return (
-    <div className="sections sections-2 grid grid-cols-1 gap-x-10 gap-y-3 md:grid-cols-2">
-      <Card>
-        <CardHeader><CardTitle>Fuel economy</CardTitle></CardHeader>
-        <CardContent className="grid-pair grid gap-3 text-sm sm:grid-cols-2">
-          <Metric label={`Last (${econ})`} value={num(s?.last, 1)} />
-          <Metric label={`Average (${econ})`} value={num(s?.average, 1)} />
-          <Metric label="Best" value={num(s?.best, 1)} />
-          <Metric label="Worst" value={num(s?.worst, 1)} />
-          <Metric label={`Fuel cost per ${distanceLabel(user.distance_unit)}`} value={moneyAmount(s?.cost_per_distance, user.currency, 3)} />
-          <Metric label="Fill-ups logged" value={num(fuel.data?.logs.length ?? 0)} />
-        </CardContent>
-      </Card>
-      <Card>
-        <CardHeader><CardTitle>Spending (all time)</CardTitle></CardHeader>
-        <CardContent className="grid-pair grid gap-3 text-sm sm:grid-cols-2">
-          <Metric label="Fuel" value={money(totalFuel, user.currency)} />
-          <Metric label="Service" value={money(totalService, user.currency)} />
-          {/* A hidden kind with money in it stays, so the lines still add up to the total. */}
-          {(shown("upgrades") || totalUpgrades > 0) && <Metric label="Upgrades" value={money(totalUpgrades, user.currency)} />}
-          {(shown("expenses") || totalOther > 0) && <Metric label="Other expenses" value={money(totalOther, user.currency)} />}
-          <div className="col-span-full flex items-baseline justify-between gap-2 border-y py-2">
-            <span className="font-medium">Total</span>
-            <span className="text-xl font-semibold tabular-nums">{money(allSpent, user.currency)}</span>
-          </div>
-          {v.access === "owner" && <Metric label="Purchase price" value={money(v.purchase_price_cents, user.currency)} />}
-          {v.access === "owner" && <Metric label="Purchased" value={civilDate(v.purchase_date)} />}
-        </CardContent>
-      </Card>
-      {v.access === "owner" && (v.shared_with?.length ?? 0) > 0 && (
-        <Card className="md:col-span-2">
-          <CardHeader><CardTitle>Shared with</CardTitle></CardHeader>
-          <CardContent>
-            <ul className="grid gap-1 text-sm">
-              {v.shared_with!.map((s) => (
-                <li key={s.user_id} className="flex items-center justify-between gap-2">
-                  <span>{s.username}{s.disabled && <span className="text-muted-foreground"> (disabled)</span>}</span>
-                  <Badge variant="secondary">{s.level === "log" ? "Can log" : "View only"}</Badge>
-                </li>
-              ))}
-            </ul>
-            <p className="mt-2 text-xs text-muted-foreground">An admin manages sharing under Admin, Users.</p>
-          </CardContent>
-        </Card>
-      )}
-      <Card className="md:col-span-2">
-        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
-          <CardTitle>Scheduled services</CardTitle>
-          <Button variant="ghost" size="sm" onClick={() => onTab("schedule")}>View schedule</Button>
-        </CardHeader>
-        <CardContent>
-          {open.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Nothing scheduled.</p>
-          ) : (
-            <ul className="divide-y">
-              {open.slice(0, 6).map((r) => (
-                <li key={r.id} className="flex items-center justify-between gap-2 py-2 text-sm">
-                  <span>{r.title}<span className="block text-xs text-muted-foreground">{dueText(r)}</span></span>
-                  <StatusBadge status={r.status} estimated={r.status_estimated} />
-                </li>
-              ))}
-            </ul>
-          )}
-        </CardContent>
-      </Card>
-      {(v.vin || v.notes) && (
-        <Card className="md:col-span-2">
-          <CardHeader><CardTitle>Details</CardTitle></CardHeader>
-          <CardContent className="grid gap-2 text-sm">
-            {v.vin && <div><span className="text-muted-foreground">VIN: </span><span className="font-mono">{v.vin}</span></div>}
-            {v.notes && <p className="whitespace-pre-wrap">{v.notes}</p>}
-          </CardContent>
-        </Card>
-      )}
-    </div>
-  );
-}
+  // A hidden kind with money in it stays, so the amounts still add up to the total.
+  const parts = [
+    { name: "Fuel", cents: totalFuel, color: "var(--chart-1)" },
+    { name: "Service", cents: totalService, color: "var(--chart-2)" },
+    ...(shown("upgrades") || totalUpgrades > 0 ? [{ name: "Upgrades", cents: totalUpgrades, color: "var(--chart-3)" }] : []),
+    ...(shown("expenses") || totalOther > 0 ? [{ name: "Other expenses", cents: totalOther, color: "var(--chart-4)" }] : []),
+  ];
+  const sharedWith = v.access === "owner" ? v.shared_with ?? [] : [];
 
-function Metric({ label, value }: { label: string; value: React.ReactNode }) {
   return (
-    <div>
-      <div className="text-sm text-muted-foreground">{label}</div>
-      <div className="text-lg font-semibold tabular-nums">{value}</div>
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-3 md:gap-5 lg:grid-cols-2">
+      <HomeBox title="Fuel economy" note={econ} icon={Fuel}>
+        <Facts className="lg:grid-cols-2 lg:gap-y-4" items={[
+          ["Last", num(s?.last, 1)],
+          ["Average", num(s?.average, 1)],
+          ["Best", num(s?.best, 1)],
+          ["Worst", num(s?.worst, 1)],
+          [`Fuel per ${distanceWord(user.distance_unit)}`, moneyAmount(s?.cost_per_distance, user.currency, 3)],
+          ["Fill-ups", num(fuel.data?.logs.length ?? 0)],
+        ]} />
+      </HomeBox>
+      <HomeBox title="Spending" note="All time" icon={Wallet}
+        aside={<span className="text-xl font-semibold tabular-nums"><span className="sr-only">Total: </span>{money(allSpent, user.currency)}</span>}>
+        <div className="grid gap-3">
+          <Split parts={parts} currency={user.currency} className="sm:grid-cols-4 lg:grid-cols-2" />
+          {v.access === "owner" && (
+            <Facts className="grid-pair border-t pt-2.5" items={[
+              ["Purchase price", money(v.purchase_price_cents, user.currency)],
+              ["Purchased", civilDate(v.purchase_date)],
+            ]} />
+          )}
+        </div>
+      </HomeBox>
+      <HomeBox title="Scheduled services" icon={CalendarClock} className="lg:col-span-full"
+        aside={<button type="button" className="min-h-11 text-sm font-medium underline underline-offset-4" onClick={() => onTab("schedule")}>View schedule</button>}>
+        {open.length === 0 ? <p className="text-muted-foreground">Nothing scheduled.</p> : (
+          <ul className="-my-1 divide-y">
+            {open.slice(0, 6).map((r) => (
+              <li key={r.id} className="flex items-center justify-between gap-3 py-2">
+                <span className="min-w-0 font-medium wrap-anywhere">{r.title}<span className="block text-sm font-normal text-muted-foreground">{dueText(r)}</span></span>
+                <StatusBadge status={r.status} estimated={r.status_estimated} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </HomeBox>
+      {(v.vin || v.notes) && (
+        <HomeBox title="Details" icon={ClipboardList} className={sharedWith.length ? undefined : "lg:col-span-full"}>
+          <div className="grid gap-2">
+            {v.vin && <div><span className="text-muted-foreground">VIN: </span><span className="font-mono wrap-anywhere">{v.vin}</span></div>}
+            {v.notes && <p className="whitespace-pre-wrap">{v.notes}</p>}
+          </div>
+        </HomeBox>
+      )}
+      {sharedWith.length > 0 && (
+        <HomeBox title="Shared with" icon={Users} className={v.vin || v.notes ? undefined : "lg:col-span-full"}>
+          <ul className="grid gap-1">
+            {sharedWith.map((s) => (
+              <li key={s.user_id} className="flex items-center justify-between gap-2">
+                <span>{s.username}{s.disabled && <span className="text-muted-foreground"> (disabled)</span>}</span>
+                <Badge variant="secondary">{s.level === "log" ? "Can log" : "View only"}</Badge>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-2 text-sm text-muted-foreground">An admin manages sharing under Admin, Users.</p>
+        </HomeBox>
+      )}
     </div>
   );
 }
