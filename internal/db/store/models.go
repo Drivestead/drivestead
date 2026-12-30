@@ -470,6 +470,7 @@ type User struct {
 	EconomyAlertPct         int64
 	EconomyAlertEmail       *int64
 	EconomyAlertPush        int64
+	HomeVehicles            string
 }
 
 type UserIdentity struct {

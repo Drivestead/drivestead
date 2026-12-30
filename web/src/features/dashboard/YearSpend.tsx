@@ -1,25 +1,13 @@
 import * as React from "react";
+import { Fuel, Wallet } from "lucide-react";
 import { distanceLabel, distanceWord, economyLabel, money, moneyAmount, num, volumeLabel } from "@/lib/format";
 import { useShown } from "@/lib/features";
 import type { Dashboard } from "@/lib/types";
-import { ErrorBox } from "@/components/ui/misc";
+import { Facts, HomeBox } from "./HomeBox";
 
-/** The year's spending: a total, one bar, and four labelled amounts. Without figures the filter still stands, to try another vehicle. */
-export function YearSpend({ d, error, filter }: { d?: Dashboard; error?: unknown; filter: React.ReactNode }) {
-  return (
-    <section>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-xl font-semibold">{d ? `${money(d.ytd.total_cents, d.units.currency)} spent in ${d.ytd.year}` : "Spending"}</h2>
-        {filter}
-      </div>
-      {d ? <Figures d={d} /> : <div className="mt-4"><ErrorBox error={error} /></div>}
-    </section>
-  );
-}
-
-function Figures({ d }: { d: Dashboard }) {
-  const y = d.ytd, cur = d.units.currency, per = `a ${distanceWord(d.units.distance)}`;
-  const distance = `${num(y.distance)} ${distanceLabel(d.units.distance)}`;
+/** The year's spending: a total, one bar, four labelled amounts, and what that makes per mile. */
+export function YearSpend({ d, className }: { d: Dashboard; className?: string }) {
+  const y = d.ytd, cur = d.units.currency, word = distanceWord(d.units.distance);
   const shown = useShown();
   // A hidden kind with money in it stays, so the amounts still add up to the total.
   const parts = [
@@ -28,40 +16,57 @@ function Figures({ d }: { d: Dashboard }) {
     { name: "Upgrades", cents: y.upgrade_cents, color: "var(--chart-3)" },
     { name: "Other", cents: y.expense_cents, color: "var(--chart-4)" },
   ].filter((p) => p.cents > 0 || (p.name === "Upgrades" ? shown("upgrades") : p.name !== "Other" || shown("expenses")));
-  const about = y.distance_estimated || y.cost_estimated;
+  const estimated = y.distance_estimated || y.cost_estimated;
+  const about = estimated ? "About " : "";
   return (
-    <>
-      <div className="mt-2 grid gap-1 text-muted-foreground">
-        {y.cost_per_distance != null ? (
-          <p>
-            That's {about && "about "}{moneyAmount(y.cost_per_distance, cur, 3)} {per} over {distance}
-            {y.fuel_cost_per_distance != null && <>, or {moneyAmount(y.fuel_cost_per_distance, cur, 3)} for fuel alone</>}.
-          </p>
-        ) : y.distance > 0 && <p>{about && "About "}{distance} driven{y.no_fuel && `, with no fuel logged in ${y.year}`}.</p>}
-        {y.fill_ups > 0 && (
-          <p>
-            {num(y.fill_ups)} {y.fill_ups === 1 ? "fill-up" : "fill-ups"}, {num(y.volume, 1)} {volumeLabel(d.units.volume)}
-            {y.avg_price_per_unit != null && <> at {moneyAmount(y.avg_price_per_unit, cur, 3)} on average</>}.
-            {d.overall_economy != null && <> All-time average: {num(d.overall_economy, 1)} {economyLabel(d.units.economy)}.</>}
-          </p>
+    <HomeBox title={`Spent in ${y.year}`} icon={Wallet} className={className}
+      aside={<span className="text-xl font-semibold tabular-nums">{money(y.total_cents, cur)}</span>}>
+      <div className="grid gap-3">
+        {y.total_cents > 0 && (
+          <div className="flex h-7 gap-0.5 overflow-hidden rounded-sm" aria-hidden>
+            {parts.filter((p) => p.cents > 0).map((p) => <div key={p.name} style={{ flexGrow: p.cents, background: p.color }} />)}
+          </div>
         )}
-        {about && <p className="text-sm">The distance is an estimate from readings before and after January 1.</p>}
+        <dl className="grid-pair grid gap-x-6 gap-y-2 sm:grid-cols-4">
+          {parts.map((p) => (
+            <div key={p.name}>
+              <dt className="flex items-center gap-2 text-sm text-muted-foreground">
+                <span aria-hidden className="size-2.5 rounded-[2px]" style={{ background: p.color }} />{p.name}
+              </dt>
+              <dd className="text-lg font-semibold tabular-nums">{money(p.cents, cur)}</dd>
+            </div>
+          ))}
+        </dl>
+        <Facts className="border-t pt-2.5" items={[
+          y.cost_per_distance != null && [`Cost per ${word}`, about + moneyAmount(y.cost_per_distance, cur, 3)],
+          y.fuel_cost_per_distance != null && [`Fuel per ${word}`, about + moneyAmount(y.fuel_cost_per_distance, cur, 3)],
+          y.distance > 0 && ["Driven", `${about}${num(y.distance)} ${distanceLabel(d.units.distance)}`],
+        ]} />
+        {estimated && <p className="text-sm text-muted-foreground">The distance is an estimate from readings before and after January 1.</p>}
+        {y.distance > 0 && y.no_fuel && <p className="text-sm text-muted-foreground">No fuel logged in {y.year}.</p>}
       </div>
-      {y.total_cents > 0 && (
-        <div className="mt-4 flex h-8 gap-0.5 overflow-hidden rounded-sm" aria-hidden>
-          {parts.filter((p) => p.cents > 0).map((p) => <div key={p.name} style={{ flexGrow: p.cents, background: p.color }} />)}
+    </HomeBox>
+  );
+}
+
+/** The year's fill-ups, and the chart of fuel economy by month when there is enough for one. */
+export function YearFuel({ d, chart, className }: { d: Dashboard; chart: React.ReactNode; className?: string }) {
+  const y = d.ytd, unit = economyLabel(d.units.economy);
+  if (!y.fill_ups && !chart && d.overall_economy == null) return null;
+  return (
+    <HomeBox title={`Fuel in ${y.year}`} icon={Fuel} className={className}>
+      <Facts items={[
+        ["Fill-ups", num(y.fill_ups)],
+        y.fill_ups > 0 && ["Bought", `${num(y.volume, 1)} ${volumeLabel(d.units.volume)}`],
+        y.avg_price_per_unit != null && ["Average price", moneyAmount(y.avg_price_per_unit, d.units.currency, 3)],
+      ]} />
+      {(chart || d.overall_economy != null) && (
+        <div className="mb-2 mt-2.5 flex flex-wrap justify-between gap-x-4 border-t pt-2.5 text-sm">
+          {chart && <h3 className="font-medium">{unit} by month</h3>}
+          {d.overall_economy != null && <p className="text-muted-foreground">All-time average: {num(d.overall_economy, 1)} {unit}</p>}
         </div>
       )}
-      <dl className="mt-3 grid-pair grid gap-x-6 gap-y-2 sm:grid-cols-4">
-        {parts.map((p) => (
-          <div key={p.name}>
-            <dt className="flex items-center gap-2 text-sm text-muted-foreground">
-              <span aria-hidden className="size-2.5 rounded-[2px]" style={{ background: p.color }} />{p.name}
-            </dt>
-            <dd className="text-lg font-semibold tabular-nums">{money(p.cents, cur)}</dd>
-          </div>
-        ))}
-      </dl>
-    </>
+      {chart}
+    </HomeBox>
   );
 }

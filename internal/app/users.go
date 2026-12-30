@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -19,18 +20,19 @@ import (
 // --- per-user preferences ---
 
 type prefsIn struct {
-	DistanceUnit            string `json:"distance_unit"`
-	VolumeUnit              string `json:"volume_unit"`
-	EconomyUnit             string `json:"economy_unit"`
-	Currency                string `json:"currency"`
-	Timezone                string `json:"timezone"`
-	FuelTracking            string `json:"fuel_tracking"`
-	ReminderLeadDistance    int64  `json:"reminder_lead_distance"`
-	ReminderLeadDays        int64  `json:"reminder_lead_days"`
-	ReminderOverdueDistance int64  `json:"reminder_overdue_distance"`
-	ReminderOverdueDays     int64  `json:"reminder_overdue_days"`
-	NotifyEmail             bool   `json:"notify_email"`
-	HideArchived            *bool  `json:"hide_archived"` // left out: unchanged
+	DistanceUnit            string  `json:"distance_unit"`
+	VolumeUnit              string  `json:"volume_unit"`
+	EconomyUnit             string  `json:"economy_unit"`
+	Currency                string  `json:"currency"`
+	Timezone                string  `json:"timezone"`
+	FuelTracking            string  `json:"fuel_tracking"`
+	ReminderLeadDistance    int64   `json:"reminder_lead_distance"`
+	ReminderLeadDays        int64   `json:"reminder_lead_days"`
+	ReminderOverdueDistance int64   `json:"reminder_overdue_distance"`
+	ReminderOverdueDays     int64   `json:"reminder_overdue_days"`
+	NotifyEmail             bool    `json:"notify_email"`
+	HideArchived            *bool   `json:"hide_archived"` // left out: unchanged
+	HomeVehicles            *string `json:"home_vehicles"` // left out: unchanged
 }
 
 func (s *Server) handlePutPrefs(w http.ResponseWriter, r *http.Request) {
@@ -59,6 +61,13 @@ func (s *Server) handlePutPrefs(w http.ResponseWriter, r *http.Request) {
 	if in.FuelTracking != "odometer" && in.FuelTracking != "trip" {
 		f["fuel_tracking"] = "must be odometer or trip"
 	}
+	homeVehicles := principal(r).User.HomeVehicles
+	if in.HomeVehicles != nil {
+		homeVehicles = *in.HomeVehicles
+		if !slices.Contains([]string{"road", "bars", "photos", "table"}, homeVehicles) {
+			f["home_vehicles"] = "must be road, bars, photos or table"
+		}
+	}
 	for k, v := range map[string]int64{
 		"reminder_lead_distance": in.ReminderLeadDistance, "reminder_lead_days": in.ReminderLeadDays,
 		"reminder_overdue_distance": in.ReminderOverdueDistance, "reminder_overdue_days": in.ReminderOverdueDays,
@@ -84,7 +93,7 @@ func (s *Server) handlePutPrefs(w http.ResponseWriter, r *http.Request) {
 		Currency: in.Currency, Timezone: in.Timezone, FuelTracking: in.FuelTracking,
 		ReminderLeadDistance: in.ReminderLeadDistance, ReminderLeadDays: in.ReminderLeadDays,
 		ReminderOverdueDistance: in.ReminderOverdueDistance, ReminderOverdueDays: in.ReminderOverdueDays,
-		NotifyEmail: notify, HideArchived: hideArchived, Now: s.unix(), ID: uid(r),
+		NotifyEmail: notify, HideArchived: hideArchived, HomeVehicles: homeVehicles, Now: s.unix(), ID: uid(r),
 	})
 	if err != nil {
 		s.dbErr(w, r, err)

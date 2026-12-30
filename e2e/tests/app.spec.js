@@ -345,7 +345,7 @@ test("changing the vehicle on Home keeps the page in place", async () => {
   const answered = page.waitForResponse("**/api/dashboard?vehicle_id=*");
   await filter.selectOption({ index: 1 });
   await waiting;
-  await expect(page.getByText(/spent in \d{4}/)).toBeVisible({ timeout: 300 });
+  await expect(page.getByText(/^Spent in \d{4}/)).toBeVisible({ timeout: 300 });
   await answered;
   await expect(filter).toBeFocused();
   await page.unroute("**/api/dashboard?vehicle_id=*");
@@ -737,6 +737,32 @@ test("a preference hides archived vehicles", async () => {
   await page.getByText("Archived (1)").click();
   await old.click();
   await expect(page.getByRole("heading", { name: "E2E Oldtimer" })).toBeVisible();
+});
+
+test("each user picks how the vehicles on Home look", async () => {
+  const pick = async (style) => {
+    await page.goto("/settings");
+    await tab("Preferences").click();
+    await page.getByLabel("Style", { exact: true }).selectOption(style);
+    await page.getByRole("button", { name: "Save preferences" }).click();
+    await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+    await page.goto("/");
+    await expect(page.getByRole("heading", { name: /^Spent in/ })).toBeVisible();
+  };
+  const road = page.locator(".service-road").first();
+  const table = page.getByRole("table").filter({ has: page.getByRole("columnheader", { name: "Vehicle" }) });
+  await page.goto("/");
+  await expect(road).toBeVisible();
+  await pick("Table");
+  await expect(table).toBeVisible();
+  await expect(road).toHaveCount(0);
+  await pick("Fuel economy bars");
+  await expect(table).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /Last fill-up:/ }).first()).toBeVisible();
+  await pick("Photos");
+  await expect(page.getByRole("link", { name: /Last fill-up:/ }).locator("img, svg").first()).toBeVisible();
+  await pick("Road");
+  await expect(road).toBeVisible();
 });
 
 test("the main pages load", async () => {

@@ -26,24 +26,29 @@ type monthBucket struct {
 }
 
 type vehicleStats struct {
-	VehicleID        int64    `json:"vehicle_id"`
-	Name             string   `json:"name"`
-	CurrentOdometer  int64    `json:"current_odometer"`
-	OdometerUnit     string   `json:"odometer_unit"`
-	LastEconomy      *float64 `json:"last_economy"`
-	AvgEconomy       *float64 `json:"avg_economy"`
-	FuelCostPerDist  *float64 `json:"fuel_cost_per_distance"`  // per user distance unit
-	TotalCostPerDist *float64 `json:"total_cost_per_distance"` // fuel + service + other expenses over the logged odometer span, per user distance unit
-	TrackedDistance  float64  `json:"tracked_distance"`        // user distance unit
-	ExpenseCents     int64    `json:"expense_cents"`           // other expenses, all time
-	TotalCents       int64    `json:"total_cents"`             // fuel + service + upgrades + other expenses, all time
-	Access           string   `json:"access"`                  // owner, log or view
+	VehicleID       int64    `json:"vehicle_id"`
+	Name            string   `json:"name"`
+	CurrentOdometer int64    `json:"current_odometer"`
+	OdometerUnit    string   `json:"odometer_unit"`
+	LastEconomy     *float64 `json:"last_economy"`
+	AvgEconomy      *float64 `json:"avg_economy"`
+	// RecentEconomy holds the last measured tanks, oldest first, at most recentTanks.
+	RecentEconomy    []float64 `json:"recent_economy"`
+	FuelCostPerDist  *float64  `json:"fuel_cost_per_distance"`  // per user distance unit
+	TotalCostPerDist *float64  `json:"total_cost_per_distance"` // fuel + service + other expenses over the logged odometer span, per user distance unit
+	TrackedDistance  float64   `json:"tracked_distance"`        // user distance unit
+	ExpenseCents     int64     `json:"expense_cents"`           // other expenses, all time
+	TotalCents       int64     `json:"total_cents"`             // fuel + service + upgrades + other expenses, all time
+	Access           string    `json:"access"`                  // owner, log or view
 	// LastEntryAt is when the newest fill-up, service, upgrade or expense took
 	// place (Unix time; the start of the day for those with only a date). Left
 	// out are planned upgrades, expenses a schedule added by itself, and dates
 	// in the future. Null without entries.
 	LastEntryAt *int64 `json:"last_entry_at"`
 }
+
+// recentTanks is how many measured tanks the home page's small chart shows.
+const recentTanks = 10
 
 // handleDashboard returns the home-page statistics. Optional ?vehicle_id=.
 func (s *Server) handleDashboard(w http.ResponseWriter, r *http.Request) {
@@ -302,6 +307,12 @@ func (s *Server) handleDashboard(w http.ResponseWriter, r *http.Request) {
 		vs := vehicleStats{VehicleID: veh.ID, Name: vehicleName(veh), OdometerUnit: veh.OdometerUnit, Access: av.Level.String(),
 			LastEconomy: sum.Last, AvgEconomy: sum.Average, ExpenseCents: expCents, LastEntryAt: lastEntry,
 			TotalCents: fuelCents + svcCents + upgCents + expCents}
+		vs.RecentEconomy = []float64{}
+		for _, sg := range segs[max(0, len(segs)-recentTanks):] {
+			if e, ok := units.Economy(units.ToKm(sg.Distance, veh.OdometerUnit), sg.Liters, u.EconomyUnit); ok {
+				vs.RecentEconomy = append(vs.RecentEconomy, e)
+			}
+		}
 		if maxOdo > 0 {
 			vs.CurrentOdometer = maxOdo
 		}
