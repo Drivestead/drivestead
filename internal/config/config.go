@@ -31,6 +31,8 @@ type Config struct {
 	// <data>/backups (see BackupDirExplicit).
 	BackupDir         string
 	BackupDirExplicit bool // DRIVESTEAD_BACKUP_DIR was set
+	// UpgradeBackup makes a backup before a new version changes the database.
+	UpgradeBackup bool
 	// BackupS3PrivateHosts are storage host names allowed to resolve to a
 	// private address (an egress relay or a LAN NAS).
 	BackupS3PrivateHosts []string
@@ -178,6 +180,7 @@ func (c *Config) LogValue() slog.Value {
 		slog.String("listen_addr", c.ListenAddr),
 		slog.String("data_dir", c.DataDir),
 		slog.String("backup_dir", c.BackupDir),
+		slog.Bool("upgrade_backup", c.UpgradeBackup),
 		slog.Any("backup_s3_private_hosts", c.BackupS3PrivateHosts),
 		slog.String("base_url", c.BaseURL.String()),
 		slog.String("push_relay", c.PushRelay),
@@ -249,12 +252,13 @@ func Load() (*Config, error) { return LoadFrom(os.LookupEnv) }
 func LoadFrom(lookup Getenv) (*Config, error) {
 	l := loader{lookup: lookup}
 	c := &Config{
-		ListenAddr:   l.str("DRIVESTEAD_LISTEN_ADDR", ":8080"),
-		DataDir:      l.str("DRIVESTEAD_DATA_DIR", "/data"),
-		BackupDir:    l.str("DRIVESTEAD_BACKUP_DIR", ""),
-		PushRelay:    strings.TrimSpace(l.str("DRIVESTEAD_PUSH_RELAY", "")),
-		LogFormat:    strings.ToLower(l.str("DRIVESTEAD_LOG_FORMAT", "json")),
-		CookieSecure: l.boolean("DRIVESTEAD_COOKIE_SECURE", true),
+		ListenAddr:    l.str("DRIVESTEAD_LISTEN_ADDR", ":8080"),
+		DataDir:       l.str("DRIVESTEAD_DATA_DIR", "/data"),
+		BackupDir:     l.str("DRIVESTEAD_BACKUP_DIR", ""),
+		UpgradeBackup: l.boolean("DRIVESTEAD_UPGRADE_BACKUP", true),
+		PushRelay:     strings.TrimSpace(l.str("DRIVESTEAD_PUSH_RELAY", "")),
+		LogFormat:     strings.ToLower(l.str("DRIVESTEAD_LOG_FORMAT", "json")),
+		CookieSecure:  l.boolean("DRIVESTEAD_COOKIE_SECURE", true),
 
 		SessionIdleTimeout: l.duration("DRIVESTEAD_SESSION_IDLE_TIMEOUT", 7*24*time.Hour),
 		SessionMaxLifetime: l.duration("DRIVESTEAD_SESSION_MAX_LIFETIME", 30*24*time.Hour),

@@ -136,36 +136,56 @@ func (d *DB) Migrate(ctx context.Context, log *slog.Logger) error {
 }
 
 // MigrationsCurrent reports whether every embedded migration is applied.
-// Migrations may be applied out of order, so this checks each version
-// rather than only the highest one.
 func (d *DB) MigrationsCurrent(ctx context.Context) (bool, error) {
+	pending, _, err := d.pending(ctx)
+	return err == nil && len(pending) == 0, err
+}
+
+// UpgradePending lists the migrations a database made by an earlier version
+// still needs. A new, empty database needs all of them, but has nothing to
+// upgrade, so it returns none.
+func (d *DB) UpgradePending(ctx context.Context) ([]int64, error) {
+	var n int
+	if err := d.Read.QueryRowContext(ctx, `SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'goose_db_version'`).Scan(&n); err != nil || n == 0 {
+		return nil, err
+	}
+	pending, used, err := d.pending(ctx)
+	if err != nil || !used {
+		return nil, err
+	}
+	return pending, nil
+}
+
+// pending compares each embedded migration with the version table, since they
+// may be applied out of order. used is false when none is applied. It reads
+// the table directly, so that it works on the read-only pool.
+func (d *DB) pending(ctx context.Context) (list []int64, used bool, err error) {
 	p, err := provider(d.Read)
 	if err != nil {
-		return false, err
+		return nil, false, err
 	}
-	// Read the version table directly so this works on the read-only pool.
-	rows, err := d.Read.QueryContext(ctx, `SELECT DISTINCT version_id FROM goose_db_version WHERE is_applied = 1`)
+	rows, err := d.Read.QueryContext(ctx, `SELECT DISTINCT version_id FROM goose_db_version WHERE is_applied = 1 AND version_id > 0`)
 	if err != nil {
-		return false, err
+		return nil, false, err
 	}
 	defer rows.Close()
 	applied := map[int64]bool{}
 	for rows.Next() {
 		var v int64
 		if err := rows.Scan(&v); err != nil {
-			return false, err
+			return nil, false, err
 		}
 		applied[v] = true
 	}
 	if err := rows.Err(); err != nil {
-		return false, err
+		return nil, false, err
 	}
 	for _, s := range p.ListSources() {
 		if !applied[s.Version] {
-			return false, nil
+			list = append(list, s.Version)
 		}
 	}
-	return true, nil
+	return list, len(applied) > 0, nil
 }
 
 // Now returns the current Unix time in seconds; a var so tests can pin it.

@@ -296,6 +296,7 @@ All settings are environment variables. Every one also accepts a `_FILE` variant
 | `DRIVESTEAD_SESSION_IDLE_TIMEOUT` | `168h` | Sign out after this long without activity. |
 | `DRIVESTEAD_SESSION_MAX_LIFETIME` | `720h` | Absolute session lifetime. |
 | `DRIVESTEAD_REMEMBER_DEVICE` | `true` | Offer "Keep me signed in on this device" at sign-in. `false` hides it and refuses remembered devices. |
+| `DRIVESTEAD_UPGRADE_BACKUP` | `true` | Make a backup before a new version changes the database, and don't upgrade without it. See [Upgrading](#upgrading). |
 | `DRIVESTEAD_REQUIRE_ADMIN_2FA` | `true` | Admins need two-factor sign-in, a passkey sign-in or single sign-on to open the administration pages. `false` lets a password alone in, which is not recommended. |
 | `DRIVESTEAD_DEVICE_IDLE_TIMEOUT` | `2160h` | A remembered device is forgotten after this long unused (90 days). |
 | `DRIVESTEAD_DEVICE_MAX_LIFETIME` | `8760h` | A remembered device is forgotten this long after it was added, however often it is used (365 days). |
@@ -614,9 +615,15 @@ The data it replaces is kept in `/data/pre-restore-<timestamp>/`. Delete those f
 
 ## Upgrading
 
-1. Make a backup: `docker exec drivestead /drivestead backup -kind pre-upgrade`.
-2. Pull or build the new image, then redeploy the stack. (Upgrading from a version without scheduled backups: use `docker exec drivestead /drivestead backup -out - > pre-upgrade.tar.gz` for step 1.)
-3. Database migrations run automatically at start. A backup made by a newer version can't be restored into an older one.
+1. Pull or build the new image, then redeploy the stack.
+2. When the new version changes the database, it first saves a verified **pre-upgrade** backup in the backup folder, as the earlier version left it, and then applies its migrations. The log names the file, and **Admin → Backup** lists it. It has your usual settings: encrypted if you turned that on, and kept by the pre-upgrade limit.
+3. To go back, start the earlier image again. If it can't work with the upgraded database, restore the pre-upgrade backup there. A backup made by a newer version can't be restored into an older one.
+
+While this runs, the app answers "backing up and upgrading its database". `/healthz` stays healthy and `/readyz` is ready when it's done. It takes seconds, or minutes with many gigabytes of photos and documents.
+
+**If the backup fails, the upgrade doesn't happen.** The app stops and the log says why, for example too little disk space or a folder it can't write to. Your data is unchanged, so the earlier image still starts. Fix the cause and start again. As a last resort, copy the data volume yourself and set `DRIVESTEAD_UPGRADE_BACKUP=false` for one start.
+
+A backup made by your own script just before counts too (`docker exec drivestead /drivestead backup -kind pre-upgrade`): when nothing was logged in the app after it, no second one is made. A new installation, and a start that applies a restore, don't make one either.
 
 ### Upgrading from the old names
 
@@ -652,7 +659,7 @@ Run these with `docker exec -it drivestead /drivestead <command>`:
 | `backup [-kind manual\|pre-upgrade]` | Make a verified backup in the backup folder. |
 | `backup -out FILE\|-` | Write a raw full backup to a file (`-` streams to stdout). |
 | `restore FILE` | Stage a backup to apply at the next start. |
-| `migrate` | Apply migrations and exit. |
+| `migrate` | Make a pre-upgrade backup if migrations are pending, apply them and exit. |
 | `version` | Print the version. |
 
 Passwords are read from the terminal, or from `-password-file`. They are never taken from command-line arguments, which show up in process lists.

@@ -15,7 +15,7 @@ import { ErrorBox, Field } from "@/components/ui/misc";
 import { CarDiagram } from "./CarDiagram";
 import {
   KINDS, PATTERNS, POSITION, ROAD, alike, allTires, fitLayout, fromUm, layoutOf, mounted, parseOffset, parseWheelSize, parts, patternsFor, places, rimOf, rotated,
-  tireName, toUm, treadUnit, warnings, wheelName, wheelSize,
+  toUm, treadUnit, warnings, wheelName, wheelSize,
   type Kind, type Layout, type Pattern, type Position, type Road, type Tire, type TireEvent, type TireSet, type Tires, type TreadUnit, type Wheel,
 } from "./model";
 
