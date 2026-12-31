@@ -107,6 +107,7 @@ export function AppShell() {
   useOfflineDocsSync(user.id);
   // Keeps this browser's notifications tied to the current session.
   React.useEffect(() => { void confirmPush().catch(() => { /* retried next load */ }); }, [user.id]);
+  const content = React.useRef<HTMLElement>(null);
   const logout = async () => {
     // Wipe offline documents first, so they go even if the request fails.
     try { await wipeOfflineDocs(); await post("api/auth/logout"); } finally {
@@ -116,6 +117,9 @@ export function AppShell() {
   };
   return (
     <div className="min-h-dvh">
+      {/* Shown when it has the focus: the first stop for Tab on every page. */}
+      <a href="#content" className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50 focus:rounded-md focus:bg-primary focus:px-4 focus:py-3 focus:font-medium focus:text-primary-foreground"
+        onClick={(e) => { e.preventDefault(); content.current?.focus(); }}>Skip to content</a>
       <header className="dark band pull-along sticky top-0 z-20">
         <PullToRefresh />
         <div className="mx-auto flex h-14 max-w-6xl items-center gap-2 px-4">
@@ -147,7 +151,7 @@ export function AppShell() {
       {/* Only for an admin the server will answer: not on a password-only session. */}
       {user.role === "admin" && !me?.admin_needs_2fa && <UpdateBanner />}
 
-      <main className="pull-along mx-auto max-w-6xl px-4 pb-28 pt-4 lg:pb-10">
+      <main ref={content} id="content" tabIndex={-1} className="pull-along outline-none mx-auto max-w-6xl px-4 pb-28 pt-4 lg:pb-10">
         <React.Suspense fallback={<Loading />}><Outlet /></React.Suspense>
       </main>
 

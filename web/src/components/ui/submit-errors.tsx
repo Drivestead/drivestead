@@ -1,16 +1,18 @@
 import * as React from "react";
 import type { FieldErrors, FieldValues } from "react-hook-form";
+import { sentence } from "@/lib/messages";
 
 const humanize = (name: string) => name.replace(/[._]/g, " ").replace(/^./, (c) => c.toUpperCase());
 
 /**
  * Summary beside the submit button of why a form wasn't saved. Field messages
- * alone are easy to miss when the field is scrolled out of view. Names come
+ * alone are easy to miss when the field is scrolled out of view. It names the
+ * fields and takes you to them; what is wrong is said there, once. Names come
  * from each control's <label>, so forms don't keep a second list of them.
  */
 export function SubmitErrors<T extends FieldValues>({ errors }: { errors: FieldErrors<T> }) {
   const ref = React.useRef<HTMLDivElement>(null);
-  const [lines, setLines] = React.useState<string[]>([]);
+  const [lines, setLines] = React.useState<{ label: string; message: string; control?: HTMLElement }[]>([]);
   // react-hook-form mutates the errors object in place, so depend on its content.
   const key = JSON.stringify(Object.entries(errors).map(([name, error]) =>
     [name, typeof error?.message === "string" ? error.message : ""]));
@@ -20,7 +22,7 @@ export function SubmitErrors<T extends FieldValues>({ errors }: { errors: FieldE
       const found = form?.elements.namedItem(name);
       const control = (found instanceof RadioNodeList ? found[0] : found) as HTMLInputElement | null | undefined;
       const label = control?.labels?.[0]?.textContent ?? control?.getAttribute("aria-label") ?? humanize(name);
-      return message ? `${label}: ${message}` : label;
+      return control ? { label, message: "", control } : { label, message };
     }));
   }, [key]);
   return (
@@ -28,7 +30,12 @@ export function SubmitErrors<T extends FieldValues>({ errors }: { errors: FieldE
       {lines.length > 0 && (
         <>
           <p className="font-medium">Not saved yet. Check:</p>
-          <ul className="list-disc pl-5">{lines.map((l) => <li key={l}>{l}</li>)}</ul>
+          <ul className="list-disc pl-5">{lines.map((l) => (
+            <li key={l.label}>
+              {l.control ? <button type="button" className="py-0.5 text-left underline underline-offset-2" onClick={() => l.control!.focus()}>{l.label}</button>
+                : l.message ? `${l.label}: ${sentence(l.message)}` : l.label}
+            </li>
+          ))}</ul>
         </>
       )}
     </div>

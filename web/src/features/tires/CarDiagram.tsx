@@ -11,7 +11,7 @@ export const treadTone = (um: number, limit: number) => (um <= limit ? "text-des
 /** A car from above, front at the top, with something beside each tire. `tire` colors it. */
 export function CarDiagram({ side, tire, className }: { side: (p: Road) => React.ReactNode; tire?: (p: Road) => string | undefined; className?: string }) {
   return (
-    <div className={cn("grid grid-cols-[minmax(0,1fr)_5.5rem_minmax(0,1fr)] grid-rows-2 gap-x-3 sm:grid-cols-[minmax(0,1fr)_6.5rem_minmax(0,1fr)]", className)}>
+    <div className={cn("grid grid-cols-[minmax(0,1fr)_min(5.5rem,26vw)_minmax(0,1fr)] grid-rows-2 gap-x-3 sm:grid-cols-[minmax(0,1fr)_6.5rem_minmax(0,1fr)]", className)}>
       <svg viewBox="0 0 104 190" aria-hidden className="col-start-2 row-span-2 row-start-1 h-auto w-full self-center">
         {/* wheels first, so that the body covers their inner edge */}
         {([["front_left", 3, 32], ["front_right", 87, 32], ["rear_left", 3, 126], ["rear_right", 87, 126]] as const).map(([p, x, y]) => (
@@ -45,10 +45,10 @@ export function TreadDiagram({ on, u }: { on: Map<Position, Tire>; u: TreadUnit 
           <>
             <span className="text-sm text-muted-foreground">{POSITION[p]}</span>
             {t?.tread
-              ? <Depth um={t.tread.depth_um} u={u} className={cn("text-2xl font-semibold leading-tight", tone(t))} />
+              ? <Depth um={t.tread.depth_um} u={u} className={cn("text-[min(1.5rem,7vw)] font-semibold leading-tight", tone(t))} />
               : <span className="text-sm">{t ? "Not measured" : "No tire"}</span>}
             {d && (
-              <span className={cn("mt-1 flex gap-2 text-center text-xs text-muted-foreground tabular-nums", p.endsWith("left") && "flex-row-reverse")}>
+              <span className={cn("mt-1 flex flex-wrap gap-x-2 text-center text-xs text-muted-foreground tabular-nums", p.endsWith("left") && "flex-row-reverse")}>
                 {["In", "Mid", "Out"].map((l, i) => <span key={l}>{l}<b className="block text-sm font-semibold text-foreground">{fromUm(d[i], u)}</b></span>)}
               </span>
             )}

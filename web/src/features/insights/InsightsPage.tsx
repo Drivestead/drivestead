@@ -129,7 +129,7 @@ function YearInReview() {
 function Disclosure({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <details>
-      <summary className="cursor-pointer text-sm font-medium underline underline-offset-4">{label}</summary>
+      <summary className="flex min-h-11 w-fit cursor-pointer items-center text-sm font-medium underline underline-offset-4">{label}</summary>
       <div className="mt-3">{children}</div>
     </details>
   );

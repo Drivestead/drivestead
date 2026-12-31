@@ -2,7 +2,9 @@ import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { sentence } from "@/lib/messages";
 import { Label } from "./input";
+import { PageTitle } from "./page-title";
 
 // A status is colored text. Only a plain tag has a background.
 const badgeVariants = cva("inline-flex items-center text-sm font-semibold", {
@@ -36,6 +38,7 @@ export const ALIGNED_FIELD_SM = "sm:row-span-3 sm:grid-rows-subgrid sm:[&>label]
 export function Field({
   label, htmlFor, error, hint, children, className,
 }: { label: React.ReactNode; htmlFor: string; error?: string; hint?: React.ReactNode; children: React.ReactNode; className?: string }) {
+  const about = `${htmlFor}-about`;
   return (
     // grid-cols-1 (minmax(0, 1fr)) lets controls with a wide intrinsic size,
     // like date inputs on phones, shrink to the column instead of overflowing.
@@ -45,13 +48,13 @@ export function Field({
     // shorter fields sit lower than their neighbours.
     <div className={cn("grid grid-cols-1 content-start gap-1.5", className)}>
       <Label htmlFor={htmlFor}>{label}</Label>
-      {/* Mark the control itself so it gets the red border and is announced as invalid. */}
-      {error
-        ? React.Children.map(children, (c) => (React.isValidElement<{ id?: string }>(c) && c.props.id === htmlFor
-          ? React.cloneElement(c, { "aria-invalid": true } as object) : c))
+      {/* The control itself gets the red border, and a screen reader reads its hint or error with it. */}
+      {error || hint
+        ? React.Children.map(children, (c) => (React.isValidElement<{ id?: string; "aria-describedby"?: string }>(c) && c.props.id === htmlFor
+          ? React.cloneElement(c, { ...(error && { "aria-invalid": true }), "aria-describedby": [c.props["aria-describedby"], about].filter(Boolean).join(" ") } as object) : c))
         : children}
-      {hint && !error && <p className="text-xs text-muted-foreground">{hint}</p>}
-      {error && <p className="text-xs font-medium text-destructive" role="alert">{error}</p>}
+      {hint && !error && <p id={about} className="text-xs text-muted-foreground">{hint}</p>}
+      {error && <p id={about} className="text-xs font-medium text-destructive" role="alert">{sentence(error)}</p>}
     </div>
   );
 }
@@ -70,7 +73,7 @@ export function Loading() {
 
 export function ErrorBox({ error }: { error: unknown }) {
   if (!error) return null;
-  const msg = error instanceof Error ? error.message : String(error);
+  const msg = sentence(error instanceof Error ? error.message : String(error));
   return <div role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">{msg}</div>;
 }
 
@@ -102,7 +105,7 @@ export function PageHeader({ title, description, actions, back, tabs }: {
       {back && <div className="max-md:-mb-2">{back}</div>}
       <div className={cn("flex flex-wrap items-center justify-between gap-x-4 gap-y-2 pt-1 md:pt-3", tabs ? "pb-1 md:pb-3" : "pb-4 md:pb-6")}>
         <div className="min-w-0">
-          <h1 className="text-2xl font-semibold leading-tight wrap-anywhere md:text-4xl">{title}</h1>
+          <PageTitle className="text-2xl font-semibold leading-tight wrap-anywhere md:text-4xl">{title}</PageTitle>
           {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
         </div>
         {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
@@ -123,6 +126,13 @@ export function Tabs<T extends string>({
     const open = el?.querySelector<HTMLElement>('[aria-selected="true"]');
     if (el && open) el.scrollLeft = open.offsetLeft - (el.clientWidth - open.clientWidth) / 2;
   }, [value]);
+  const onKey = (e: React.KeyboardEvent<HTMLButtonElement>) => {
+    const all = [...(list.current?.querySelectorAll<HTMLElement>('[role="tab"]') ?? [])], i = all.indexOf(e.currentTarget);
+    const to = { ArrowRight: (i + 1) % all.length, ArrowLeft: (i - 1 + all.length) % all.length, Home: 0, End: all.length - 1 }[e.key];
+    if (to === undefined) return;
+    e.preventDefault();
+    all[to].focus();
+  };
   return (
     <div ref={list} role="tablist" className="no-scrollbar relative -mx-4 flex gap-1 overflow-x-auto px-1 md:-mx-3 md:px-0">
       {tabs.map((t) => (
@@ -131,6 +141,9 @@ export function Tabs<T extends string>({
           role="tab"
           type="button"
           aria-selected={value === t.value}
+          // One stop for Tab; the arrow keys go along the row.
+          tabIndex={value === t.value ? 0 : -1}
+          onKeyDown={onKey}
           onClick={() => onChange(t.value)}
           className={cn(
             "min-h-11 whitespace-nowrap border-b-2 px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",

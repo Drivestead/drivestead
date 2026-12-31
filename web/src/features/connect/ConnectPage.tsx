@@ -1,3 +1,4 @@
+import { PageTitle } from "@/components/ui/page-title";
 import * as React from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Navigate, useNavigate, useSearchParams } from "react-router";
@@ -8,7 +9,7 @@ import { APP_NAME } from "@/lib/brand";
 import { forgetConnect, rememberConnect } from "@/lib/connect";
 import { passkeyConsent, passkeysSupported } from "@/lib/passkey";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { ErrorBox, Field, Loading, Notice } from "@/components/ui/misc";
 
@@ -78,7 +79,7 @@ function Permission({ id }: { id: string }) {
   const c = q.data;
   return (
     <Card>
-      <CardHeader><CardTitle>Allow this app to read your records?</CardTitle></CardHeader>
+      <CardHeader><PageTitle className="text-lg font-semibold leading-tight">Allow this app to read your records?</PageTitle></CardHeader>
       <CardContent className="grid gap-4 text-sm">
         <p className="text-muted-foreground">
           Signed in to {APP_NAME} as <strong className="text-foreground">{c.username}</strong>.{" "}

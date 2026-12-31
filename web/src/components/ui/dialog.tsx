@@ -34,7 +34,14 @@ export function Dialog({
     const d = ref.current;
     if (!d) return;
     mark(false);
-    if (open && !d.open) d.showModal();
+    if (open && !d.open) {
+      d.showModal();
+      // The browser would start on the Close button. Start in the first field,
+      // or on the title where that would bring up a keyboard over the form.
+      const typing = !window.matchMedia("(pointer: coarse)").matches;
+      const first = typing ? d.querySelector<HTMLElement>("form :is(input, select, textarea):not([type=hidden], [type=file], :disabled)") : null;
+      (first ?? d.querySelector<HTMLElement>("h2"))?.focus();
+    }
     if (!open && d.open) d.close();
   }, [open, mark]);
 
@@ -62,7 +69,7 @@ export function Dialog({
         <div className="flex max-h-[90dvh] flex-col">
           {dirty && <LeaveGuard dirty={dirtyRef} />}
           <div className="flex items-center justify-between border-b px-4 py-3">
-            <h2 id={titleId} className="text-lg font-semibold">{title}</h2>
+            <h2 id={titleId} tabIndex={-1} className="text-lg font-semibold outline-none">{title}</h2>
             <Button variant="ghost" size="icon" onClick={requestClose} aria-label="Close"><X /></Button>
           </div>
           <div className="overflow-y-auto p-4"

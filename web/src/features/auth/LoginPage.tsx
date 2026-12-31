@@ -1,3 +1,4 @@
+import { PageTitle } from "@/components/ui/page-title";
 import { LegalNotice } from "@/components/layout/LegalNotice";
 import { Logo } from "@/components/layout/Logo";
 import { APP_TAGLINE } from "@/lib/brand";
@@ -9,7 +10,7 @@ import { Fingerprint, KeyRound, LogIn, ShieldCheck } from "lucide-react";
 import { apiUrl, applyFieldErrors, post, resetResume } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Checkbox, Input } from "@/components/ui/input";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
 import { ErrorBox, Field, Loading } from "@/components/ui/misc";
 import { duration } from "@/lib/format";
 import { passkeySignIn, passkeysSupported } from "@/lib/passkey";
@@ -99,7 +100,7 @@ export function LoginPage() {
     <AuthLayout>
       <Card className="border-0">
         <CardHeader>
-          <CardTitle className="text-2xl">{mfa ? "Two-factor verification" : "Sign in"}</CardTitle>
+          <PageTitle className="text-2xl font-semibold leading-tight">{mfa ? "Two-factor verification" : "Sign in"}</PageTitle>
           {mfa && (
             <CardDescription>
               {mfa.method === "totp" && "Enter the 6-digit code from your authenticator app."}

@@ -1,3 +1,4 @@
+import { PageTitle } from "@/components/ui/page-title";
 import * as React from "react";
 import { useForm, useWatch, type UseFormRegisterReturn } from "react-hook-form";
 import { useNavigate, useSearchParams, Link } from "react-router";
@@ -498,7 +499,7 @@ export function FuelForm({ vehicleId, existing, onSaved }: { vehicleId: number; 
       <Band>
         <div className="mx-auto max-w-lg">
           <div className="flex items-center justify-between md:mb-2 md:pt-2">
-            <h1 className="text-2xl font-semibold">Fill-up</h1>
+            <PageTitle className="text-2xl font-semibold">Fill-up</PageTitle>
             <Link to={fromVehicle ? `/vehicles/${fromVehicle}` : "/"} className="inline-flex min-h-11 items-center underline underline-offset-4">Cancel</Link>
           </div>
           <VehiclePicker vehicles={activeVehicles} register={register("vehicle_id")} selected={vid} defaultId={defaults.data?.default_vehicle_id ?? null} />
