@@ -24,10 +24,12 @@ const nav = [
 ];
 
 // The header lists every page once there is room for the names. Below that,
-// the ones missing from the bottom bar are in the menu.
+// the ones missing from the bottom bar are in the menu. The timeline is a tab
+// on Insights, and only listed while that page is hidden.
 const headerNav = [
   ...nav.slice(0, 3),
   { to: "/insights", label: "Insights", end: false },
+  { to: "/timeline", label: "Timeline", end: false },
   { to: "/reports", label: "Reports", end: false },
   ...nav.slice(3),
 ];
@@ -81,6 +83,7 @@ function PhoneMenu({ admin, onSignOut }: { admin: boolean; onSignOut: () => void
       <div className="absolute right-0 top-12 w-60 max-w-[calc(100vw-2rem)] overflow-hidden rounded-lg border bg-card shadow-xl">
         <div className="py-1.5">
           {shown("insights") && <Link className={MENU_ITEM} to="/insights" onClick={close}>Insights</Link>}
+          {shown("timeline") && !shown("insights") && <Link className={MENU_ITEM} to="/timeline" onClick={close}>Timeline</Link>}
           {shown("reports") && <Link className={MENU_ITEM} to="/reports" onClick={close}>Reports</Link>}
           {admin && <Link className={MENU_ITEM} to="/admin" onClick={close}>Admin</Link>}
           {/* Stays open: a tap goes to the next of the three. */}
@@ -127,7 +130,7 @@ export function AppShell() {
             <Logo className="h-[min(1.25rem,7vw)] sm:h-6" />
           </Link>
           <nav className="ml-6 hidden gap-1 lg:flex" aria-label="Main">
-            {[...headerNav.filter((n) => shown(n.to.slice(1))), ...(user.role === "admin" ? [{ to: "/admin", label: "Admin", end: false }] : [])].map((n) => (
+            {[...headerNav.filter((n) => shown(n.to.slice(1)) && (n.to !== "/timeline" || !shown("insights"))), ...(user.role === "admin" ? [{ to: "/admin", label: "Admin", end: false }] : [])].map((n) => (
               <NavLink key={n.to} to={n.to} end={n.end}
                 className={({ isActive }) => cn("rounded-md px-3 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring",
                   isActive ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:text-foreground")}>

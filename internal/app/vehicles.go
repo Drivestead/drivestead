@@ -276,13 +276,15 @@ func (s *Server) handleDeleteVehicle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// Counted before the delete: the records go with the vehicle.
-	records := s.nameOf(r, `SELECT printf('%d fill-ups, %d service, %d upgrades, %d expenses, %d documents, %d reminders',
+	records := s.nameOf(r, `SELECT printf('%d fill-ups, %d service, %d upgrades, %d expenses, %d documents, %d reminders, %d tire sets, %d issues',
 		(SELECT COUNT(*) FROM fuel_logs WHERE vehicle_id = ?1),
 		(SELECT COUNT(*) FROM service_records WHERE vehicle_id = ?1),
 		(SELECT COUNT(*) FROM upgrades WHERE vehicle_id = ?1),
 		(SELECT COUNT(*) FROM expenses WHERE vehicle_id = ?1),
 		(SELECT COUNT(*) FROM documents WHERE vehicle_id = ?1),
-		(SELECT COUNT(*) FROM reminders WHERE vehicle_id = ?1))`, id)
+		(SELECT COUNT(*) FROM reminders WHERE vehicle_id = ?1),
+		(SELECT COUNT(*) FROM tire_sets WHERE vehicle_id = ?1),
+		(SELECT COUNT(*) FROM issues WHERE vehicle_id = ?1))`, id)
 	// Collect files first: the cascade removes rows, not files.
 	atts, err := s.db.R.ListVehicleAttachments(r.Context(), store.ListVehicleAttachmentsParams{VehicleID: id, UserID: uid(r)})
 	if err != nil {

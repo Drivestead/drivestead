@@ -7,6 +7,8 @@ import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Too
 import { get } from "@/lib/api";
 import { civilDate, distanceLabel, money, moneyAmount, vehicleTitle, volumeLabel } from "@/lib/format";
 import { useVehicles } from "@/lib/queries";
+import { useShown } from "@/lib/features";
+import { Timeline } from "@/features/timeline/Timeline";
 import type { ReportResult, ReportSection } from "@/lib/types";
 import { ReportView } from "@/features/reports/ReportView";
 import { formatValue } from "@/features/reports/reportFormat";
@@ -15,7 +17,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select } from "@/components/ui/input";
 import { Badge, EmptyState, ErrorBox, Field, Loading, PageHeader, Tabs } from "@/components/ui/misc";
 
-type Tab = "year" | "fuel";
+type Tab = "year" | "fuel" | "timeline";
 
 type YearReview = {
   year: number;
@@ -55,18 +57,22 @@ const tooltipStyle = { background: "var(--card)", border: "1px solid var(--borde
 
 export function InsightsPage() {
   const [params, setParams] = useSearchParams();
-  const tab: Tab = params.get("tab") === "fuel" ? "fuel" : "year";
+  const shown = useShown();
+  const asked = params.get("tab");
+  const tab: Tab = asked === "fuel" || asked === "timeline" ? asked : "year";
   return (
     <>
       <PageHeader title="Insights" tabs={
         <Tabs<Tab>
           value={tab}
           onChange={(t) => setParams(t === "year" ? {} : { tab: t }, { replace: true })}
-          tabs={[{ value: "year", label: "Year in review" }, { value: "fuel", label: "Fuel prices" }]}
+          tabs={[{ value: "year", label: "Year in review" }, { value: "fuel", label: "Fuel prices" },
+            // Hidden, it is there until you leave it, like the tabs of a vehicle.
+            ...(shown("timeline") || tab === "timeline" ? [{ value: "timeline" as const, label: "Timeline" }] : [])]}
         />
       } />
       <HiddenNote feature="insights" />
-      {tab === "year" ? <YearInReview /> : <Stations />}
+      {tab === "year" ? <YearInReview /> : tab === "fuel" ? <Stations /> : <Timeline />}
     </>
   );
 }

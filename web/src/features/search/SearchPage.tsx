@@ -1,14 +1,14 @@
 import * as React from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router";
-import { Bell, Car, FileText, Fuel, Receipt, Search, ShieldCheck, Sparkles, Wrench } from "lucide-react";
+import { Bell, Car, FileText, Fuel, Receipt, Search, ShieldCheck, Sparkles, TriangleAlert, Wrench } from "lucide-react";
 import { get } from "@/lib/api";
 import { civilDate } from "@/lib/format";
 import { Input } from "@/components/ui/input";
 import { EmptyState, ErrorBox, Loading, PageHeader } from "@/components/ui/misc";
 
 type Result = {
-  type: "vehicle" | "service" | "upgrade" | "expense" | "fuel" | "reminder" | "warranty" | "document";
+  type: "vehicle" | "service" | "upgrade" | "expense" | "fuel" | "reminder" | "warranty" | "document" | "issue";
   id: number;
   vehicle_id: number;
   vehicle_name: string;
@@ -26,6 +26,7 @@ const KINDS: Record<Result["type"], { label: string; tab: string; icon: typeof C
   fuel: { label: "Fuel", tab: "fuel", icon: Fuel },
   reminder: { label: "Scheduled", tab: "schedule", icon: Bell },
   warranty: { label: "Warranty", tab: "warranties", icon: ShieldCheck },
+  issue: { label: "Issue", tab: "issues", icon: TriangleAlert },
   document: { label: "Document", tab: "documents", icon: FileText },
 };
 
@@ -66,7 +67,7 @@ export function SearchPage() {
       <div className="mt-4" aria-live="polite">
         {!ready ? (
           <EmptyState icon={<Search className="size-8" />} title="Search all your vehicles">
-            Services, parts, shops, upgrades, expenses, fill-ups, warranties, documents and notes.
+            Services, parts, shops, upgrades, expenses, fill-ups, warranties, issues, documents and notes.
           </EmptyState>
         ) : search.error ? (
           <ErrorBox error={search.error} />

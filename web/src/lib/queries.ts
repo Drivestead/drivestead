@@ -2,7 +2,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { get } from "./api";
 import type { Tires } from "@/features/tires/model";
 import type {
-  Attachment, Dashboard, ExpenseCategory, ExpenseList, FuelDefaults, FuelList, Reminder, ServiceRecord, ServiceType, Upgrade, Vehicle, VehicleDocument, Warranty,
+  Attachment, Dashboard, ExpenseCategory, ExpenseList, FuelDefaults, FuelList, Issue, Reminder, ServiceRecord, ServiceType, Upgrade, Vehicle, VehicleDocument, Warranty,
 } from "./types";
 
 export const useVehicles = () => useQuery({ queryKey: ["vehicles"], queryFn: () => get<Vehicle[]>("api/vehicles") });
@@ -41,10 +41,17 @@ export const useReminders = (vehicleId?: number) =>
   });
 export const useTires = (vehicleId: number) =>
   useQuery({ queryKey: ["tires", vehicleId], queryFn: () => get<Tires>(`api/vehicles/${vehicleId}/tires`) });
-export const useAttachments = (vehicleId: number, filter?: { service_record_id?: number; upgrade_id?: number; expense_id?: number; fuel_log_id?: number }) => {
+/** Every issue the caller can see, or those of one vehicle. */
+export const useIssues = (vehicleId?: number) =>
+  useQuery({
+    queryKey: ["issues", vehicleId ?? "all"],
+    queryFn: () => get<Issue[]>(vehicleId ? `api/vehicles/${vehicleId}/issues` : "api/issues"),
+  });
+export const useAttachments = (vehicleId: number, filter?: { service_record_id?: number; upgrade_id?: number; expense_id?: number; fuel_log_id?: number; issue_id?: number }) => {
   const qs = filter?.service_record_id ? `?service_record_id=${filter.service_record_id}`
     : filter?.upgrade_id ? `?upgrade_id=${filter.upgrade_id}`
     : filter?.expense_id ? `?expense_id=${filter.expense_id}`
+    : filter?.issue_id ? `?issue_id=${filter.issue_id}`
     : filter?.fuel_log_id ? `?fuel_log_id=${filter.fuel_log_id}` : "";
   return useQuery({
     queryKey: ["attachments", vehicleId, qs],
@@ -69,4 +76,4 @@ export const useDashboard = (vehicleId?: number) =>
   });
 
 /** Query keys to refresh after data changes. */
-export const dataKeys = ["vehicles", "fuel", "fuel-defaults", "service", "upgrades", "expenses", "reminders", "dashboard", "attachments", "documents", "warranties", "tires"];
+export const dataKeys = ["vehicles", "fuel", "fuel-defaults", "service", "upgrades", "expenses", "reminders", "dashboard", "attachments", "documents", "warranties", "tires", "issues", "timeline"];

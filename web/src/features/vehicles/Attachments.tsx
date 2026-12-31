@@ -14,10 +14,10 @@ import { ErrorBox, Spinner } from "@/components/ui/misc";
  * each file's own can_edit decides whether it can be deleted.
  */
 export function Attachments({
-  vehicleId, serviceRecordId, upgradeId, expenseId, fuelLogId, kind = "photo", allowCover, canUpload = true,
-}: { vehicleId: number; serviceRecordId?: number; upgradeId?: number; expenseId?: number; fuelLogId?: number; kind?: "photo" | "receipt"; allowCover?: boolean; canUpload?: boolean }) {
+  vehicleId, serviceRecordId, upgradeId, expenseId, fuelLogId, issueId, kind = "photo", allowCover, canUpload = true,
+}: { vehicleId: number; serviceRecordId?: number; upgradeId?: number; expenseId?: number; fuelLogId?: number; issueId?: number; kind?: "photo" | "receipt"; allowCover?: boolean; canUpload?: boolean }) {
   const qc = useQueryClient();
-  const list = useAttachments(vehicleId, { service_record_id: serviceRecordId, upgrade_id: upgradeId, expense_id: expenseId, fuel_log_id: fuelLogId });
+  const list = useAttachments(vehicleId, { service_record_id: serviceRecordId, upgrade_id: upgradeId, expense_id: expenseId, fuel_log_id: fuelLogId, issue_id: issueId });
   const [busy, setBusy] = React.useState(false);
   const [err, setErr] = React.useState<unknown>(null);
   const fileRef = React.useRef<HTMLInputElement>(null);
@@ -26,6 +26,7 @@ export function Attachments({
   const refresh = () => {
     qc.invalidateQueries({ queryKey: ["attachments", vehicleId] });
     qc.invalidateQueries({ queryKey: ["vehicles"] });
+    if (issueId) qc.invalidateQueries({ queryKey: ["issues"] });
     if (fuelLogId) qc.invalidateQueries({ queryKey: ["fuel"] });
   };
 
@@ -40,6 +41,7 @@ export function Attachments({
         if (serviceRecordId) fd.append("service_record_id", String(serviceRecordId));
         if (upgradeId) fd.append("upgrade_id", String(upgradeId));
         if (fuelLogId) fd.append("fuel_log_id", String(fuelLogId));
+        if (issueId) fd.append("issue_id", String(issueId));
         if (expenseId) fd.append("expense_id", String(expenseId));
         fd.append("file", await shrinkPhoto(f));
         await upload(`api/vehicles/${vehicleId}/attachments`, fd);
@@ -54,7 +56,7 @@ export function Attachments({
     }
   };
 
-  const items = (list.data ?? []).filter((a) => (serviceRecordId || upgradeId || expenseId || fuelLogId) ? true : !a.service_record_id && !a.upgrade_id && !a.expense_id && !a.fuel_log_id);
+  const items = (list.data ?? []).filter((a) => (serviceRecordId || upgradeId || expenseId || fuelLogId || issueId) ? true : !a.service_record_id && !a.upgrade_id && !a.expense_id && !a.fuel_log_id && !a.issue_id);
 
   return (
     <div className="grid gap-3">

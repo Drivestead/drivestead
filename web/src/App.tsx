@@ -22,6 +22,7 @@ const SettingsPage = lazyPage(() => import("@/features/settings/SettingsPage").t
 const ReportsPage = lazyPage(() => import("@/features/reports/ReportsPage").then((m) => m.ReportsPage));
 const ReportEditorPage = lazyPage(() => import("@/features/reports/ReportEditorPage").then((m) => m.ReportEditorPage));
 const InsightsPage = lazyPage(() => import("@/features/insights/InsightsPage").then((m) => m.InsightsPage));
+const TimelinePage = lazyPage(() => import("@/features/timeline/Timeline").then((m) => m.TimelinePage));
 const SearchPage = lazyPage(() => import("@/features/search/SearchPage").then((m) => m.SearchPage));
 const ConnectPage = lazyPage(() => import("@/features/connect/ConnectPage").then((m) => m.ConnectPage));
 const AdminPage = lazyPage(() => import("@/features/admin/AdminPage").then((m) => m.AdminPage));
@@ -92,6 +93,7 @@ const router = createBrowserRouter(
             { path: "reports/:id", element: <ReportEditorPage /> },
             { path: "search", element: <SearchPage /> },
             { path: "insights", element: <InsightsPage /> },
+            { path: "timeline", element: <TimelinePage /> },
             { path: "settings", element: <SettingsPage /> },
             { element: <RequireAdmin />, children: [{ path: "admin", element: <AdminPage /> }] },
             { path: "*", element: <Navigate to="/" replace /> },

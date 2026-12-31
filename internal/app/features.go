@@ -22,7 +22,7 @@ const settingHiddenFeatures = "hidden_features" // JSON list of names
 
 // hideableFeatures are the names the interface knows, in the order it shows
 // them. Keep in step with web/src/lib/features.ts.
-var hideableFeatures = []string{"insights", "reports", "upgrades", "expenses", "warranties", "documents", "photos", featureTires}
+var hideableFeatures = []string{"insights", "reports", "upgrades", "expenses", "warranties", "documents", "photos", featureTires, featureIssues, featureTimeline}
 
 // hiddenFeatures reads the list. Names this version doesn't know are left out.
 func hiddenFeatures(ctx context.Context, q *store.Queries) ([]string, error) {

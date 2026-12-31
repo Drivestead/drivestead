@@ -29,7 +29,7 @@ import { byUrgency, groupByVehicle, nextService } from "@/features/reminders/sch
 import { ExpenseForm, RecurrenceForm, intervalLabel } from "@/features/expenses/ExpenseForm";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Facts, TitledBox } from "@/components/ui/titled-box";
+import { BOX, Facts, TitledBox } from "@/components/ui/titled-box";
 import { Split } from "@/components/SpendSplit";
 import { Dialog, useConfirm } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -42,10 +42,13 @@ import { HistoryButton } from "./HistoryDialog";
 import { FEATURES, useShown } from "@/lib/features";
 import { HiddenNote } from "@/components/HiddenNote";
 import { VehicleBox } from "@/features/reminders/VehicleBox";
+import { IssuesBox, IssuesTab } from "@/features/issues/Issues";
+import { TimelineLink } from "@/features/timeline/Timeline";
+import { cn } from "@/lib/utils";
 import { TiresBox, TiresTab } from "@/features/tires/TiresTab";
 import { BackLink } from "@/components/ui/back-link";
 
-type Tab = "overview" | "fuel" | "service" | "upgrades" | "expenses" | "schedule" | "tires" | "warranties" | "documents" | "photos";
+type Tab = "overview" | "fuel" | "service" | "upgrades" | "expenses" | "schedule" | "issues" | "tires" | "warranties" | "documents" | "photos";
 const TABS: { value: Tab; label: string }[] = [
   { value: "overview", label: "Overview" },
   { value: "fuel", label: "Fuel" },
@@ -53,6 +56,7 @@ const TABS: { value: Tab; label: string }[] = [
   { value: "upgrades", label: "Upgrades" },
   { value: "expenses", label: "Expenses" },
   { value: "schedule", label: "Schedule" },
+  { value: "issues", label: "Issues" },
   { value: "tires", label: "Tires" },
   { value: "warranties", label: "Warranties" },
   { value: "documents", label: "Documents" },
@@ -136,7 +140,7 @@ export function VehicleDetailPage() {
 
   const setTab = (t: Tab) => setParams(t === "overview" ? {} : { tab: t }, { replace: true });
   const remove = async () => {
-    if (!confirm(`Delete ${vehicleTitle(v)} and ALL of its fuel, service, upgrade, expense, reminder, tire, warranty, document and photo records? This cannot be undone.`)) return;
+    if (!confirm(`Delete ${vehicleTitle(v)} and ALL of its fuel, service, upgrade, expense, reminder, issue, tire, warranty, document and photo records? This cannot be undone.`)) return;
     try {
       await del(`api/vehicles/${v.id}`);
       refresh();
@@ -216,6 +220,7 @@ export function VehicleDetailPage() {
       {tab === "upgrades" && <UpgradesTab v={v} />}
       {tab === "expenses" && <ExpensesTab v={v} />}
       {tab === "schedule" && <ScheduleTab v={v} />}
+      {tab === "issues" && <IssuesTab v={v} />}
       {tab === "tires" && <TiresTab v={v} />}
       {tab === "warranties" && <WarrantiesPanel v={v} />}
       {tab === "documents" && <DocumentsTab v={v} />}
@@ -298,7 +303,9 @@ function Overview({ v, onTab }: { v: Vehicle; onTab: (t: Tab) => void }) {
           </ul>
         )}
       </TitledBox>
+      {shown("issues") && <IssuesBox v={v} onOpen={() => onTab("issues")} className="lg:col-span-full" />}
       {shown("tires") && <TiresBox v={v} onOpen={() => onTab("tires")} className="lg:col-span-full" />}
+      <TimelineLink vehicleId={v.id} className={cn(BOX, "px-3 md:px-5 lg:col-span-full")} />
       {(v.vin || v.notes) && (
         <TitledBox title="Details" icon={ClipboardList} className={sharedWith.length ? undefined : "lg:col-span-full"}>
           <div className="grid gap-2">

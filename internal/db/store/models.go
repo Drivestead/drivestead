@@ -48,6 +48,7 @@ type Attachment struct {
 	CreatedBy       *int64
 	ExpenseID       *int64
 	FuelLogID       *int64
+	IssueID         *int64
 }
 
 type AuthEvent struct {
@@ -214,6 +215,22 @@ type ImportRecord struct {
 	UserID   int64
 	Entity   string
 	EntityID int64
+}
+
+type Issue struct {
+	ID              int64
+	UserID          int64
+	VehicleID       int64
+	Title           string
+	Notes           *string
+	Priority        string
+	NoticedOn       string
+	Odometer        *int64
+	FixedOn         *string
+	ServiceRecordID *int64
+	CreatedBy       *int64
+	CreatedAt       int64
+	UpdatedAt       int64
 }
 
 type NotificationPref struct {

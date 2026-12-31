@@ -170,6 +170,8 @@ type serviceIn struct {
 	// CompleteReminders: when true (default in the UI), open scheduled
 	// services of the same type on this vehicle are completed / rolled forward.
 	CompleteReminders bool `json:"complete_reminders"`
+	// FixesIssueIDs: open issues on the vehicle to close with this new record.
+	FixesIssueIDs []int64 `json:"fixes_issue_ids"`
 }
 
 // handleDeleteServiceType removes a type nothing uses. Types on records or
@@ -293,6 +295,16 @@ func (s *Server) handleCreateService(w http.ResponseWriter, r *http.Request) {
 	if _, err := s.db.R.GetServiceType(r.Context(), store.GetServiceTypeParams{ID: in.ServiceTypeID, UserID: userID}); err != nil {
 		v["service_type_id"] = "choose a service type"
 	}
+	if len(in.FixesIssueIDs) > 0 {
+		msg, err := s.checkFixes(r.Context(), acc, in.FixesIssueIDs, date)
+		if err != nil {
+			s.dbErr(w, r, err)
+			return
+		}
+		if msg != "" {
+			v["fixes_issue_ids"] = msg
+		}
+	}
 	if !v.ok() {
 		httpx.FieldErrors(w, v)
 		return
@@ -313,6 +325,12 @@ func (s *Server) handleCreateService(w http.ResponseWriter, r *http.Request) {
 		if err := s.writeParts(r.Context(), q, userID, rec.ID, in.Parts); err != nil {
 			return err
 		}
+		for _, issue := range in.FixesIssueIDs {
+			if _, err := q.FixIssue(r.Context(), store.FixIssueParams{FixedOn: &date, ServiceRecordID: &rec.ID, Now: s.unix(),
+				ID: issue, VehicleID: vehicleID, UserID: userID}); err != nil {
+				return err
+			}
+		}
 		if in.CompleteReminders {
 			completed, skipped, err = s.completeRemindersForService(r.Context(), q, userID, vehicleID, in.ServiceTypeID, in.Odometer, date)
 		}
@@ -325,6 +343,9 @@ func (s *Server) handleCreateService(w http.ResponseWriter, r *http.Request) {
 	done := ""
 	if len(completed) > 0 {
 		done = fmt.Sprintf(", marked %d scheduled done", len(completed))
+	}
+	if n := len(in.FixesIssueIDs); n > 0 {
+		done += fmt.Sprintf(", fixed %d issues", n)
 	}
 	s.activity(r, &acc.Vehicle, "service.create", "service %d on %s, %s%s", id, onVehicle(acc.Vehicle), date, done)
 	rec, err := s.db.R.GetServiceRecord(r.Context(), store.GetServiceRecordParams{ID: id, UserID: userID})

@@ -336,3 +336,36 @@ func TestUndoImportWithNewVehicleIsAudited(t *testing.T) {
 		t.Fatalf("categories after undo: %s", got)
 	}
 }
+
+// Undoing an import keeps a vehicle that has tires or an issue by now:
+// deleting it would take them along.
+func TestUndoImportKeepsVehicleWithTiresOrIssues(t *testing.T) {
+	h := newHarness(t)
+	h.user("admin", RoleAdmin)
+	alice := h.user("alice", RoleUser)
+	alice.sheets("commit", "vehicles.csv", []byte("year,make,model\n2019,Sample,Pickup\n2020,Sample,Van\n2021,Sample,Coupe\n"), drivesteadOpts)
+	id := func(model string) (n int64) {
+		if err := h.srv.db.Read.QueryRow("SELECT id FROM vehicles WHERE model = ?", model).Scan(&n); err != nil {
+			t.Fatal(model, err)
+		}
+		return n
+	}
+	alice.mustID("POST", fmt.Sprintf("/api/vehicles/%d/issues", id("Pickup")), issueBody("Rattle", nil))
+	if st, b := alice.do("POST", fmt.Sprintf("/api/vehicles/%d/tire-sets", id("Van")), map[string]any{"name": "Winter",
+		"tires": []any{map[string]any{"brand": "Corvane", "size": "205/55R16"}}}); st != 201 {
+		t.Fatalf("tires: %d %s", st, b)
+	}
+	var batch int64
+	if err := h.srv.db.Read.QueryRow("SELECT max(id) FROM import_batches").Scan(&batch); err != nil {
+		t.Fatal(err)
+	}
+	if st, b := alice.do("DELETE", fmt.Sprintf("/api/imports/%d", batch), nil); st != 200 {
+		t.Fatalf("undo %d %s", st, b)
+	}
+	id("Pickup")
+	id("Van")
+	var left int
+	if err := h.srv.db.Read.QueryRow("SELECT count(*) FROM vehicles").Scan(&left); err != nil || left != 2 {
+		t.Errorf("%d vehicles left, want 2 (%v)", left, err)
+	}
+}

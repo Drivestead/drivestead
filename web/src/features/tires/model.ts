@@ -54,6 +54,10 @@ export const treadUnit = (odometerUnit: string): TreadUnit => odometerUnit === "
 /** Rounded to what a gauge reads, so that a value goes in and comes out the same. */
 export const fromUm = (um: number, u: TreadUnit) => Math.round((um / u.um) * 10) / 10;
 export const toUm = (n: number, u: TreadUnit) => Math.round(n * u.um);
+/** What happened, in the tire history and the timeline. */
+export const CHANGED: Record<TireEvent["kind"], string> = {
+  fitted: "Put on", rotated: "Rotated", swapped: "Swapped sets", replaced: "Replaced", removed: "Taken off", measured: "Tread measured", rotation_open: "Rotated",
+};
 export const treadText = (um: number, u: TreadUnit) => `${fromUm(um, u)}${u.suffix}`;
 
 export const tireName = (t: Pick<Tire, "brand" | "model">) => [t.brand, t.model].filter(Boolean).join(" ");
