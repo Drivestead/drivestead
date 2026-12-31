@@ -136,7 +136,7 @@ func withAppOpts(migrate bool, fn func(ctx context.Context, c *config.Config, d 
 	}
 	defer d.Close()
 	if migrate {
-		if err := d.Migrate(ctx, log); err != nil {
+		if err := upgradeDB(ctx, c, d, log, false); err != nil {
 			return err
 		}
 	}
@@ -149,6 +149,84 @@ func withAppOpts(migrate bool, fn func(ctx context.Context, c *config.Config, d 
 		return err
 	}
 	return fn(ctx, c, d, s)
+}
+
+// upgradeDB applies pending migrations. A database from an earlier version is
+// backed up first, and left alone if that fails. One that was restored a
+// moment ago is a backup already.
+func upgradeDB(ctx context.Context, c *config.Config, d *db.DB, log *slog.Logger, restored bool) error {
+	pending, err := d.UpgradePending(ctx)
+	if err != nil {
+		return fmt.Errorf("read the database version: %w", err)
+	}
+	switch {
+	case len(pending) == 0:
+	case restored:
+		log.Info("database upgrade needed; the backup it was restored from is the way back", "migrations", pending)
+	case !c.UpgradeBackup:
+		log.Warn("database upgrade needed; no backup is made because DRIVESTEAD_UPGRADE_BACKUP is off", "migrations", pending)
+	default:
+		log.Info("database upgrade needed; making a backup first", "migrations", pending)
+		dir, name, made, err := backupBeforeUpgrade(ctx, c, d, log)
+		if err != nil {
+			return fmt.Errorf("the database was NOT upgraded, because the backup before it failed: %w. "+
+				"Your data is unchanged and the earlier version still works with it. Fix the cause and start again, "+
+				"or make a backup yourself and set DRIVESTEAD_UPGRADE_BACKUP=false for one start", err)
+		}
+		if made {
+			log.Info("backup before the upgrade is ready", "file", filepath.Join(dir, name))
+		} else {
+			log.Info("using the pre-upgrade backup made just before", "file", filepath.Join(dir, name))
+		}
+	}
+	return d.Migrate(ctx, log)
+}
+
+func backupBeforeUpgrade(ctx context.Context, c *config.Config, d *db.DB, log *slog.Logger) (dir, name string, made bool, err error) {
+	box, err := secretbox.Load(c.SecretKey, c.DataDir)
+	if err != nil {
+		return "", "", false, err
+	}
+	s, err := app.New(ctx, app.Options{Config: c, DB: d, Logger: log, Box: box, WebFS: web.Dist()})
+	if err != nil {
+		return "", "", false, err
+	}
+	name, made, err = s.BackupBeforeUpgrade(ctx)
+	dir, _ = s.BackupDir()
+	return dir, name, made, err
+}
+
+// answerWhileUpgrading keeps the port open during an upgrade, since a large
+// backup can take minutes: the health check passes, so nothing restarts the
+// container halfway, and everything else says to wait. The returned function
+// frees the port.
+func answerWhileUpgrading(ctx context.Context, c *config.Config, d *db.DB, log *slog.Logger) (stop func()) {
+	if pending, err := d.UpgradePending(ctx); err != nil || len(pending) == 0 {
+		return func() {}
+	}
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"status":"upgrading"}`))
+	})
+	mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("Retry-After", "15")
+		w.WriteHeader(http.StatusServiceUnavailable)
+		_, _ = w.Write([]byte(brand.Name + " is backing up and upgrading its database. Try again in a minute.\n"))
+	})
+	srv := &http.Server{Addr: c.ListenAddr, Handler: mux, ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 10 * time.Second,
+		WriteTimeout: 10 * time.Second, MaxHeaderBytes: 16 << 10, ErrorLog: slog.NewLogLogger(log.Handler(), slog.LevelWarn)}
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		if err := srv.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
+			log.Warn("can't answer health checks during the upgrade", "err", err)
+		}
+	}()
+	return func() { _ = srv.Close(); <-done }
 }
 
 func serve() error {
@@ -166,9 +244,10 @@ func serve() error {
 	if err := prepareDataDir(c, true); err != nil {
 		return err
 	}
-	if applied, err := backup.Apply(c.DataDir); err != nil {
+	restored, err := backup.Apply(c.DataDir)
+	if err != nil {
 		log.Error("restore failed; starting with existing data", "err", err)
-	} else if applied {
+	} else if restored {
 		log.Warn("restored data from backup; previous data kept in a pre-restore-* folder under the data dir")
 	}
 
@@ -180,7 +259,10 @@ func serve() error {
 		return err
 	}
 	defer d.Close()
-	if err := d.Migrate(ctx, log); err != nil {
+	stopWaiting := answerWhileUpgrading(ctx, c, d, log)
+	err = upgradeDB(ctx, c, d, log, restored)
+	stopWaiting()
+	if err != nil {
 		return err
 	}
 	if _, err := d.R.GetMeta(ctx, "instance_id"); err != nil {
