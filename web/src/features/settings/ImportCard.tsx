@@ -256,7 +256,7 @@ export function ImportCard() {
         </div>
 
         <details className="rounded-md border p-3">
-          <summary className="cursor-pointer font-medium">Formats and options</summary>
+          <summary className="font-medium">Formats and options</summary>
           <div className="mt-3 grid gap-3 sm:grid-cols-3">
             <Field label="Dates like 03/04/2024" htmlFor="imp-date">
               <Select id="imp-date" value={opts.date_order} onChange={(e) => set("date_order", e.target.value as Options["date_order"])}>
@@ -473,7 +473,7 @@ export function ImportCard() {
 
         {(history.data?.imports.length ?? 0) > 0 && (
           <details className="rounded-md border">
-            <summary className="cursor-pointer p-3 font-medium">Past imports ({history.data!.imports.length})</summary>
+            <summary className="p-3 font-medium">Past imports ({history.data!.imports.length})</summary>
             <ul className="divide-y border-t px-1">
               {history.data!.imports.map((b) => (
                 <li key={b.id} className="flex flex-wrap items-center justify-between gap-2 p-2">

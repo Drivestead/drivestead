@@ -36,6 +36,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - The last price per gallon or liter on the fill-up screen looked already filled in. It is now a line you tap to use.
 - Insights no longer compares with "$0.00" when there is nothing from the earlier period.
 - The fuel economy alert is shorter on phones.
+- The mouse shows a pointer over everything that can be clicked.
 - One vehicle with unreadable data no longer stops the fuel economy alerts of the others.
 - Undoing an import keeps a vehicle that has tires or issues by now.
 

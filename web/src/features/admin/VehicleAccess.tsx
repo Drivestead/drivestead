@@ -79,7 +79,7 @@ export function VehicleAccessForm({ user, onDone }: { user: User; onDone: () => 
       <fieldset className="grid gap-2">
         <legend className="mb-1 text-sm font-medium">Which vehicles can {user.username} reach?</legend>
         {MODES.map((m) => (
-          <label key={m.value} className="flex cursor-pointer items-start gap-2 rounded-md border p-3 has-[:checked]:border-primary">
+          <label key={m.value} className="flex items-start gap-2 rounded-md border p-3 has-[:checked]:border-primary">
             <input type="radio" name="va_mode" value={m.value} checked={mode === m.value} onChange={() => setMode(m.value)} className="mt-1" />
             <span>
               <span className="block text-sm font-medium">{m.label}</span>

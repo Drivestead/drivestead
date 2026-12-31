@@ -145,7 +145,7 @@ export function VehiclesPage() {
           {listed.length > 0 && show(listed)}
           {archived.length > 0 && (
             <details className={cn(listed.length > 0 && "mt-6 border-t")}>
-              <summary className="cursor-pointer rounded-sm py-3 text-lg font-semibold focus-visible:outline-2 focus-visible:outline-ring">Archived ({archived.length})</summary>
+              <summary className="rounded-sm py-3 text-lg font-semibold focus-visible:outline-2 focus-visible:outline-ring">Archived ({archived.length})</summary>
               <div className="pt-1">{show(archived)}</div>
             </details>
           )}

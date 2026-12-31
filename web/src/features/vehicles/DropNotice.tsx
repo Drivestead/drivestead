@@ -42,7 +42,7 @@ export function DropNotice({ vehicleId, alert, logs, onCheck }: {
       {/* On a phone the explanation is folded, so the log stays in view. */}
       <p className="hidden text-muted-foreground sm:block">{why}</p>
       <details className="sm:hidden">
-        <summary className="min-h-9 cursor-pointer py-1.5 font-medium">Why?</summary>
+        <summary className="min-h-9 py-1.5 font-medium">Why?</summary>
         <p className="text-muted-foreground">{why}</p>
       </details>
       <ErrorBox error={err} />

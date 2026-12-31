@@ -53,7 +53,7 @@ export function Label({ className, ...props }: React.LabelHTMLAttributes<HTMLLab
 
 export function Checkbox({ label, className, ...props }: React.InputHTMLAttributes<HTMLInputElement> & { label: React.ReactNode }) {
   return (
-    <label className={cn("flex cursor-pointer select-none items-center gap-3 text-sm", className)}>
+    <label className={cn("flex select-none items-center gap-3 text-sm", className)}>
       <input type="checkbox" className="size-5 rounded border-input accent-[var(--primary)]" {...props} />
       <span>{label}</span>
     </label>
