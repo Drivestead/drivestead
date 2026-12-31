@@ -12,6 +12,7 @@ import { HiddenNote } from "@/components/HiddenNote";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/input";
 import { EmptyState, ErrorBox, Field, Loading, PageHeader } from "@/components/ui/misc";
+import { MileageChart } from "./MileageChart";
 import { TYPE_LABEL, byMonth, noteText, timelinePath, when, wording, type TimelinePage as Page, type TimelineType } from "./model";
 
 const ICON: Record<TimelineType, typeof Fuel> = { fuel: Fuel, service: Wrench, upgrades: Zap, expenses: Receipt, tires: CircleDot, issues: TriangleAlert };
@@ -64,9 +65,12 @@ export function Timeline() {
 function Entries({ vehicleId, chosen, onChoose }: { vehicleId: number; chosen: TimelineType[]; onChoose: (t: TimelineType[]) => void }) {
   const { currency } = useUser();
   const types = chosen.join(",");
+  const want = React.useRef(0); // how far the list must go to show a marker's entry
+  const [picked, setPicked] = React.useState<{ indexes: number[]; types: string } | null>(null);
+  const list = React.useRef<HTMLDivElement>(null);
   const q = useInfiniteQuery({
     queryKey: ["timeline", vehicleId, types],
-    queryFn: ({ pageParam }) => get<Page>(`api/vehicles/${vehicleId}/timeline?limit=${PAGE}&offset=${pageParam}${types && `&types=${types}`}`),
+    queryFn: ({ pageParam }) => get<Page>(`api/vehicles/${vehicleId}/timeline?limit=${Math.min(200, Math.max(PAGE, want.current - pageParam))}&offset=${pageParam}${types && `&types=${types}`}`),
     initialPageParam: 0,
     getNextPageParam: (last, pages) => {
       const n = pages.reduce((a, p) => a + p.entries.length, 0);
@@ -75,9 +79,29 @@ function Entries({ vehicleId, chosen, onChoose }: { vehicleId: number; chosen: T
     placeholderData: keepPreviousData,
     staleTime: 0,
   });
+  const loaded = q.data?.pages.reduce((a, p) => a + p.entries.length, 0) ?? 0;
+  const { hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage } = q;
+  // Load up to the first entry of the marker, then go to it.
+  React.useEffect(() => {
+    if (!picked || picked.types !== types) return;
+    const first = Math.min(...picked.indexes);
+    if (first >= loaded) {
+      if (hasNextPage && !isFetchingNextPage && !isFetchNextPageError) void fetchNextPage();
+      return;
+    }
+    const link = list.current?.querySelector<HTMLElement>(`[data-entry="${first}"]`);
+    link?.focus({ preventScroll: true });
+    link?.scrollIntoView({ block: "center" });
+  }, [picked, types, loaded, hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage]);
   if (q.isLoading) return <Loading />;
   if (q.error || !q.data) return <ErrorBox error={q.error} />;
   const first = q.data.pages[0], entries = q.data.pages.flatMap((p) => p.entries);
+  const place = new Map(entries.map((e, i) => [e, i]));
+  const marked = new Set(picked?.types === types ? picked.indexes : []);
+  const pick = (indexes: number[]) => {
+    want.current = Math.max(...indexes) + 1;
+    setPicked({ indexes, types });
+  };
   const on = chosen.filter((t) => first.types.includes(t));
   const toggle = (t: TimelineType) => {
     const next = on.includes(t) ? on.filter((x) => x !== t) : first.types.filter((x) => x === t || on.includes(x));
@@ -90,10 +114,11 @@ function Entries({ vehicleId, chosen, onChoose }: { vehicleId: number; chosen: T
         {first.types.map((t) => <Chip key={t} on={on.includes(t)} onClick={() => toggle(t)}>{TYPE_LABEL[t]}</Chip>)}
       </div>
       <p role="status" className="sr-only">{first.total} {first.total === 1 ? "entry" : "entries"}</p>
+      {first.chart && <MileageChart key={`${vehicleId}${types}`} chart={first.chart} units={first} currency={currency} onPick={pick} />}
       {entries.length === 0 ? (
         <EmptyState icon={<History className="size-8" />} title="Nothing here yet">{on.length ? "Choose All to see everything on this vehicle." : "Fill-ups, services and other records show up here once they are logged."}</EmptyState>
       ) : (
-        <div className={cn("grid max-w-3xl gap-6", q.isPlaceholderData && "opacity-60")}>
+        <div ref={list} className={cn("grid max-w-3xl gap-6", q.isPlaceholderData && "opacity-60")}>
           {byMonth(entries).map((m) => (
             <section key={m.month}>
               <h2 className="mb-1 text-lg font-semibold">{monthName(m.month)}</h2>
@@ -102,7 +127,8 @@ function Entries({ vehicleId, chosen, onChoose }: { vehicleId: number; chosen: T
                   const Icon = ICON[e.type], text = wording(e, first);
                   return (
                     <li key={`${e.type}${e.kind}${e.id}${e.date}${e.odometer}${e.detail}`} className="-ml-[1.125rem]">
-                      <Link to={`/vehicles/${vehicleId}?tab=${e.type}`} className="group flex items-start gap-3 rounded-md py-2 focus-visible:outline-2 focus-visible:outline-ring">
+                      <Link to={`/vehicles/${vehicleId}?tab=${e.type}`} data-entry={place.get(e)}
+                        className={cn("group flex items-start gap-3 rounded-md py-2 focus-visible:outline-2 focus-visible:outline-ring", marked.has(place.get(e)!) && "bg-accent pr-2")}>
                         <span className="grid size-9 shrink-0 place-items-center rounded-full border bg-secondary"><Icon className="size-4" aria-hidden /></span>
                         <span className="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-4">
                           <span className="min-w-0 flex-[1_1_10rem] wrap-anywhere">

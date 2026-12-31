@@ -62,6 +62,30 @@ type timelineDTO struct {
 	Total        int             `json:"total"`
 	OdometerUnit string          `json:"odometer_unit"`
 	EconomyUnit  string          `json:"economy_unit"`
+	Chart        *timelineChart  `json:"chart"` // with the first page only
+}
+
+// timelineChart is the mileage over time, with a marker for each chosen
+// entry that isn't a fill-up or an expense.
+type timelineChart struct {
+	Mileage []timelinePoint  `json:"mileage"`
+	Markers []timelineMarker `json:"markers"`
+}
+
+type timelinePoint struct {
+	Date     string `json:"date"`
+	Odometer int64  `json:"odometer"`
+}
+
+type timelineMarker struct {
+	Index     int    `json:"index"` // in the whole list
+	Mark      string `json:"mark"`  // the type it is drawn as: a service that changed tires is marked as tires
+	Type      string `json:"type"`
+	Kind      string `json:"kind"`
+	Date      string `json:"date"`
+	Odometer  *int64 `json:"odometer"`
+	Title     string `json:"title"`
+	CostCents *int64 `json:"cost_cents"`
 }
 
 func (s *Server) handleTimeline(w http.ResponseWriter, r *http.Request) {
@@ -128,9 +152,87 @@ func (s *Server) handleTimeline(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out.Total = len(all)
+	if offset == 0 {
+		// Mileage is the same whatever the filter is, so it reads every type
+		// that counts toward it.
+		logged, err := s.timeline(r.Context(), u, acc, map[string]bool{"fuel": true, "service": true, "upgrades": true, "expenses": true})
+		if err != nil {
+			s.dbErr(w, r, err)
+			return
+		}
+		out.Chart = &timelineChart{Mileage: mileage(acc, logged), Markers: markers(all)}
+	}
 	from := min(offset, len(all))
 	out.Entries = all[from:min(from+limit, len(all))]
 	httpx.JSON(w, http.StatusOK, out)
+}
+
+// mileage returns one reading a day, oldest first. An odometer never goes
+// back, so readings that don't fit with most of the others are left out.
+func mileage(acc vehicleAccess, logged []timelineEntry) []timelinePoint {
+	byDay := map[string]int64{}
+	add := func(day string, odo *int64) {
+		if odo != nil {
+			byDay[day] = max(byDay[day], *odo)
+		}
+	}
+	for _, e := range logged {
+		add(e.Date, e.Odometer)
+	}
+	// People the vehicle is shared with don't see when it was bought.
+	if v := acc.Vehicle; acc.IsOwner() && v.PurchaseDate != nil {
+		add(*v.PurchaseDate, v.PurchaseOdometer)
+	}
+	days := make([]timelinePoint, 0, len(byDay))
+	for day, odo := range byDay {
+		days = append(days, timelinePoint{day, odo})
+	}
+	slices.SortFunc(days, func(a, b timelinePoint) int { return strings.Compare(a.Date, b.Date) })
+
+	// The longest run that never goes down: ends[n] is the day that ends the
+	// best run of n+1 readings, prev the day before it in that run.
+	ends, prev := []int{}, make([]int, len(days))
+	for i, d := range days {
+		n, _ := slices.BinarySearchFunc(ends, d.Odometer, func(e int, odo int64) int {
+			if days[e].Odometer <= odo {
+				return -1
+			}
+			return 1
+		})
+		prev[i] = -1
+		if n > 0 {
+			prev[i] = ends[n-1]
+		}
+		if n == len(ends) {
+			ends = append(ends, i)
+		} else {
+			ends[n] = i
+		}
+	}
+	out := make([]timelinePoint, len(ends))
+	if len(ends) > 0 {
+		for n, i := len(ends)-1, ends[len(ends)-1]; n >= 0; n, i = n-1, prev[i] {
+			out[n] = days[i]
+		}
+	}
+	return out
+}
+
+// markers leaves out what would only repeat another marker: tread readings,
+// and an issue that was fixed, which has one from when it was noticed.
+func markers(all []timelineEntry) []timelineMarker {
+	out := []timelineMarker{}
+	for i, e := range all {
+		mark := e.Type
+		switch {
+		case e.Type == "fuel", e.Type == "expenses", e.Kind == "measured", e.Type == featureIssues && e.Kind == "fixed":
+			continue
+		case slices.ContainsFunc(e.Notes, func(n timelineNote) bool { return n.Type == featureTires }):
+			mark = featureTires
+		}
+		out = append(out, timelineMarker{i, mark, e.Type, e.Kind, e.Date, e.Odometer, e.Title, e.CostCents})
+	}
+	return out
 }
 
 // timeline merges the wanted types, newest first.
