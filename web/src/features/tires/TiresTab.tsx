@@ -13,7 +13,7 @@ import { Facts, TitledBox } from "@/components/ui/titled-box";
 import { Depth, TreadDiagram, treadTone } from "./CarDiagram";
 import { AddSetForm, EditSetForm, ReplaceForm, RotateForm, SwapForm, TreadForm, WheelForm, useSave } from "./forms";
 import {
-  GROUP, KINDS, POSITION, ROAD, ageText, allTires, byNeed, made, monthYear, mounted, oldest, parts, places, range, sumCost, tireName, treadText, treadUnit, uneven, wheelName, wheelSize,
+  CHANGED, GROUP, KINDS, POSITION, ROAD, ageText, allTires, byNeed, made, monthYear, mounted, oldest, parts, places, range, sumCost, tireName, treadText, treadUnit, uneven, wheelName, wheelSize,
   type Position, type Tire, type TireEvent, type TireGroup, type TireSet, type Tires, type Wheel,
 } from "./model";
 import { WearChart } from "./WearChart";
@@ -273,10 +273,6 @@ function SetRow({ t, s, tires, onEdit }: { t: Tires; s: TireSet; tires: Tire[]; 
   );
 }
 
-const WHAT: Record<TireEvent["kind"], string> = {
-  fitted: "Put on", rotated: "Rotated", swapped: "Swapped sets", replaced: "Replaced", removed: "Taken off", measured: "Tread measured", rotation_open: "Rotated",
-};
-
 function Log({ v, t, onFill }: { v: Vehicle; t: Tires; onFill: (e: TireEvent) => void }) {
   const { currency } = useUser();
   const u = treadUnit(t.odometer_unit);
@@ -299,7 +295,7 @@ function Log({ v, t, onFill }: { v: Vehicle; t: Tires; onFill: (e: TireEvent) =>
       <ul className="-my-1 divide-y">
         {rows.slice(0, all ? undefined : 6).map((e) => (
           <li key={`${e.kind}${e.date}${e.odometer}${e.service_id}`} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2">
-            <span className="min-w-0 flex-[1_1_12rem]"><span className="font-medium">{WHAT[e.kind]}</span>
+            <span className="min-w-0 flex-[1_1_12rem]"><span className="font-medium">{CHANGED[e.kind]}</span>
               <span className="block text-sm text-muted-foreground wrap-anywhere">{e.detail}{e.lowest_um != null && `, lowest ${treadText(e.lowest_um, u)}`}</span>
               <span className="block text-sm text-muted-foreground tabular-nums">{civilDate(e.date)}{e.odometer != null && ` at ${num(e.odometer)} ${distanceLabel(t.odometer_unit)}`}</span></span>
             <span className="ml-auto flex items-center gap-2">

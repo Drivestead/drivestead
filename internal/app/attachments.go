@@ -21,6 +21,7 @@ type attachmentDTO struct {
 	UpgradeID       *int64  `json:"upgrade_id"`
 	ExpenseID       *int64  `json:"expense_id"`
 	FuelLogID       *int64  `json:"fuel_log_id"`
+	IssueID         *int64  `json:"issue_id"`
 	Kind            string  `json:"kind"`
 	MimeType        string  `json:"mime_type"`
 	OriginalName    *string `json:"original_name"`
@@ -35,7 +36,7 @@ type attachmentDTO struct {
 
 func toAttachmentDTO(a store.Attachment) attachmentDTO {
 	return attachmentDTO{ID: a.ID, VehicleID: a.VehicleID, ServiceRecordID: a.ServiceRecordID, UpgradeID: a.UpgradeID,
-		ExpenseID: a.ExpenseID, FuelLogID: a.FuelLogID,
+		ExpenseID: a.ExpenseID, FuelLogID: a.FuelLogID, IssueID: a.IssueID,
 		Kind: a.Kind, MimeType: a.MimeType, OriginalName: a.OriginalName, SizeBytes: a.SizeBytes, Width: a.Width,
 		Height: a.Height, HasThumb: a.HasThumb == 1, IsCover: a.IsCover == 1, CreatedAt: a.CreatedAt}
 }
@@ -90,7 +91,7 @@ func writeFileAtomic(path string, data []byte) error {
 
 // handleUpload accepts one file per request (multipart field "file").
 // Other fields: kind (photo|receipt), and at most one of service_record_id,
-// upgrade_id, expense_id or fuel_log_id.
+// upgrade_id, expense_id, fuel_log_id or issue_id.
 func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
 	vehicleID, ok := pathID(r, "id")
 	if !ok {
@@ -103,13 +104,13 @@ func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
 	}
 	userID := acc.OwnerID() // files on a shared vehicle belong to its owner
 	caller := uid(r)
-	form, ok := s.readUpload(w, r, "kind", "service_record_id", "upgrade_id", "expense_id", "fuel_log_id")
+	form, ok := s.readUpload(w, r, "kind", "service_record_id", "upgrade_id", "expense_id", "fuel_log_id", "issue_id")
 	if !ok {
 		return
 	}
 	kind := form.fields["kind"]
-	var svcID, upgID, expID, fuelID *int64
-	for _, name := range []string{"service_record_id", "upgrade_id", "expense_id", "fuel_log_id"} {
+	var svcID, upgID, expID, fuelID, issueID *int64
+	for _, name := range []string{"service_record_id", "upgrade_id", "expense_id", "fuel_log_id", "issue_id"} {
 		val := form.fields[name]
 		if val == "" {
 			continue
@@ -126,6 +127,8 @@ func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
 			upgID = &n
 		case "fuel_log_id":
 			fuelID = &n
+		case "issue_id":
+			issueID = &n
 		default:
 			expID = &n
 		}
@@ -135,7 +138,7 @@ func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	links := 0
-	for _, l := range []*int64{svcID, upgID, expID, fuelID} {
+	for _, l := range []*int64{svcID, upgID, expID, fuelID, issueID} {
 		if l != nil {
 			links++
 		}
@@ -145,19 +148,21 @@ func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// Shared users with log access may only attach files to service records,
-	// expenses and fill-ups they logged themselves; vehicle photos and upgrades stay
+	// expenses, fill-ups and issues they logged themselves; vehicle photos and upgrades stay
 	// with the owner.
 	if !acc.IsOwner() {
 		var ref recordRef
 		var err error
 		switch {
-		case upgID != nil || (svcID == nil && expID == nil && fuelID == nil):
+		case upgID != nil || (svcID == nil && expID == nil && fuelID == nil && issueID == nil):
 			forbidLevel(w, acc.Level, levelOwner)
 			return
 		case svcID != nil:
 			ref, err = s.serviceRef(r.Context(), *svcID)
 		case fuelID != nil:
 			ref, err = s.fuelRef(r.Context(), *fuelID)
+		case issueID != nil:
+			ref, err = s.issueRef(r.Context(), *issueID)
 		default:
 			ref, err = s.expenseRef(r.Context(), *expID)
 		}
@@ -197,6 +202,14 @@ func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	if issueID != nil {
+		x, err := s.db.R.GetIssue(r.Context(), store.GetIssueParams{ID: *issueID, UserID: userID})
+		if err != nil || x.VehicleID != vehicleID {
+			notFound(w)
+			return
+		}
+	}
+
 	if expID != nil {
 		e, err := s.db.R.GetExpense(r.Context(), *expID)
 		if err != nil || e.UserID != userID || e.VehicleID != vehicleID {
@@ -229,7 +242,7 @@ func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a, err := s.db.W.CreateAttachment(r.Context(), store.CreateAttachmentParams{
-		UserID: userID, VehicleID: vehicleID, ServiceRecordID: svcID, UpgradeID: upgID, ExpenseID: expID, FuelLogID: fuelID, Kind: kind,
+		UserID: userID, VehicleID: vehicleID, ServiceRecordID: svcID, UpgradeID: upgID, ExpenseID: expID, FuelLogID: fuelID, IssueID: issueID, Kind: kind,
 		StorageKey: sf.key, MimeType: sf.mime, OriginalName: strPtrOrNil(form.origName), SizeBytes: sf.size,
 		Sha256: sf.sha256, Width: sf.width, Height: sf.height, HasThumb: sf.hasThumb,
 		CreatedBy: &caller, Now: s.unix(),
@@ -300,6 +313,13 @@ func (s *Server) handleListAttachments(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		rows, err = s.db.R.ListFuelAttachments(r.Context(), store.ListFuelAttachmentsParams{FuelLogID: &id, UserID: userID})
+	case q.Get("issue_id") != "":
+		id, perr := strconv.ParseInt(q.Get("issue_id"), 10, 64)
+		if perr != nil {
+			badRequest(w, "invalid issue_id")
+			return
+		}
+		rows, err = s.db.R.ListIssueAttachments(r.Context(), store.ListIssueAttachmentsParams{IssueID: &id, UserID: userID})
 	case q.Get("expense_id") != "":
 		id, perr := strconv.ParseInt(q.Get("expense_id"), 10, 64)
 		if perr != nil {
@@ -415,7 +435,7 @@ func (s *Server) handleSetCover(w http.ResponseWriter, r *http.Request) {
 		s.dbErr(w, r, err)
 		return
 	}
-	if a.Kind != "photo" || a.ServiceRecordID != nil || a.UpgradeID != nil || a.ExpenseID != nil || a.FuelLogID != nil {
+	if a.Kind != "photo" || a.ServiceRecordID != nil || a.UpgradeID != nil || a.ExpenseID != nil || a.FuelLogID != nil || a.IssueID != nil {
 		badRequest(w, "only vehicle photos can be the cover image")
 		return
 	}

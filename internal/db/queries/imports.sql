@@ -81,6 +81,9 @@ DELETE FROM vehicles WHERE vehicles.user_id = @user_id AND vehicles.id IN (
   AND NOT EXISTS (SELECT 1 FROM reminders x WHERE x.vehicle_id = vehicles.id)
   AND NOT EXISTS (SELECT 1 FROM warranties x WHERE x.vehicle_id = vehicles.id)
   AND NOT EXISTS (SELECT 1 FROM documents x WHERE x.vehicle_id = vehicles.id)
+  AND NOT EXISTS (SELECT 1 FROM tire_sets x WHERE x.vehicle_id = vehicles.id)
+  AND NOT EXISTS (SELECT 1 FROM wheels x WHERE x.vehicle_id = vehicles.id)
+  AND NOT EXISTS (SELECT 1 FROM issues x WHERE x.vehicle_id = vehicles.id)
   AND NOT EXISTS (SELECT 1 FROM attachments x WHERE x.vehicle_id = vehicles.id);
 
 -- name: ArchiveImportedVehicle :exec

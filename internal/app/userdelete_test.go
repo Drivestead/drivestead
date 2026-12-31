@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io/fs"
 	"path/filepath"
@@ -49,6 +50,21 @@ func newDeleteFixture(t *testing.T) *deleteFixture {
 	mustUpload(t, alice, aCar, "receipt", map[string]string{"expense_id": fmt.Sprint(exp)})
 	alice.mustID("POST", v("expense-recurrences", aCar), map[string]any{
 		"category_id": cats.category(t, "Insurance"), "amount_cents": 100, "interval_months": 12, "start_date": "2025-01-01"})
+	issue := alice.mustID("POST", v("issues", aCar), map[string]any{"title": "Rattle", "noticed_on": "2026-01-03"})
+	mustUpload(t, alice, aCar, "photo", map[string]string{"issue_id": fmt.Sprint(issue)})
+	svc := mustNested(t, alice, "POST", v("service", aCar), map[string]any{"service_type_id": custom, "service_date": "2026-01-04",
+		"performed_by": "diy", "odometer": 1200, "fixes_issue_ids": []int64{issue}}, "record")
+	st, b := alice.do("POST", v("tire-sets", aCar), map[string]any{"date": "2026-01-04", "odometer": 1200, "service": map[string]any{"mode": "existing", "id": svc},
+		"tires":      []any{map[string]any{"brand": "Corvane", "size": "205/55R16", "position": "front_left"}},
+		"new_wheels": []any{map[string]any{"brand": "Ardent", "upgrade_id": upg}}})
+	var tiresNow tiresDTO
+	if json.Unmarshal(b, &tiresNow); st != 201 {
+		t.Fatalf("tires: %d %s", st, b)
+	}
+	if st, b := alice.do("POST", v("tread", aCar), map[string]any{"date": "2026-01-04", "odometer": 1200,
+		"tires": []any{map[string]any{"tire_id": tiresNow.Sets[0].Tires[0].ID, "depth_um": 7000}}}); st != 201 {
+		t.Fatalf("tread: %d %s", st, b)
+	}
 	if st, b := alice.importReq("/api/import/commit", "fuelly.csv", fixture(t, "fuelly_us.csv"), map[string]any{"source": "fuelly", "vehicle_id": aCar}); st != 201 {
 		t.Fatalf("import: %d %s", st, b)
 	}
@@ -89,7 +105,7 @@ func (fx *deleteFixture) count(t *testing.T, query string, args ...any) (n int) 
 
 var userTables = []string{"vehicles", "fuel_logs", "service_types", "service_records", "upgrades", "attachments",
 	"reminders", "documents", "document_files", "import_batches", "expense_categories", "expense_recurrences", "expenses",
-	"reports", "report_runs"}
+	"reports", "report_runs", "tire_sets", "wheels", "issues"}
 
 func (fx *deleteFixture) rows(t *testing.T, userID int64) map[string]int {
 	out := map[string]int{}
@@ -142,10 +158,15 @@ func TestDeleteUserWithEveryKindOfData(t *testing.T) {
 	if n := fx.count(t, "SELECT count(*) FROM service_records WHERE id = ? AND created_by IS NULL", fx.carlSvc); n != 1 {
 		t.Errorf("alice's entry on carl's car was not kept")
 	}
+	for _, table := range []string{"tires", "tire_fits", "tire_readings"} {
+		if n := fx.count(t, "SELECT count(*) FROM "+table); n != 0 {
+			t.Errorf("%d rows left in %s", n, table)
+		}
+	}
 	if n := fx.count(t, "SELECT count(*) FROM pragma_foreign_key_check"); n != 0 {
 		t.Errorf("%d foreign key violations", n)
 	}
-	// Alice's files are gone (6 uploads, each with any thumbnail); the
+	// Alice's files are gone (7 uploads, each with any thumbnail); the
 	// receipt on Carl's car stays.
 	if after := fx.files(t); after == 0 || after >= filesBefore {
 		t.Errorf("files: %d before, %d after", filesBefore, after)

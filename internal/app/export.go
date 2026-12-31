@@ -192,6 +192,22 @@ func (s *Server) handleExportCSV(w http.ResponseWriter, r *http.Request) {
 			rows = append(rows, []string{fmtInt(m.ID), fmtInt(m.VehicleID), vname[m.VehicleID], m.Name, covers,
 				x.RecordDate, sp(m.EndDate), ip(m.EndOdometer), sp(m.Notes)})
 		}
+	case "issues":
+		list, err := s.issuesFor(ctx, userID, 0)
+		if err != nil {
+			s.dbErr(w, r, err)
+			return
+		}
+		rows = append(rows, []string{"id", "vehicle_id", "vehicle", "title", "priority", "noticed_on", "odometer", "status",
+			"fixed_on", "fixed_by_service_id", "fixed_by", "notes"})
+		for _, x := range list {
+			status := "open"
+			if x.FixedOn != nil {
+				status = "fixed"
+			}
+			rows = append(rows, []string{fmtInt(x.ID), fmtInt(x.VehicleID), vname[x.VehicleID], x.Title, x.Priority, x.NoticedOn,
+				ip(x.Odometer), status, sp(x.FixedOn), ip(x.ServiceRecordID), x.ServiceName, sp(x.Notes)})
+		}
 	case "tires":
 		if rows, err = s.tireRows(ctx, avs); err != nil {
 			s.dbErr(w, r, err)

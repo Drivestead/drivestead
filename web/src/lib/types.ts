@@ -296,6 +296,23 @@ export interface Reminder {
   access?: AccessLevel;
 }
 
+/** A problem noticed on a vehicle, open until fixed_on is set. */
+export interface Issue extends LoggedBy {
+  id: number;
+  vehicle_id: number;
+  vehicle_name: string;
+  title: string;
+  notes: string | null;
+  priority: "low" | "normal" | "high";
+  noticed_on: string;
+  odometer: number | null;
+  fixed_on: string | null;
+  service_record_id: number | null;
+  service_name: string;
+  service_date: string;
+  files: number;
+}
+
 export interface Attachment extends LoggedBy {
   id: number;
   vehicle_id: number;
@@ -303,6 +320,7 @@ export interface Attachment extends LoggedBy {
   upgrade_id: number | null;
   fuel_log_id: number | null;
   expense_id: number | null;
+  issue_id: number | null;
   kind: "photo" | "receipt";
   mime_type: string;
   original_name: string | null;

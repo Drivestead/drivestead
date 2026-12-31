@@ -83,11 +83,11 @@ func (q *Queries) CoverForVehicles(ctx context.Context, userID int64) ([]CoverFo
 }
 
 const createAttachment = `-- name: CreateAttachment :one
-INSERT INTO attachments (user_id, vehicle_id, service_record_id, upgrade_id, expense_id, fuel_log_id, kind, storage_key,
+INSERT INTO attachments (user_id, vehicle_id, service_record_id, upgrade_id, expense_id, fuel_log_id, issue_id, kind, storage_key,
   mime_type, original_name, size_bytes, sha256, width, height, has_thumb, created_by, created_at)
-VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8,
-  ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17)
-RETURNING id, user_id, vehicle_id, service_record_id, upgrade_id, kind, storage_key, mime_type, original_name, size_bytes, sha256, width, height, has_thumb, is_cover, created_at, created_by, expense_id, fuel_log_id
+VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9,
+  ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18)
+RETURNING id, user_id, vehicle_id, service_record_id, upgrade_id, kind, storage_key, mime_type, original_name, size_bytes, sha256, width, height, has_thumb, is_cover, created_at, created_by, expense_id, fuel_log_id, issue_id
 `
 
 type CreateAttachmentParams struct {
@@ -97,6 +97,7 @@ type CreateAttachmentParams struct {
 	UpgradeID       *int64
 	ExpenseID       *int64
 	FuelLogID       *int64
+	IssueID         *int64
 	Kind            string
 	StorageKey      string
 	MimeType        string
@@ -118,6 +119,7 @@ func (q *Queries) CreateAttachment(ctx context.Context, arg CreateAttachmentPara
 		arg.UpgradeID,
 		arg.ExpenseID,
 		arg.FuelLogID,
+		arg.IssueID,
 		arg.Kind,
 		arg.StorageKey,
 		arg.MimeType,
@@ -151,6 +153,7 @@ func (q *Queries) CreateAttachment(ctx context.Context, arg CreateAttachmentPara
 		&i.CreatedBy,
 		&i.ExpenseID,
 		&i.FuelLogID,
+		&i.IssueID,
 	)
 	return i, err
 }
@@ -173,7 +176,7 @@ func (q *Queries) DeleteAttachment(ctx context.Context, arg DeleteAttachmentPara
 }
 
 const getAttachment = `-- name: GetAttachment :one
-SELECT id, user_id, vehicle_id, service_record_id, upgrade_id, kind, storage_key, mime_type, original_name, size_bytes, sha256, width, height, has_thumb, is_cover, created_at, created_by, expense_id, fuel_log_id FROM attachments WHERE id = ?1 AND user_id = ?2
+SELECT id, user_id, vehicle_id, service_record_id, upgrade_id, kind, storage_key, mime_type, original_name, size_bytes, sha256, width, height, has_thumb, is_cover, created_at, created_by, expense_id, fuel_log_id, issue_id FROM attachments WHERE id = ?1 AND user_id = ?2
 `
 
 type GetAttachmentParams struct {
@@ -204,12 +207,13 @@ func (q *Queries) GetAttachment(ctx context.Context, arg GetAttachmentParams) (A
 		&i.CreatedBy,
 		&i.ExpenseID,
 		&i.FuelLogID,
+		&i.IssueID,
 	)
 	return i, err
 }
 
 const listExpenseAttachments = `-- name: ListExpenseAttachments :many
-SELECT id, user_id, vehicle_id, service_record_id, upgrade_id, kind, storage_key, mime_type, original_name, size_bytes, sha256, width, height, has_thumb, is_cover, created_at, created_by, expense_id, fuel_log_id FROM attachments WHERE expense_id = ?1 AND user_id = ?2 ORDER BY created_at
+SELECT id, user_id, vehicle_id, service_record_id, upgrade_id, kind, storage_key, mime_type, original_name, size_bytes, sha256, width, height, has_thumb, is_cover, created_at, created_by, expense_id, fuel_log_id, issue_id FROM attachments WHERE expense_id = ?1 AND user_id = ?2 ORDER BY created_at
 `
 
 type ListExpenseAttachmentsParams struct {
@@ -246,6 +250,7 @@ func (q *Queries) ListExpenseAttachments(ctx context.Context, arg ListExpenseAtt
 			&i.CreatedBy,
 			&i.ExpenseID,
 			&i.FuelLogID,
+			&i.IssueID,
 		); err != nil {
 			return nil, err
 		}
@@ -261,7 +266,7 @@ func (q *Queries) ListExpenseAttachments(ctx context.Context, arg ListExpenseAtt
 }
 
 const listFuelAttachments = `-- name: ListFuelAttachments :many
-SELECT id, user_id, vehicle_id, service_record_id, upgrade_id, kind, storage_key, mime_type, original_name, size_bytes, sha256, width, height, has_thumb, is_cover, created_at, created_by, expense_id, fuel_log_id FROM attachments WHERE fuel_log_id = ?1 AND user_id = ?2 ORDER BY created_at
+SELECT id, user_id, vehicle_id, service_record_id, upgrade_id, kind, storage_key, mime_type, original_name, size_bytes, sha256, width, height, has_thumb, is_cover, created_at, created_by, expense_id, fuel_log_id, issue_id FROM attachments WHERE fuel_log_id = ?1 AND user_id = ?2 ORDER BY created_at
 `
 
 type ListFuelAttachmentsParams struct {
@@ -298,6 +303,7 @@ func (q *Queries) ListFuelAttachments(ctx context.Context, arg ListFuelAttachmen
 			&i.CreatedBy,
 			&i.ExpenseID,
 			&i.FuelLogID,
+			&i.IssueID,
 		); err != nil {
 			return nil, err
 		}
@@ -313,7 +319,7 @@ func (q *Queries) ListFuelAttachments(ctx context.Context, arg ListFuelAttachmen
 }
 
 const listServiceAttachments = `-- name: ListServiceAttachments :many
-SELECT id, user_id, vehicle_id, service_record_id, upgrade_id, kind, storage_key, mime_type, original_name, size_bytes, sha256, width, height, has_thumb, is_cover, created_at, created_by, expense_id, fuel_log_id FROM attachments WHERE service_record_id = ?1 AND user_id = ?2 ORDER BY created_at
+SELECT id, user_id, vehicle_id, service_record_id, upgrade_id, kind, storage_key, mime_type, original_name, size_bytes, sha256, width, height, has_thumb, is_cover, created_at, created_by, expense_id, fuel_log_id, issue_id FROM attachments WHERE service_record_id = ?1 AND user_id = ?2 ORDER BY created_at
 `
 
 type ListServiceAttachmentsParams struct {
@@ -350,6 +356,7 @@ func (q *Queries) ListServiceAttachments(ctx context.Context, arg ListServiceAtt
 			&i.CreatedBy,
 			&i.ExpenseID,
 			&i.FuelLogID,
+			&i.IssueID,
 		); err != nil {
 			return nil, err
 		}
@@ -365,7 +372,7 @@ func (q *Queries) ListServiceAttachments(ctx context.Context, arg ListServiceAtt
 }
 
 const listUpgradeAttachments = `-- name: ListUpgradeAttachments :many
-SELECT id, user_id, vehicle_id, service_record_id, upgrade_id, kind, storage_key, mime_type, original_name, size_bytes, sha256, width, height, has_thumb, is_cover, created_at, created_by, expense_id, fuel_log_id FROM attachments WHERE upgrade_id = ?1 AND user_id = ?2 ORDER BY created_at
+SELECT id, user_id, vehicle_id, service_record_id, upgrade_id, kind, storage_key, mime_type, original_name, size_bytes, sha256, width, height, has_thumb, is_cover, created_at, created_by, expense_id, fuel_log_id, issue_id FROM attachments WHERE upgrade_id = ?1 AND user_id = ?2 ORDER BY created_at
 `
 
 type ListUpgradeAttachmentsParams struct {
@@ -402,6 +409,7 @@ func (q *Queries) ListUpgradeAttachments(ctx context.Context, arg ListUpgradeAtt
 			&i.CreatedBy,
 			&i.ExpenseID,
 			&i.FuelLogID,
+			&i.IssueID,
 		); err != nil {
 			return nil, err
 		}
@@ -417,7 +425,7 @@ func (q *Queries) ListUpgradeAttachments(ctx context.Context, arg ListUpgradeAtt
 }
 
 const listVehicleAttachments = `-- name: ListVehicleAttachments :many
-SELECT id, user_id, vehicle_id, service_record_id, upgrade_id, kind, storage_key, mime_type, original_name, size_bytes, sha256, width, height, has_thumb, is_cover, created_at, created_by, expense_id, fuel_log_id FROM attachments
+SELECT id, user_id, vehicle_id, service_record_id, upgrade_id, kind, storage_key, mime_type, original_name, size_bytes, sha256, width, height, has_thumb, is_cover, created_at, created_by, expense_id, fuel_log_id, issue_id FROM attachments
 WHERE vehicle_id = ?1 AND user_id = ?2
 ORDER BY is_cover DESC, created_at DESC
 `
@@ -456,6 +464,7 @@ func (q *Queries) ListVehicleAttachments(ctx context.Context, arg ListVehicleAtt
 			&i.CreatedBy,
 			&i.ExpenseID,
 			&i.FuelLogID,
+			&i.IssueID,
 		); err != nil {
 			return nil, err
 		}
@@ -514,7 +523,7 @@ func (q *Queries) ListVehicleFuelReceipts(ctx context.Context, arg ListVehicleFu
 const setCover = `-- name: SetCover :execrows
 UPDATE attachments SET is_cover = 1
 WHERE id = ?1 AND user_id = ?2 AND kind = 'photo'
-  AND service_record_id IS NULL AND upgrade_id IS NULL AND expense_id IS NULL AND fuel_log_id IS NULL
+  AND service_record_id IS NULL AND upgrade_id IS NULL AND expense_id IS NULL AND fuel_log_id IS NULL AND issue_id IS NULL
 `
 
 type SetCoverParams struct {

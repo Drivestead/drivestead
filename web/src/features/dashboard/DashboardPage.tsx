@@ -2,10 +2,10 @@ import { PageTitle } from "@/components/ui/page-title";
 import * as React from "react";
 import { Link } from "react-router";
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { BarChart3, CalendarClock, Car, FileClock } from "lucide-react";
+import { BarChart3, CalendarClock, Car, FileClock, TriangleAlert } from "lucide-react";
 import { APP_NAME } from "@/lib/brand";
-import { useDashboard, useDocuments, useReminders, useVehicles } from "@/lib/queries";
-import { economyLabel, moneyAmount, moneyTick, num, vehicleTitle } from "@/lib/format";
+import { useDashboard, useDocuments, useIssues, useReminders, useVehicles } from "@/lib/queries";
+import { civilDate, economyLabel, moneyAmount, moneyTick, num, vehicleTitle } from "@/lib/format";
 import { useShown } from "@/lib/features";
 import { cn } from "@/lib/utils";
 import type { Dashboard, Reminder } from "@/lib/types";
@@ -84,6 +84,7 @@ function Attention({ reminders: due }: { reminders: Reminder[] }) {
   const vehicles = useVehicles();
   const reminders = useReminders();
   const documents = useDocuments();
+  const issues = useIssues();
   const shown = useShown();
   const active = new Set(vehicles.data?.filter((v) => !v.archived).map((v) => v.id));
   // Archived vehicles never have a next service here. The rest of theirs goes too, for those who asked.
@@ -96,14 +97,17 @@ function Attention({ reminders: due }: { reminders: Reminder[] }) {
     .filter((x) => x.status !== "ok" && inSight(x))
     .sort((a, b) => rank[a.status] - rank[b.status] || (a.days_remaining ?? 0) - (b.days_remaining ?? 0))
     .slice(0, 5);
-  if (!next && !others.length && !expiring.length) return null;
+  // Only what was marked as pressing: the rest is on the vehicle.
+  const pressing = (shown("issues") && issues.data ? issues.data : []).filter((x) => !x.fixed_on && x.priority === "high" && inSight(x)).slice(0, 5);
+  if (!next && !others.length && !expiring.length && !pressing.length) return null;
   const service = !!next || others.length > 0;
-  // One box alone takes the whole width.
-  const wide = service && expiring.length > 0 ? undefined : "lg:col-span-full";
+  // Two to a row, and the last of an odd number takes the whole width.
+  const boxes = [service, expiring.length > 0, pressing.length > 0];
+  const wide = (i: number) => (boxes.filter(Boolean).length % 2 && !boxes.slice(i + 1).some(Boolean) ? "lg:col-span-full" : undefined);
   return (
     <>
       {service && (
-        <TitledBox title={next ? "Next service" : "Service needed"} icon={CalendarClock} className={wide}
+        <TitledBox title={next ? "Next service" : "Service needed"} icon={CalendarClock} className={wide(0)}
           aside={<Link to="/service" className="inline-flex min-h-11 items-center text-sm font-medium underline underline-offset-4">View all</Link>}>
           {next && (
             <Link to={`/vehicles/${next.vehicle_id}?tab=${next.kind ?? "schedule"}`} className={cn(panelLink, "grid gap-2")}>
@@ -129,7 +133,7 @@ function Attention({ reminders: due }: { reminders: Reminder[] }) {
         </TitledBox>
       )}
       {expiring.length > 0 && (
-        <TitledBox title="Documents expiring" icon={FileClock} className={wide}>
+        <TitledBox title="Documents expiring" icon={FileClock} className={wide(1)}>
           {expiring.map((x) => (
             <Link key={x.id} to={`/vehicles/${x.vehicle_id}?tab=documents`} className={cn(panelLink, "flex flex-wrap items-center justify-between gap-x-3 gap-y-1")}>
               <span className="flex min-w-0 flex-1 basis-32 items-center gap-2">
@@ -140,6 +144,16 @@ function Attention({ reminders: due }: { reminders: Reminder[] }) {
                 </span>
               </span>
               <ExpiryBadge status={x.status} days={x.days_remaining} expires={x.expires_on} />
+            </Link>
+          ))}
+        </TitledBox>
+      )}
+      {pressing.length > 0 && (
+        <TitledBox title="Open issues" note="High priority" icon={TriangleAlert} className={wide(2)}>
+          {pressing.map((x) => (
+            <Link key={x.id} to={`/vehicles/${x.vehicle_id}?tab=issues`} className={cn(panelLink, "block")}>
+              <span className="block font-medium wrap-anywhere">{x.title}</span>
+              <span className="block text-sm text-muted-foreground">{x.vehicle_name}, noticed {civilDate(x.noticed_on)}</span>
             </Link>
           ))}
         </TitledBox>

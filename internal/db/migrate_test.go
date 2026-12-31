@@ -6,6 +6,7 @@ import (
 	"io"
 	"log/slog"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -201,5 +202,69 @@ func TestTrustedDevicesMigrationOutOfOrder(t *testing.T) {
 	mustExec(`DELETE FROM trusted_devices WHERE id = 1`)
 	if count(`SELECT count(*) FROM sessions`) != 1 {
 		t.Fatal("revoking a device did not end its session")
+	}
+}
+
+// From the last version without tires and issues: every existing row stays as
+// it was, and the new column on attachments is empty.
+func TestMigrations0029And0030KeepData(t *testing.T) {
+	ctx := context.Background()
+	d, err := Open(ctx, filepath.Join(t.TempDir(), "vet.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	p, err := provider(d.Write)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.UpTo(ctx, 28); err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []string{
+		`INSERT INTO users (id, username, password_hash, created_at, updated_at) VALUES (1, 'alice', '!', 1, 1)`,
+		`INSERT INTO vehicles (id, user_id, make, model, created_at, updated_at) VALUES (1, 1, 'Honda', 'Fit', 1, 1), (2, 1, 'Ford', 'Van', 1, 1)`,
+		`INSERT INTO service_types (id, user_id, name) VALUES (100, 1, 'Tire rotation')`,
+		`INSERT INTO service_records (id, user_id, vehicle_id, service_type_id, service_date, performed_by, cost_cents, created_at, updated_at)
+		 VALUES (1, 1, 1, 100, '2026-01-01', 'shop', 500, 1, 1)`,
+		`INSERT INTO attachments (id, user_id, vehicle_id, kind, storage_key, mime_type, size_bytes, sha256, is_cover, created_at)
+		 VALUES (1, 1, 1, 'photo', '0123456789abcdef0123456789abcdef', 'image/jpeg', 10, 'x', 1, 1)`,
+		`INSERT INTO attachments (id, user_id, vehicle_id, service_record_id, kind, storage_key, mime_type, size_bytes, sha256, created_at)
+		 VALUES (2, 1, 1, 1, 'receipt', 'fedcba9876543210fedcba9876543210', 'image/jpeg', 10, 'y', 1)`,
+	} {
+		if _, err := d.Write.ExecContext(ctx, q); err != nil {
+			t.Fatalf("%s: %v", q, err)
+		}
+	}
+	tables := map[string]string{ // the columns each table had at 28
+		"users": "", "vehicles": "", "service_types": "", "service_records": "", "attachments": "",
+	}
+	dump := func(table string) (out string) {
+		t.Helper()
+		if err := d.Write.QueryRowContext(ctx, "SELECT group_concat(quote("+strings.ReplaceAll(tables[table], ",", ")||'|'||quote(")+"), char(10)) FROM "+table).Scan(&out); err != nil {
+			t.Fatal(table, err)
+		}
+		return out
+	}
+	before := map[string]string{}
+	for table := range tables {
+		var cols string
+		if err := d.Write.QueryRowContext(ctx, "SELECT group_concat(name) FROM pragma_table_info(?)", table).Scan(&cols); err != nil {
+			t.Fatal(err)
+		}
+		tables[table] = cols
+		before[table] = dump(table)
+	}
+	if err := d.Migrate(ctx, slog.New(slog.NewTextHandler(io.Discard, nil))); err != nil {
+		t.Fatal(err)
+	}
+	for table, was := range before {
+		if now := dump(table); now != was || was == "" {
+			t.Errorf("%s changed:\n%s\nwas\n%s", table, now, was)
+		}
+	}
+	var n int
+	if err := d.Read.QueryRowContext(ctx, `SELECT (SELECT count(*) FROM attachments WHERE issue_id IS NOT NULL) + (SELECT count(*) FROM pragma_foreign_key_check)`).Scan(&n); err != nil || n != 0 {
+		t.Errorf("new links or broken keys: %d %v", n, err)
 	}
 }

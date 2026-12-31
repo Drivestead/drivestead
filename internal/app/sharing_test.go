@@ -305,7 +305,35 @@ func TestVehicleSharingMatrix(t *testing.T) {
 	}
 	wheelBody := static(map[string]any{"brand": "Ardent"})
 
+	issueUpd := static(map[string]any{"title": "Rattle", "noticed_on": "2026-02-02"})
+	newIssue := func(actor string, car int64) int64 {
+		return fx.c[actor].mustID("POST", p("/api/vehicles/%d/issues", car), issueUpd("", 0))
+	}
+	issueO, issueL, issueB := newIssue("owner", A), newIssue("logger", A), newIssue("owner", B)
+	issuePhotoO := mustUpload(t, fx.c["owner"], A, "photo", map[string]string{"issue_id": fmt.Sprint(issueO)})
+	issuePhotoB := mustUpload(t, fx.c["owner"], B, "photo", map[string]string{"issue_id": fmt.Sprint(issueB)})
+
 	rows := []matrixRow{
+		{"GET", "/api/vehicles/{id}/timeline", p("/api/vehicles/%d/timeline", A), nil, nil, st(200, 200, 200, 404, 404, 404, 200, 200)},
+		{"GET", "/api/vehicles/{id}/timeline", p("/api/vehicles/%d/timeline", B), nil, nil, st(200, 404, 404, 404, 404, 404, 404, 404)},
+		{"GET", "/api/vehicles/{id}/issues", p("/api/vehicles/%d/issues", A), nil, nil, st(200, 200, 200, 404, 404, 404, 200, 200)},
+		{"GET", "/api/vehicles/{id}/issues", p("/api/vehicles/%d/issues", B), nil, nil, st(200, 404, 404, 404, 404, 404, 404, 404)},
+		{"POST", "/api/vehicles/{id}/issues", p("/api/vehicles/%d/issues", A), issueUpd, nil, st(201, 201, 403, 404, 404, 404, 403, 201)},
+		{"POST", "/api/vehicles/{id}/issues", p("/api/vehicles/%d/issues", B), issueUpd, nil, st(201, 404, 404, 404, 404, 404, 403, 404)},
+		{"PUT", "/api/issues/{id}", p("/api/issues/%d", issueO), issueUpd, nil, st(200, 403, 403, 404, 404, 404, 403, 403)},
+		{"PUT", "/api/issues/{id}", p("/api/issues/%d", issueL), issueUpd, nil, st(200, 200, 403, 404, 404, 404, 403, 200)},
+		{"PUT", "/api/issues/{id}", p("/api/issues/%d", issueB), issueUpd, nil, st(200, 404, 404, 404, 404, 404, 403, 404)},
+		{"POST", "/api/vehicles/{id}/attachments", p("/api/vehicles/%d/attachments", A), nil,
+			map[string]string{"kind": "photo", "issue_id": fmt.Sprint(issueL)}, st(201, 201, 403, 404, 404, 404, 403, 201)},
+		{"POST", "/api/vehicles/{id}/attachments", p("/api/vehicles/%d/attachments", A), nil,
+			map[string]string{"kind": "photo", "issue_id": fmt.Sprint(issueO)}, st(201, 403, 403, 404, 404, 404, 403, 403)},
+		{"POST", "/api/vehicles/{id}/attachments", p("/api/vehicles/%d/attachments", A), nil,
+			map[string]string{"kind": "photo", "issue_id": fmt.Sprint(issueB)}, st(404, 404, 403, 404, 404, 404, 403, 404)},
+		{"GET", "/api/attachments/{id}/file", p("/api/attachments/%d/file", issuePhotoO), nil, nil, st(200, 200, 200, 404, 404, 404, 200, 200)},
+		{"GET", "/api/attachments/{id}/file", p("/api/attachments/%d/file", issuePhotoB), nil, nil, st(200, 404, 404, 404, 404, 404, 404, 404)},
+		{"DELETE", "/api/attachments/{id}", p("/api/attachments/%d", issuePhotoO), nil, nil, st(skip, 403, 403, 404, 404, 404, 403, 403)},
+		{"DELETE", "/api/issues/{id}", p("/api/issues/%d", issueO), nil, nil, st(skip, 403, 403, 404, 404, 404, 403, 403)},
+		{"DELETE", "/api/issues/{id}", p("/api/issues/%d", issueB), nil, nil, st(skip, 404, 404, 404, 404, 404, 403, 404)},
 		{"GET", "/api/vehicles/{id}/tires", p("/api/vehicles/%d/tires", A), nil, nil, st(200, 200, 200, 404, 404, 404, 200, 200)},
 		{"GET", "/api/vehicles/{id}/tires", p("/api/vehicles/%d/tires", B), nil, nil, st(200, 404, 404, 404, 404, 404, 404, 404)},
 		{"GET", "/api/tires/schedule", p("/api/tires/schedule?vehicle_id=%d", A), nil, nil, st(200, 200, 200, 404, 404, 404, 200, 200)},
@@ -515,6 +543,7 @@ func TestVehicleSharingMatrix(t *testing.T) {
 		"GET /api/me":                      "identity only",
 		"GET /api/search":                  "TestSearch",
 		"GET /api/warranties":              "TestVehicleSharingLists",
+		"GET /api/issues":                  "TestVehicleSharingLists",
 		"GET /api/vehicles":                "TestVehicleSharingLists",
 		"POST /api/vehicles":               "creates the caller's own vehicle",
 		"GET /api/fuel/defaults":           "TestVehicleSharingLists",
@@ -572,7 +601,8 @@ func TestVehicleSharingLists(t *testing.T) {
 	fx := newShareFixture(t)
 	lists := []string{"/api/vehicles", "/api/dashboard", "/api/reminders", "/api/documents", "/api/fuel/defaults",
 		"/api/export/vehicles", "/api/export/fuel", "/api/export/service", "/api/export/upgrades", "/api/export/expenses", "/api/export/reminders",
-		"/api/warranties", "/api/export/warranties", "/api/tires/schedule", "/api/export/tires", "/api/export/tread"}
+		"/api/warranties", "/api/export/warranties", "/api/tires/schedule", "/api/export/tires", "/api/export/tread",
+		"/api/issues", "/api/export/issues"}
 	secrets := []string{"Secret", "1234567", "12345.67", "2020-01-02"}
 	owner := fx.c["owner"]
 	cats := owner.expenses(fx.carA)
@@ -585,6 +615,8 @@ func TestVehicleSharingLists(t *testing.T) {
 	}
 	owner.mustID("POST", fmt.Sprintf("/api/vehicles/%d/warranties", fx.carA), map[string]any{"name": "Powertrain", "end_date": "2030-01-01"})
 	owner.mustID("POST", fmt.Sprintf("/api/vehicles/%d/warranties", fx.carB), map[string]any{"name": "SecretWarranty", "end_date": "2030-01-01"})
+	owner.mustID("POST", fmt.Sprintf("/api/vehicles/%d/issues", fx.carA), map[string]any{"title": "Rattle", "noticed_on": "2026-01-01"})
+	owner.mustID("POST", fmt.Sprintf("/api/vehicles/%d/issues", fx.carB), map[string]any{"title": "SecretIssue", "noticed_on": "2026-01-01"})
 	for _, car := range []struct {
 		id    int64
 		brand string

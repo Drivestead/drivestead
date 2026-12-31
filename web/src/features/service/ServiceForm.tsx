@@ -3,7 +3,8 @@ import { useFieldArray, useForm } from "react-hook-form";
 import { useQueryClient } from "@tanstack/react-query";
 import { Plus, Trash2 } from "lucide-react";
 import { applyFieldErrors, post, put } from "@/lib/api";
-import { useServiceTypes, dataKeys } from "@/lib/queries";
+import { useIssues, useServiceTypes, dataKeys } from "@/lib/queries";
+import { useShown } from "@/lib/features";
 import { centsToInput, todayISO } from "@/lib/format";
 import { serviceBody } from "@/lib/payloads";
 import type { ServiceRecord } from "@/lib/types";
@@ -15,15 +16,15 @@ import { ErrorBox, Field } from "@/components/ui/misc";
 type PartRow = { name: string; brand: string; part_number: string; quantity: string; unit_cost: string };
 type Values = {
   service_type_id: string; service_date: string; odometer: string; performed_by: "diy" | "shop";
-  shop_name: string; cost: string; notes: string; parts: PartRow[]; complete_reminders: boolean; new_type: string;
+  shop_name: string; cost: string; notes: string; parts: PartRow[]; complete_reminders: boolean; new_type: string; fixes: string[];
 };
 
 /**
  * Service records use the vehicle owner's service types. On a vehicle shared
  * with the caller (isOwner false) they pick from the owner's list and can't
- * add new types.
+ * add new types. A new record can close open issues; fixes is one to start with.
  */
-export function ServiceForm({ vehicleId, record, onSaved, defaultTypeId, isOwner = true }: { vehicleId: number; record?: ServiceRecord; onSaved: () => void; defaultTypeId?: number; isOwner?: boolean }) {
+export function ServiceForm({ vehicleId, record, onSaved, defaultTypeId, fixes, isOwner = true }: { vehicleId: number; record?: ServiceRecord; onSaved: () => void; defaultTypeId?: number; fixes?: number; isOwner?: boolean }) {
   const qc = useQueryClient();
   const types = useServiceTypes(vehicleId);
   const [err, setErr] = React.useState<string | null>(null);
@@ -39,11 +40,16 @@ export function ServiceForm({ vehicleId, record, onSaved, defaultTypeId, isOwner
       parts: record?.parts.map((p) => ({ name: p.name, brand: p.brand ?? "", part_number: p.part_number ?? "", quantity: String(p.quantity), unit_cost: centsToInput(p.unit_cost_cents) })) ?? [],
       complete_reminders: true,
       new_type: "",
+      fixes: fixes ? [String(fixes)] : [],
     },
   });
   const parts = useFieldArray({ control, name: "parts" });
   const performedBy = watch("performed_by");
   const typeId = watch("service_type_id");
+
+  // Only issues known by the day of the service, and that the caller may change.
+  const issues = useIssues(vehicleId), shown = useShown(), date = watch("service_date"), ticked = watch("fixes");
+  const open = record || !shown("issues") ? [] : (issues.data ?? []).filter((x) => !x.fixed_on && x.can_edit && x.noticed_on <= date);
 
   const submit = handleSubmit(async (v) => {
     setErr(null);
@@ -63,7 +69,8 @@ export function ServiceForm({ vehicleId, record, onSaved, defaultTypeId, isOwner
       const { body } = serviceBody(v, stId);
       if (record) await put(`api/service/${record.id}`, body);
       else {
-        const res = await post<{ skipped_reminders: { title: string }[] | null }>(`api/vehicles/${vehicleId}/service`, body);
+        const res = await post<{ skipped_reminders: { title: string }[] | null }>(`api/vehicles/${vehicleId}/service`,
+          { ...body, fixes_issue_ids: open.filter((x) => ticked.includes(String(x.id))).map((x) => x.id) });
         const left = res.skipped_reminders?.map((r) => `"${r.title}"`).join(", ");
         if (left) window.alert(`Saved. This record is older than the current schedule for ${left}, so the schedule was not changed. If it should count, use "Mark as done".`);
       }
@@ -120,6 +127,12 @@ export function ServiceForm({ vehicleId, record, onSaved, defaultTypeId, isOwner
 
       <Field label="Notes" htmlFor="notes"><Textarea id="notes" {...register("notes")} /></Field>
       {!record && <Checkbox label="Mark matching scheduled services as done (and schedule the next one)" {...register("complete_reminders")} />}
+      {open.length > 0 && (
+        <fieldset className="grid gap-1">
+          <legend className="mb-1 text-sm font-medium">Issues this fixed</legend>
+          {open.map((x) => <Checkbox key={x.id} label={x.title} value={x.id} {...register("fixes")} />)}
+        </fieldset>
+      )}
       <SubmitErrors errors={e} />
       <Button type="submit" disabled={formState.isSubmitting}>{record ? "Save service" : "Log service"}</Button>
     </form>

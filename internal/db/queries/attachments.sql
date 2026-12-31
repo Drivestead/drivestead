@@ -1,7 +1,7 @@
 -- name: CreateAttachment :one
-INSERT INTO attachments (user_id, vehicle_id, service_record_id, upgrade_id, expense_id, fuel_log_id, kind, storage_key,
+INSERT INTO attachments (user_id, vehicle_id, service_record_id, upgrade_id, expense_id, fuel_log_id, issue_id, kind, storage_key,
   mime_type, original_name, size_bytes, sha256, width, height, has_thumb, created_by, created_at)
-VALUES (@user_id, @vehicle_id, @service_record_id, @upgrade_id, @expense_id, @fuel_log_id, @kind, @storage_key,
+VALUES (@user_id, @vehicle_id, @service_record_id, @upgrade_id, @expense_id, @fuel_log_id, @issue_id, @kind, @storage_key,
   @mime_type, @original_name, @size_bytes, @sha256, @width, @height, @has_thumb, @created_by, @now)
 RETURNING *;
 
@@ -40,7 +40,7 @@ UPDATE attachments SET is_cover = 0 WHERE vehicle_id = @vehicle_id AND user_id =
 -- name: SetCover :execrows
 UPDATE attachments SET is_cover = 1
 WHERE id = @id AND user_id = @user_id AND kind = 'photo'
-  AND service_record_id IS NULL AND upgrade_id IS NULL AND expense_id IS NULL AND fuel_log_id IS NULL;
+  AND service_record_id IS NULL AND upgrade_id IS NULL AND expense_id IS NULL AND fuel_log_id IS NULL AND issue_id IS NULL;
 
 -- name: CoverForVehicles :many
 SELECT id, vehicle_id FROM attachments WHERE user_id = ? AND is_cover = 1;

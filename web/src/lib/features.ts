@@ -7,7 +7,7 @@ import { useMe } from "@/features/auth/auth";
  * the line about replacing tires leaves the schedule and its alerts stop. Keep the names in step with
  * internal/app/features.go.
  */
-export type Feature = "insights" | "reports" | "upgrades" | "expenses" | "warranties" | "documents" | "photos" | "tires";
+export type Feature = "insights" | "reports" | "upgrades" | "expenses" | "warranties" | "documents" | "photos" | "tires" | "issues" | "timeline";
 
 export const FEATURES: { name: Feature; label: string; where: string }[] = [
   { name: "insights", label: "Insights", where: "The page with the year in review and fuel prices." },
@@ -17,6 +17,8 @@ export const FEATURES: { name: Feature; label: string; where: string }[] = [
   { name: "warranties", label: "Warranties", where: "The tabs on each vehicle and on Service, and the buttons on service records and upgrades." },
   { name: "documents", label: "Documents", where: "The tab on each vehicle, and Documents expiring on Home. Expiry alerts are still sent." },
   { name: "photos", label: "Photos", where: "The tab on each vehicle. The cover photo stays." },
+  { name: "issues", label: "Issues", where: "The tab on each vehicle, the box on its overview, high priority issues on Home, and the list when you log a service." },
+  { name: "timeline", label: "Timeline", where: "The tab on Insights and the link on each vehicle. While Insights is hidden, the timeline has a place in the menu instead." },
   { name: "tires", label: "Tires", where: "The tab on each vehicle, the box on its overview, and the line about replacing tires in the schedule with its alerts. Tire rotations stay." },
 ];
 

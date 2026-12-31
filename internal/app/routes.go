@@ -184,6 +184,12 @@ func (s *Server) routes(mux *http.ServeMux) {
 	mux.HandleFunc("PUT /api/warranties/{id}", user(s.handleUpdateWarranty))
 	mux.HandleFunc("DELETE /api/warranties/{id}", user(s.handleDeleteWarranty))
 
+	mux.HandleFunc("GET /api/issues", user(s.handleListIssues))
+	mux.HandleFunc("GET /api/vehicles/{id}/issues", user(s.handleListIssues))
+	mux.HandleFunc("POST /api/vehicles/{id}/issues", user(s.handleCreateIssue))
+	mux.HandleFunc("PUT /api/issues/{id}", user(s.handleUpdateIssue))
+	mux.HandleFunc("DELETE /api/issues/{id}", user(s.handleDeleteIssue))
+	mux.HandleFunc("GET /api/vehicles/{id}/timeline", user(s.handleTimeline))
 	mux.HandleFunc("GET /api/tires/schedule", user(s.handleTireSchedule))
 	mux.HandleFunc("GET /api/vehicles/{id}/tires", user(s.handleGetTires))
 	mux.HandleFunc("POST /api/vehicles/{id}/tire-sets", user(s.handleCreateTireSet))

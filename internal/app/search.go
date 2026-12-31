@@ -25,7 +25,7 @@ const (
 )
 
 type searchResult struct {
-	Type        string `json:"type"` // vehicle | service | upgrade | expense | fuel | reminder | warranty | document
+	Type        string `json:"type"` // vehicle | service | upgrade | expense | fuel | reminder | warranty | document | issue
 	ID          int64  `json:"id"`
 	VehicleID   int64  `json:"vehicle_id"`
 	VehicleName string `json:"vehicle_name"`
@@ -212,6 +212,15 @@ func (s *Server) search(r *http.Request, q *searcher) error {
 		m := x.Warranty
 		q.add(searchResult{Type: "warranty", ID: m.ID, VehicleID: m.VehicleID, Title: m.Name, Date: sp(m.EndDate)},
 			"warranty", x.RecordName, sp(m.Notes))
+	}
+
+	issues, err := s.db.R.ListAccessibleIssues(ctx, userID)
+	if err != nil {
+		return err
+	}
+	for _, x := range issues {
+		q.add(searchResult{Type: "issue", ID: x.Issue.ID, VehicleID: x.Issue.VehicleID, Title: x.Issue.Title, Date: x.Issue.NoticedOn},
+			"issue", sp(x.Issue.Notes))
 	}
 
 	for _, av := range vehicles {
