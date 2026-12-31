@@ -146,21 +146,25 @@ func (n economyNotice) summary() string {
 
 // economyNotices picks the owner's unsent alerts that still hold. Those that
 // no longer do (recovered, switched off, archived or too old) are settled here.
-func (s *Server) economyNotices(ctx context.Context, u store.User, rows []store.ListOwedEconomyAlertsRow) ([]economyNotice, error) {
+func (s *Server) economyNotices(ctx context.Context, u store.User, rows []store.ListOwedEconomyAlertsRow) []economyNotice {
 	var out []economyNotice
+	// One vehicle that can't be read must not hold back the owner's others.
+	failed := func(id int64, err error) { s.log.Error("fuel economy drop: check", "vehicle_id", id, "err", err) }
 	for _, row := range rows {
 		v, err := s.db.R.GetVehicle(ctx, store.GetVehicleParams{ID: row.VehicleID, UserID: u.ID})
 		if err != nil {
-			return nil, err
+			failed(row.VehicleID, err)
+			continue
 		}
 		var drop *dropDTO
 		if s.now().Sub(time.Unix(row.RaisedAt, 0)) <= dropSendFor {
 			segs, err := s.vehicleSegments(ctx, v)
-			if err != nil {
-				return nil, err
+			if err == nil {
+				drop, err = s.economyDrop(ctx, u, v, segs)
 			}
-			if drop, err = s.economyDrop(ctx, u, v, segs); err != nil {
-				return nil, err
+			if err != nil {
+				failed(v.ID, err)
+				continue
 			}
 			if drop != nil && drop.Percent < int(u.EconomyAlertPct) {
 				continue // between recovery and the threshold: wait and see
@@ -173,7 +177,7 @@ func (s *Server) economyNotices(ctx context.Context, u store.User, rows []store.
 		out = append(out, economyNotice{channels: channels{push: row.PushOwed == 1, email: row.EmailOwed == 1},
 			vehicleID: v.ID, name: vehicleName(v), drop: drop})
 	}
-	return out, nil
+	return out
 }
 
 // markEconomyNotified records which channels are still owed.

@@ -1,3 +1,4 @@
+import { PageTitle } from "@/components/ui/page-title";
 import * as React from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -7,7 +8,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { applyFieldErrors, post } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
 import { ErrorBox, Field, Loading } from "@/components/ui/misc";
 import { useAuthConfig } from "./auth";
 import { AuthLayout } from "./LoginPage";
@@ -50,7 +51,7 @@ export function SetupPage() {
     <AuthLayout>
       <Card className="border-0">
         <CardHeader>
-          <CardTitle className="text-2xl">Create the admin account</CardTitle>
+          <PageTitle className="text-2xl font-semibold leading-tight">Create the admin account</PageTitle>
           <CardDescription>
             This is a new installation. The setup token is printed once in the container log
             (<code className="text-xs">docker logs vet</code>, line “FIRST-RUN SETUP”).

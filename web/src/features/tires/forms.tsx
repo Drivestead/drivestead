@@ -51,7 +51,12 @@ const LABELS: Record<string, string> = {
   price_cents: "Price", odometer: "Odometer", date: "Date", cost_cents: "Cost", shop_name: "Shop", wheel_brand: "Wheels", wheel_size: "Wheel size",
   wheel_offset: "Wheel offset", name: "Name", positions: "Positions", tires: "Tires", depth: "Tread", service: "Service", upgrade_id: "Upgrade", wheel_id: "Wheels",
 };
-const summary = (e: Errors) => Object.entries(e).map(([k, m]) => `${LABELS[k] ?? k}: ${m}`).join(". ");
+/** These have no field to show their message at. */
+const ELSEWHERE = new Set(["positions", "position", "tires", "set_id", "depth", "kind", "off", "wheel_id", "upgrade_id", "new_wheels"]);
+const summary = (e: Errors) => {
+  const [there, here] = [Object.keys(e).filter((k) => !ELSEWHERE.has(k)), Object.keys(e).filter((k) => ELSEWHERE.has(k))];
+  return [there.length > 0 && `Not saved yet. Check: ${there.map((k) => LABELS[k] ?? k).join(", ")}`, ...here.map((k) => `${LABELS[k] ?? k}: ${e[k]}`)].filter(Boolean).join(". ");
+};
 
 function useWhen(t: Tires) {
   const [date, setDate] = React.useState(todayISO());

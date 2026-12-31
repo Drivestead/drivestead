@@ -1,3 +1,4 @@
+import { PageTitle } from "@/components/ui/page-title";
 import * as React from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
@@ -153,7 +154,7 @@ export function VehicleDetailPage() {
           {/* The buttons sit beside the name, and wrap under it only when the text is enlarged. */}
           <div className="flex flex-wrap items-center gap-3 md:gap-x-10">
             <div className="min-w-0 flex-[1_1_8.5rem] md:flex-[0_1_auto]">
-              <h1 className="text-[1.625rem] font-semibold leading-[1.1] wrap-anywhere md:text-5xl">{`${v.make} ${v.model}`.trim() || vehicleTitle(v)}</h1>
+              <PageTitle className="text-[1.625rem] font-semibold leading-[1.1] wrap-anywhere md:text-5xl" detail={TABS.find((x) => x.value === tab)?.label}>{`${v.make} ${v.model}`.trim() || vehicleTitle(v)}</PageTitle>
               <p className="mt-1 text-muted-foreground tabular-nums md:text-lg">
                 {[
                   [v.year, v.trim].filter(Boolean).join(" "),
@@ -207,6 +208,8 @@ export function VehicleDetailPage() {
       )}
       <ErrorBox error={err} />
       {feature && <HiddenNote feature={feature.name} />}
+      {/* The open tab is the heading the records below belong to. */}
+      {tab !== "overview" && <h2 className="sr-only">{TABS.find((t) => t.value === tab)?.label}</h2>}
       {tab === "overview" && <Overview v={v} onTab={setTab} />}
       {tab === "fuel" && <FuelTab v={v} />}
       {tab === "service" && <ServiceTab v={v} />}

@@ -3,6 +3,7 @@
 // The CSRF token comes from /api/auth/me and is sent on every unsafe request.
 
 import { setReachable } from "./connection";
+import { sentence } from "./messages";
 
 let csrfToken = "";
 
@@ -184,7 +185,8 @@ async function request<T>(path: string, opts: Opts): Promise<T> {
   if (changes && data === null && (res.status === 502 || res.status === 504)) throw maybeSaved(res.status);
   if (!res.ok) {
     const msg = data?.error ?? `Request failed (${res.status})`;
-    throw new ApiError(res.status, msg, data?.fields ?? {}, data?.code ?? "", data ?? {});
+    const fields = Object.fromEntries(Object.entries((data?.fields ?? {}) as Record<string, string>).map(([k, v]) => [k, sentence(v)]));
+    throw new ApiError(res.status, sentence(msg), fields, data?.code ?? "", data ?? {});
   }
   return data as T;
 }

@@ -1,3 +1,4 @@
+import { PageTitle } from "@/components/ui/page-title";
 import * as React from "react";
 import { Link } from "react-router";
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
@@ -56,7 +57,7 @@ export function DashboardPage() {
   );
   return (
     <>
-      <h1 className="sr-only">Home</h1>
+      <PageTitle className="sr-only">Home</PageTitle>
       {all.data && <HomeVehicles style={style} vehicles={vehicles.data} d={all.data} />}
       {all.error ? <ErrorBox error={all.error} /> : !all.data ? <Loading /> : (
         <div className="grid grid-cols-[minmax(0,1fr)] gap-3 md:gap-5 lg:grid-cols-2">

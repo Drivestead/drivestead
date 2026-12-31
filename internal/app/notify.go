@@ -133,11 +133,7 @@ func (s *Server) runReminderNotifications(ctx context.Context) {
 			s.log.Error("reminder notifications: evaluate warranties", "user_id", userID, "err", err)
 			continue
 		}
-		dropped, err := s.economyNotices(ctx, u, dropsByUser[userID])
-		if err != nil {
-			s.log.Error("reminder notifications: evaluate economy alerts", "user_id", userID, "err", err)
-			continue
-		}
+		dropped := s.economyNotices(ctx, u, dropsByUser[userID])
 		if len(services)+len(documents)+len(covered)+len(dropped) == 0 {
 			continue
 		}
