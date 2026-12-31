@@ -18,6 +18,8 @@ export function FeaturesTab() {
     try {
       const { hidden_features } = await put<Pick<Me, "hidden_features">>("api/admin/settings/features", { name, shown: on });
       qc.setQueryData<Me | null>(["me"], (me) => me && { ...me, hidden_features });
+      // The line about the tires comes and goes with its feature.
+      if (name === "tires") ["reminders", "dashboard"].forEach((k) => void qc.invalidateQueries({ queryKey: [k] }));
     } catch (e) {
       setErr(e);
     } finally {

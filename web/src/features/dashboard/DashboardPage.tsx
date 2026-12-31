@@ -14,7 +14,7 @@ import { EmptyState, ErrorBox, Loading, PageHeader } from "@/components/ui/misc"
 import { useUser } from "@/features/auth/auth";
 import { DueFacts } from "@/features/reminders/DueFacts";
 import { StatusBadge, dueText } from "@/features/reminders/status";
-import { nextService } from "@/features/reminders/schedule";
+import { byUrgency, nextService } from "@/features/reminders/schedule";
 import { useInSight } from "@/features/vehicles/archived";
 import { DocIcon, ExpiryBadge, docTitle } from "@/features/documents/shared";
 import { ConnectedTo } from "./ConnectedTo";
@@ -60,7 +60,7 @@ export function DashboardPage() {
       {all.data && <HomeVehicles style={style} vehicles={vehicles.data} d={all.data} />}
       {all.error ? <ErrorBox error={all.error} /> : !all.data ? <Loading /> : (
         <div className="grid grid-cols-[minmax(0,1fr)] gap-3 md:gap-5 lg:grid-cols-2">
-          <Attention reminders={all.data.reminders} />
+          <Attention reminders={[...all.data.reminders, ...all.data.tire_schedule].sort(byUrgency)} />
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 lg:col-span-full">
             <span aria-hidden className="text-sm font-medium">Costs and fuel for</span>{filter}
           </div>
@@ -105,7 +105,7 @@ function Attention({ reminders: due }: { reminders: Reminder[] }) {
         <TitledBox title={next ? "Next service" : "Service needed"} icon={CalendarClock} className={wide}
           aside={<Link to="/service" className="inline-flex min-h-11 items-center text-sm font-medium underline underline-offset-4">View all</Link>}>
           {next && (
-            <Link to={`/vehicles/${next.vehicle_id}?tab=schedule`} className={cn(panelLink, "grid gap-2")}>
+            <Link to={`/vehicles/${next.vehicle_id}?tab=${next.kind ?? "schedule"}`} className={cn(panelLink, "grid gap-2")}>
               <span className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
                 <span className="min-w-0">
                   <span className="block font-semibold wrap-anywhere">{next.title}</span>
@@ -117,7 +117,7 @@ function Attention({ reminders: due }: { reminders: Reminder[] }) {
             </Link>
           )}
           {others.map((r) => (
-            <Link key={r.id} to={`/vehicles/${r.vehicle_id}?tab=schedule`} className={cn(panelLink, "flex flex-wrap items-center justify-between gap-x-3 gap-y-1")}>
+            <Link key={r.id} to={`/vehicles/${r.vehicle_id}?tab=${r.kind ?? "schedule"}`} className={cn(panelLink, "flex flex-wrap items-center justify-between gap-x-3 gap-y-1")}>
               <span className="min-w-0">
                 <span className="block font-medium wrap-anywhere">{r.title}</span>
                 <span className="block text-sm text-muted-foreground">{r.vehicle_name}, {dueText(r)}</span>

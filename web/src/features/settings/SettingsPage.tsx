@@ -844,7 +844,7 @@ function PreferencesCard() {
 
 function ExportCard() {
   const kinds = [
-    ["vehicles", "Vehicles"], ["fuel", "Fill-ups"], ["service", "Service records"], ["upgrades", "Upgrades"], ["expenses", "Other expenses"], ["reminders", "Scheduled services"], ["warranties", "Warranties"],
+    ["vehicles", "Vehicles"], ["fuel", "Fill-ups"], ["service", "Service records"], ["upgrades", "Upgrades"], ["expenses", "Other expenses"], ["reminders", "Scheduled services"], ["warranties", "Warranties"], ["tires", "Tires and wheels"], ["tread", "Tire tread"],
   ] as const;
   const user = useUser();
   return (

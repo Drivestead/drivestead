@@ -41,9 +41,10 @@ import { HistoryButton } from "./HistoryDialog";
 import { FEATURES, useShown } from "@/lib/features";
 import { HiddenNote } from "@/components/HiddenNote";
 import { VehicleBox } from "@/features/reminders/VehicleBox";
+import { TiresBox, TiresTab } from "@/features/tires/TiresTab";
 import { BackLink } from "@/components/ui/back-link";
 
-type Tab = "overview" | "fuel" | "service" | "upgrades" | "expenses" | "schedule" | "warranties" | "documents" | "photos";
+type Tab = "overview" | "fuel" | "service" | "upgrades" | "expenses" | "schedule" | "tires" | "warranties" | "documents" | "photos";
 const TABS: { value: Tab; label: string }[] = [
   { value: "overview", label: "Overview" },
   { value: "fuel", label: "Fuel" },
@@ -51,6 +52,7 @@ const TABS: { value: Tab; label: string }[] = [
   { value: "upgrades", label: "Upgrades" },
   { value: "expenses", label: "Expenses" },
   { value: "schedule", label: "Schedule" },
+  { value: "tires", label: "Tires" },
   { value: "warranties", label: "Warranties" },
   { value: "documents", label: "Documents" },
   { value: "photos", label: "Photos" },
@@ -133,7 +135,7 @@ export function VehicleDetailPage() {
 
   const setTab = (t: Tab) => setParams(t === "overview" ? {} : { tab: t }, { replace: true });
   const remove = async () => {
-    if (!confirm(`Delete ${vehicleTitle(v)} and ALL of its fuel, service, upgrade, expense, reminder, warranty, document and photo records? This cannot be undone.`)) return;
+    if (!confirm(`Delete ${vehicleTitle(v)} and ALL of its fuel, service, upgrade, expense, reminder, tire, warranty, document and photo records? This cannot be undone.`)) return;
     try {
       await del(`api/vehicles/${v.id}`);
       refresh();
@@ -211,6 +213,7 @@ export function VehicleDetailPage() {
       {tab === "upgrades" && <UpgradesTab v={v} />}
       {tab === "expenses" && <ExpensesTab v={v} />}
       {tab === "schedule" && <ScheduleTab v={v} />}
+      {tab === "tires" && <TiresTab v={v} />}
       {tab === "warranties" && <WarrantiesPanel v={v} />}
       {tab === "documents" && <DocumentsTab v={v} />}
       {tab === "photos" && <Attachments vehicleId={v.id} kind="photo" allowCover={v.access === "owner"} canUpload={v.access === "owner"} />}
@@ -292,6 +295,7 @@ function Overview({ v, onTab }: { v: Vehicle; onTab: (t: Tab) => void }) {
           </ul>
         )}
       </TitledBox>
+      {shown("tires") && <TiresBox v={v} onOpen={() => onTab("tires")} className="lg:col-span-full" />}
       {(v.vin || v.notes) && (
         <TitledBox title="Details" icon={ClipboardList} className={sharedWith.length ? undefined : "lg:col-span-full"}>
           <div className="grid gap-2">
@@ -762,6 +766,7 @@ export function ReminderList({ reminders, showVehicle, view = "grid" }: { remind
 
   // The same buttons in both layouts; a row on a phone has room for icons only.
   const actions = (r: Reminder, row = false) => {
+    if (r.kind === "tires") return <Button variant="outline" size="sm" asChild><Link to={`/vehicles/${r.vehicle_id}?tab=tires`}>View tires</Link></Button>;
     const canComplete = !r.completed && r.access !== "view";
     const canManage = (r.access ?? "owner") === "owner";
     if (!canComplete && !canManage) return null;
