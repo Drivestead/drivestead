@@ -292,6 +292,13 @@ func (d tireData) apply(ctx context.Context, q *store.Queries, acc vehicleAccess
 	if err := d.checkMove(m.at); err != nil {
 		return err
 	}
+	// The same day and odometer again replaces that change, which takes the
+	// right to change it.
+	for _, f := range d.fits {
+		if (changeAt{f.OnDate, f.OnOdometer}) == m.at && !acc.canChange(f.CreatedBy) {
+			return fieldErr{"odometer", "someone else logged a tire change for that day and odometer"}
+		}
+	}
 	goal := map[int64]string{}
 	for pos, id := range m.target {
 		if goal[id] != "" {
