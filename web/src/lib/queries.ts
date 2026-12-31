@@ -1,5 +1,6 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { get } from "./api";
+import type { Tires } from "@/features/tires/model";
 import type {
   Attachment, Dashboard, ExpenseCategory, ExpenseList, FuelDefaults, FuelList, Reminder, ServiceRecord, ServiceType, Upgrade, Vehicle, VehicleDocument, Warranty,
 } from "./types";
@@ -28,8 +29,18 @@ export const useExpenseCategories = () =>
 export const useReminders = (vehicleId?: number) =>
   useQuery({
     queryKey: ["reminders", vehicleId ?? "all"],
-    queryFn: () => get<Reminder[]>(vehicleId ? `api/vehicles/${vehicleId}/reminders` : "api/reminders"),
+    // The line about the tires is worked out by the server and is not a
+    // reminder, so it comes from a list of its own.
+    queryFn: async () => {
+      const [reminders, tires] = await Promise.all([
+        get<Reminder[]>(vehicleId ? `api/vehicles/${vehicleId}/reminders` : "api/reminders"),
+        get<Reminder[]>(`api/tires/schedule${vehicleId ? `?vehicle_id=${vehicleId}` : ""}`),
+      ]);
+      return [...reminders, ...tires];
+    },
   });
+export const useTires = (vehicleId: number) =>
+  useQuery({ queryKey: ["tires", vehicleId], queryFn: () => get<Tires>(`api/vehicles/${vehicleId}/tires`) });
 export const useAttachments = (vehicleId: number, filter?: { service_record_id?: number; upgrade_id?: number; expense_id?: number; fuel_log_id?: number }) => {
   const qs = filter?.service_record_id ? `?service_record_id=${filter.service_record_id}`
     : filter?.upgrade_id ? `?upgrade_id=${filter.upgrade_id}`
@@ -58,4 +69,4 @@ export const useDashboard = (vehicleId?: number) =>
   });
 
 /** Query keys to refresh after data changes. */
-export const dataKeys = ["vehicles", "fuel", "fuel-defaults", "service", "upgrades", "expenses", "reminders", "dashboard", "attachments", "documents", "warranties"];
+export const dataKeys = ["vehicles", "fuel", "fuel-defaults", "service", "upgrades", "expenses", "reminders", "dashboard", "attachments", "documents", "warranties", "tires"];

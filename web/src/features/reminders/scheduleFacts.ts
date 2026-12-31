@@ -18,6 +18,7 @@ export function scheduleFacts(r: Reminder): {
   const byDate = r.due_mode !== "distance" && !!r.due_date;
   const left = r.completed ? null : r.distance_remaining;
   const notes: string[] = [];
+  if (r.kind === "tires" && byMileage) notes.push("estimated from the tread");
   if (byMileage && byDate) notes.push(`or ${civilDate(r.due_date)}`);
   if (left != null) {
     const at = r.estimate || r.estimate_unavailable === "stale" ? " at last reading" : "";
@@ -30,7 +31,7 @@ export function scheduleFacts(r: Reminder): {
   return {
     due: { value: byMileage ? `${num(r.due_odometer)} ${u}` : byDate ? civilDate(r.due_date) : "—", notes },
     expected: r.completed ? undefined : expectation(r, left),
-    repeats: repeats ? `Every ${repeats}` : "One time",
+    repeats: r.kind === "tires" ? "With each set" : repeats ? `Every ${repeats}` : "One time",
   };
 }
 

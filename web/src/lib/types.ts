@@ -267,7 +267,10 @@ export interface ReminderEstimate {
 }
 
 export interface Reminder {
+  /** Below zero for the line about the tires. */
   id: number;
+  /** "tires" for the line worked out from the tires, which can't be edited or marked done. */
+  kind?: "tires";
   vehicle_id: number;
   vehicle_name: string;
   title: string;
@@ -395,6 +398,8 @@ export interface Dashboard {
     last_entry_at: number | null;
   }[];
   months: MonthBucket[];
+  /** The line about the tires, for vehicles where it is coming up or due. */
+  tire_schedule: Reminder[];
   reminders: Reminder[];
 }
 
