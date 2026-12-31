@@ -453,7 +453,7 @@ function TOTPEnroll({ needsPassword, onDone }: { needsPassword: boolean; onDone:
       <p className="text-sm">Scan this with your authenticator app, then enter the 6-digit code it shows.</p>
       <img src={enrol.qr} alt="QR code for your authenticator app" className="mx-auto size-56 rounded bg-white p-2" />
       <details className="text-sm">
-        <summary className="cursor-pointer text-muted-foreground">Can't scan? Enter the key manually</summary>
+        <summary className="text-muted-foreground">Can't scan? Enter the key manually</summary>
         <code className="mt-2 block break-all rounded bg-muted p-2 font-mono">{enrol.secret}</code>
       </details>
       {err && <ErrorBox error={new Error(err)} />}

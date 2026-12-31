@@ -80,7 +80,7 @@ function When({ w, errs, t }: { w: ReturnType<typeof useWhen>; errs: Errors; t: 
 }
 
 const picked = "border-foreground bg-secondary ring-1 ring-foreground";
-const choice = "cursor-pointer rounded-md border border-input has-focus-visible:ring-2 has-focus-visible:ring-ring";
+const choice = "rounded-md border border-input has-focus-visible:ring-2 has-focus-visible:ring-ring";
 const radio = "size-5 shrink-0 accent-[var(--primary)]";
 
 // --- tread ---
@@ -91,11 +91,11 @@ function Stepper({ label, value, onChange, u }: { label: string; value: number; 
   const clamp = (n: number) => Math.min(u.max, Math.max(0, Math.round(n * 10) / 10));
   return (
     <div className="flex items-center overflow-hidden rounded-md border border-input has-focus-visible:ring-2 has-focus-visible:ring-ring" role="group" aria-label={label}>
-      <button type="button" data-changes aria-label={`${label}: less`} className="grid h-11 w-9 place-items-center hover:bg-accent" onClick={() => onChange(clamp(value - u.step))}><Minus className="size-4" /></button>
+      <button type="button" data-changes aria-label={`${label}: less`} className="grid h-11 w-9 min-w-6 place-items-center hover:bg-accent" onClick={() => onChange(clamp(value - u.step))}><Minus className="size-4" /></button>
       <input aria-label={label} inputMode="decimal" className="h-11 w-10 bg-transparent text-center text-xl font-semibold tabular-nums outline-none" value={text}
         onChange={(e) => { setText(e.target.value); const n = Number(e.target.value.replace(",", ".")); if (e.target.value.trim() && Number.isFinite(n)) onChange(clamp(n)); }}
         onBlur={() => setText(String(value))} />
-      <button type="button" data-changes aria-label={`${label}: more`} className="grid h-11 w-9 place-items-center hover:bg-accent" onClick={() => onChange(clamp(value + u.step))}><Plus className="size-4" /></button>
+      <button type="button" data-changes aria-label={`${label}: more`} className="grid h-11 w-9 min-w-6 place-items-center hover:bg-accent" onClick={() => onChange(clamp(value + u.step))}><Plus className="size-4" /></button>
     </div>
   );
 }
@@ -243,7 +243,7 @@ function CostFields({ p, set, errs, services, onPick }: { p: Pay; set: (p: Pay) 
   const { currency } = useUser();
   const pick = (id?: number) => { set({ ...p, mode: "existing", id }); onPick(services.find((s) => s.id === id)); };
   const option = (mode: Pay["mode"], label: string, hint?: string) => (
-    <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm">
+    <label className="flex min-h-11 items-center gap-3 text-sm">
       <input type="radio" name="t_buy" className={radio} checked={p.mode === mode} onChange={() => (mode === "existing" ? pick(p.id ?? services[0]?.id) : set({ ...p, mode }))} />
       <span>{label}{hint && <span className="block text-muted-foreground">{hint}</span>}</span>
     </label>

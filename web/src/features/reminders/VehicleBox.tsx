@@ -18,7 +18,7 @@ export function VehicleBox({ name, vehicleId, vehicle, items, projected, childre
   return (
     // On phones the box reaches into the page's margin, so the services keep their width.
     <details open className="group rounded-lg border border-input/60 max-sm:-mx-2">
-      <summary className="flex cursor-pointer list-none items-center gap-3 rounded-t-[calc(var(--radius-lg)-1px)] bg-muted p-3 focus-visible:outline-2 focus-visible:outline-ring group-not-open:rounded-b-[calc(var(--radius-lg)-1px)] md:gap-4 md:px-5 [&::-webkit-details-marker]:hidden">
+      <summary className="flex list-none items-center gap-3 rounded-t-[calc(var(--radius-lg)-1px)] bg-muted p-3 focus-visible:outline-2 focus-visible:outline-ring group-not-open:rounded-b-[calc(var(--radius-lg)-1px)] md:gap-4 md:px-5 [&::-webkit-details-marker]:hidden">
         <Thumb v={vehicle} className="aspect-video w-16 shrink-0 self-start rounded-md bg-background/60 md:w-24" iconClassName="size-6" />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-baseline justify-between gap-x-4">

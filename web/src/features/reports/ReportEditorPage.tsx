@@ -346,7 +346,7 @@ function RunHistory({ reportId, timezone }: { reportId: number; timezone: string
             <EmailPreview view={run.data.view} />
             {/* The email keeps some earlier figures for its text part; the full table has them all. */}
             <details className="mt-4">
-              <summary className="flex min-h-11 w-fit cursor-pointer items-center text-sm font-medium underline underline-offset-4">All figures</summary>
+              <summary className="flex min-h-11 w-fit items-center text-sm font-medium underline underline-offset-4">All figures</summary>
               <div className="mt-3"><ReportView result={run.data.result} /></div>
             </details>
           </>

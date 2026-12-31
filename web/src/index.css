@@ -111,6 +111,13 @@
     @apply bg-background text-foreground antialiased;
     font-size: 1.0625rem;
   }
+  /* A pointer over everything that can be clicked. Labels of text fields and
+     anything switched off keep the normal cursor. */
+  a[href], button, summary, select, option, label:has(input:is([type="checkbox"], [type="radio"], [type="file"])),
+  input:is([type="checkbox"], [type="radio"], [type="file"], [type="range"], [type="color"], [type="button"], [type="submit"], [type="reset"]),
+  input::file-selector-button, input::-webkit-calendar-picker-indicator,
+  [role="button"], [role="tab"], [role="switch"], [role="option"], [role^="menuitem"] { cursor: pointer; }
+  :disabled, [aria-disabled="true"], label:has(input:disabled), :disabled::file-selector-button { cursor: default; }
   /* Large tap targets on touch devices. */
   @media (pointer: coarse) {
     button, [role="button"], input, select, textarea { min-height: 44px; }

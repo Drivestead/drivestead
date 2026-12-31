@@ -77,7 +77,7 @@ function PhoneMenu({ admin, onSignOut }: { admin: boolean; onSignOut: () => void
   }, []);
   return (
     <details ref={ref} className="relative lg:hidden">
-      <summary aria-label="Menu" className="grid size-[min(2.75rem,14vw)] cursor-pointer list-none place-items-center rounded-md hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
+      <summary aria-label="Menu" className="grid size-[min(2.75rem,14vw)] list-none place-items-center rounded-md hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
         <Menu className="size-5" aria-hidden />
       </summary>
       <div className="absolute right-0 top-12 w-60 max-w-[calc(100vw-2rem)] overflow-hidden rounded-lg border bg-card shadow-xl">

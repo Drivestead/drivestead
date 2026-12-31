@@ -149,7 +149,7 @@ function VehiclePicker({ vehicles, register, selected, defaultId }: {
         <legend className="sr-only">Vehicle</legend>
         <div className="grid-pair grid gap-2 sm:grid-cols-2">
           {vehicles.map((v) => (
-            <label key={v.id} className="min-w-0 cursor-pointer" title={vehicleTitle(v)}>
+            <label key={v.id} className="min-w-0" title={vehicleTitle(v)}>
               <input type="radio" value={String(v.id)} className="peer sr-only" {...register} />
               <span className="flex h-full min-h-12 items-center justify-center gap-1 rounded-md border border-input px-2 py-1.5 text-center font-medium peer-checked:border-primary peer-checked:bg-primary peer-checked:text-primary-foreground peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring">
                 {v.id === defaultId && <Star className="size-3.5 shrink-0 fill-current" aria-label="Default" />}
@@ -437,7 +437,7 @@ export function FuelForm({ vehicleId, existing, onSaved }: { vehicleId: number; 
       {!existing && <ReceiptPicker file={receipt} onChange={setReceipt} />}
 
       <details className="border-t pt-1" open={more || hiddenError} onToggle={(ev) => setMore(ev.currentTarget.open)}>
-        <summary className="cursor-pointer py-3 font-medium">
+        <summary className="py-3 font-medium">
           {stations.length > 0 ? "Date, grade, other station, units, notes" : "Date, grade, units, notes"}
         </summary>
         <div className="mt-1 grid gap-4 pb-2">

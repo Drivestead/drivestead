@@ -37,7 +37,7 @@ export function FeaturesTab() {
         <ul className="divide-y border-y" aria-busy={busy}>
           {FEATURES.map((f) => (
             <li key={f.name}>
-              <label className="flex cursor-pointer items-start gap-3 py-3">
+              <label className="flex items-start gap-3 py-3">
                 <input type="checkbox" className="mt-0.5 size-5 shrink-0 rounded border-input accent-[var(--primary)]"
                   aria-describedby={`feature-${f.name}`} aria-label={f.label}
                   checked={shown(f.name)} onChange={(e) => void set(f.name, e.target.checked)} />

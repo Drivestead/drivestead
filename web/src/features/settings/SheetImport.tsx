@@ -26,14 +26,14 @@ export function useSheets() {
 export function ColumnGuide({ sheets }: { sheets: Sheet[] }) {
   return (
     <details className="rounded-md border p-3">
-      <summary className="cursor-pointer font-medium">Column guide</summary>
+      <summary className="font-medium">Column guide</summary>
       <p className="mt-2 text-muted-foreground">
         One file per kind of record. Keep the header row, and use only the files you need. Rows starting with EXAMPLE are ignored.
       </p>
       <div className="mt-2 grid gap-2">
         {sheets.map((s) => (
           <details key={s.kind} className="rounded-md border p-2">
-            <summary className="cursor-pointer font-medium">{s.title} <span className="font-normal text-muted-foreground">({s.file})</span></summary>
+            <summary className="font-medium">{s.title} <span className="font-normal text-muted-foreground">({s.file})</span></summary>
             <p className="mt-2 text-muted-foreground">{s.about}</p>
             <dl className="mt-2 grid gap-2 text-xs">
               {s.fields.map((f) => (
@@ -93,7 +93,7 @@ export function SheetFiles({ files, sheets, matchColumns, disabled, onKind, onCo
             )}
             {sheet && open && (
               <details open={f.missing.length > 0 || undefined}>
-                <summary className="cursor-pointer font-medium">Columns ({Object.keys(f.columns).length} matched)</summary>
+                <summary className="font-medium">Columns ({Object.keys(f.columns).length} matched)</summary>
                 <div className="mt-2 grid gap-2 sm:grid-cols-3">
                   {sheet.fields.map((c) => (
                     <Field key={c.name} label={c.required ? `${c.label} (required)` : c.label} htmlFor={`col-${f.name}-${c.name}`}>
