@@ -448,6 +448,15 @@ func (s *Server) reportInput(ctx context.Context, u store.User, scope string, se
 	if err != nil {
 		return in, err
 	}
+	schedule, err := s.tireSchedule(ctx, u, 0)
+	if err != nil {
+		return in, err
+	}
+	for _, e := range schedule {
+		if inScope[e.VehicleID] {
+			evaluated = append(evaluated, e.reminderDTO)
+		}
+	}
 	sortReminders(evaluated)
 	for _, d := range evaluated {
 		if d.Status != reminders.StatusOK {

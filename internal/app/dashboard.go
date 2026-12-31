@@ -392,6 +392,17 @@ func (s *Server) handleDashboard(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	sortReminders(attention)
+	tireDue := []tireEntry{}
+	schedule, err := s.tireSchedule(ctx, u, only)
+	if err != nil {
+		s.dbErr(w, r, err)
+		return
+	}
+	for _, e := range schedule {
+		if e.Status != reminders.StatusOK {
+			tireDue = append(tireDue, e)
+		}
+	}
 
 	if stats == nil {
 		stats = []vehicleStats{}
@@ -405,5 +416,6 @@ func (s *Server) handleDashboard(w http.ResponseWriter, r *http.Request) {
 		"vehicles":        stats,
 		"months":          months,
 		"reminders":       attention,
+		"tire_schedule":   tireDue,
 	})
 }
