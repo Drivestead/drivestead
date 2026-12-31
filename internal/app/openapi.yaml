@@ -54,6 +54,8 @@ tags:
   - name: Scheduled services
   - name: Documents
   - name: Warranties
+  - name: Tires
+  - name: Issues
   - name: Reports
   - name: Import
 
@@ -535,7 +537,7 @@ paths:
       tags: [Reports]
       summary: CSV export of one record type
       parameters:
-        - { name: kind, in: path, required: true, schema: { type: string, enum: [vehicles, fuel, service, upgrades, expenses, reminders, warranties] } }
+        - { name: kind, in: path, required: true, schema: { type: string, enum: [vehicles, fuel, service, upgrades, expenses, reminders, warranties, tires, tread, issues] } }
       responses:
         "200": { description: CSV file, content: { text/csv: { schema: { type: string } } } }
 
@@ -587,6 +589,131 @@ paths:
       summary: Delete a warranty
       responses:
         "204": { description: Deleted }
+
+  /api/issues:
+    get:
+      tags: [Issues]
+      summary: Issues on every vehicle you can see, open ones first
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Issue" } } } } }
+
+  /api/vehicles/{id}/issues:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer } }
+    get:
+      tags: [Issues]
+      summary: Issues on one vehicle
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Issue" } } } } }
+    post:
+      tags: [Issues]
+      summary: Note an issue
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/IssueInput" } } }
+      responses:
+        "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/Issue" } } } }
+
+  /api/issues/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer } }
+    put:
+      tags: [Issues]
+      summary: Change an issue. Setting fixed_on closes it; null opens it again.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/IssueInput" } } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Issue" } } } }
+    delete:
+      tags: [Issues]
+      summary: Delete an issue and its photos
+      responses:
+        "204": { description: Deleted }
+
+  /api/vehicles/{id}/timeline:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer } }
+    get:
+      tags: [Vehicles]
+      summary: Everything logged on a vehicle, newest first. Features an admin has hidden are left out.
+      parameters:
+        - { name: types, in: query, schema: { type: string }, description: "Comma-separated: fuel, service, upgrades, expenses, tires, issues. Leave out for all." }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+        - { name: offset, in: query, schema: { type: integer, minimum: 0, default: 0 } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: object } } } }
+
+  /api/vehicles/{id}/tires:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer } }
+    get:
+      tags: [Tires]
+      summary: Tire sets, wheels, wear and history of a vehicle. Tread is in thousandths of a millimeter.
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: object } } } }
+
+  /api/tires/schedule:
+    get:
+      tags: [Tires]
+      summary: The scheduled replacement worked out from tread and age, per vehicle
+      parameters:
+        - { name: vehicle_id, in: query, schema: { type: integer } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { type: object } } } } }
+
+  /api/vehicles/{id}/tire-sets:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer } }
+    post:
+      tags: [Tires]
+      summary: Add a set of tires, on the vehicle where they have a position
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/TireSetInput" } } }
+      responses:
+        "201": { description: Created, content: { application/json: { schema: { type: object } } } }
+
+  /api/tire-sets/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer } }
+    put:
+      tags: [Tires]
+      summary: Change a set and its tires (each tire with its id)
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/TireSetInput" } } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: object } } } }
+    delete:
+      tags: [Tires]
+      summary: Delete a set that was never on the vehicle
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: object } } } }
+
+  /api/vehicles/{id}/tire-changes:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer } }
+    post:
+      tags: [Tires]
+      summary: Rotate, swap in a stored set, or replace tires
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/TireChangeInput" } } }
+      responses:
+        "201": { description: Created, content: { application/json: { schema: { type: object } } } }
+
+  /api/vehicles/{id}/tread:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer } }
+    post:
+      tags: [Tires]
+      summary: Save tread readings
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/TreadInput" } } }
+      responses:
+        "201": { description: Created, content: { application/json: { schema: { type: object } } } }
 
   /api/search:
     get:
@@ -997,6 +1124,7 @@ components:
         notes: { type: [string, "null"] }
         parts: { type: array, items: { $ref: "#/components/schemas/Part" } }
         complete_reminders: { type: boolean, description: Complete open scheduled services of this type on the vehicle }
+        fixes_issue_ids: { type: array, items: { type: integer }, description: When adding, open issues on this vehicle to close with this record }
     Upgrade:
       allOf:
         - $ref: "#/components/schemas/UpgradeInput"
@@ -1126,6 +1254,82 @@ components:
         interval_months: { type: [integer, "null"] }
         notes: { type: [string, "null"] }
         completed: { type: boolean }
+    IssueInput:
+      type: object
+      required: [title, noticed_on]
+      properties:
+        title: { type: string, maxLength: 120 }
+        notes: { type: string, nullable: true, maxLength: 4000 }
+        priority: { type: string, enum: [low, normal, high], default: normal }
+        noticed_on: { type: string, format: date }
+        odometer: { type: integer, nullable: true }
+        fixed_on: { type: string, format: date, nullable: true, description: null while the issue is open }
+        service_record_id: { type: integer, nullable: true, description: The service on this vehicle that fixed it }
+    Issue:
+      allOf:
+        - $ref: "#/components/schemas/IssueInput"
+        - type: object
+          properties:
+            id: { type: integer }
+            vehicle_id: { type: integer }
+            vehicle_name: { type: string }
+            service_name: { type: string }
+            service_date: { type: string }
+            files: { type: integer, description: Number of photos }
+    TireInput:
+      type: object
+      required: [brand, size]
+      properties:
+        id: { type: integer, description: When changing a tire }
+        brand: { type: string }
+        model: { type: string, nullable: true }
+        size: { type: string, example: 215/55R16 }
+        date_code: { type: string, nullable: true, description: Week and year of manufacture, example: "2323" }
+        directional: { type: boolean }
+        new_depth_um: { type: integer, nullable: true }
+        replace_at_um: { type: integer, nullable: true, description: "Tread at which to replace it; 3175 (4/32 inch) if left out" }
+        age_check_years: { type: integer, nullable: true, description: 6 if left out }
+        price_cents: { type: integer, nullable: true }
+        wheel_id: { type: integer, nullable: true }
+        position: { type: string, enum: [front_left, front_right, rear_left, rear_right, spare], description: Leave out for a tire that is not on the vehicle }
+    TireSetInput:
+      type: object
+      required: [tires]
+      properties:
+        name: { type: string }
+        kind: { type: string, nullable: true, enum: [all_season, summer, winter, all_terrain, other] }
+        stored_at: { type: string, nullable: true }
+        notes: { type: string, nullable: true }
+        tires: { type: array, items: { $ref: "#/components/schemas/TireInput" } }
+        date: { type: string, format: date, description: When adding tires that go on }
+        odometer: { type: integer }
+    TireChangeInput:
+      type: object
+      required: [kind, date, odometer, positions]
+      properties:
+        kind: { type: string, enum: [rotate, swap, replace] }
+        date: { type: string, format: date }
+        odometer: { type: integer }
+        positions: { type: object, additionalProperties: { type: integer }, description: The tire ID at each position after the change }
+        off: { type: string, enum: [store, retire], description: What becomes of the tires that come off }
+        new_tires: { type: array, items: { $ref: "#/components/schemas/TireInput" } }
+    TreadInput:
+      type: object
+      required: [date, odometer, tires]
+      properties:
+        date: { type: string, format: date }
+        odometer: { type: integer }
+        tires:
+          type: array
+          items:
+            type: object
+            required: [tire_id]
+            properties:
+              tire_id: { type: integer }
+              depth_um: { type: integer, description: "One reading. Or give inner_um, center_um and outer_um." }
+              inner_um: { type: integer }
+              center_um: { type: integer }
+              outer_um: { type: integer }
     ReportInput:
       type: object
       required: [name, metrics, vehicle_scope, period_kind, frequency, send_hour]

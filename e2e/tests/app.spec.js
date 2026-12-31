@@ -544,6 +544,102 @@ test("search finds records across vehicles", async () => {
   await expect(page.getByLabel("Search all vehicles")).toHaveValue("fuel stop");
 });
 
+test("tires: a set on the car, tread, a rotation and undo", async () => {
+  await openVehicle("Tires");
+  await page.getByRole("button", { name: "Add set" }).first().click();
+  await dialog().getByLabel("Brand", { exact: true }).first().fill("Testtread");
+  await dialog().getByLabel("Size", { exact: true }).first().fill("205/55R16");
+  await dialog().getByLabel(/^Odometer/).fill("1600");
+  await dialog().getByRole("button", { name: "Add set" }).click();
+  await expect(dialog()).toBeHidden();
+  await expect(page.getByRole("heading", { name: "On the car" })).toBeVisible();
+  await page.getByRole("button", { name: "Log tread" }).first().click();
+  await dialog().getByRole("button", { name: /^Save/ }).click();
+  await expect(dialog()).toBeHidden();
+  await expect(page.getByText("Tread measured", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Rotate", exact: true }).click();
+  await dialog().getByLabel(/^Odometer/).fill("1700");
+  await dialog().getByRole("button", { name: "Save rotation" }).click();
+  await expect(dialog()).toBeHidden();
+  await expect(page.getByText("Rotated", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Undo" }).click(); // the confirmation is accepted
+  // The service record stays, and its positions can be filled in again.
+  await expect(page.getByRole("button", { name: "Fill in positions" })).toBeVisible();
+});
+
+test("issues: note one with a photo, and close it with a service", async () => {
+  await openVehicle("Issues");
+  await page.getByRole("button", { name: "Add issue" }).click();
+  // Nothing typed: it stays open and says which field.
+  await dialog().getByRole("button", { name: "Add issue" }).click();
+  await expect(dialog().getByText("Enter what is wrong")).toBeVisible();
+  await dialog().getByLabel("What is wrong").fill("E2E squeak");
+  await dialog().getByLabel("Priority").selectOption("high");
+  await dialog().getByLabel("Photos").setInputFiles({ name: "squeak.png", mimeType: "image/png", buffer: await page.screenshot() });
+  await dialog().getByRole("button", { name: "Add issue" }).click();
+  await expect(dialog()).toBeHidden();
+  await expect(page.getByRole("button", { name: "View photo of E2E squeak" })).toBeVisible();
+
+  await page.goto("/");
+  await page.getByRole("link", { name: /E2E squeak/ }).click();
+  await expect(tab("Issues")).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("button", { name: "Mark fixed: E2E squeak" }).click();
+  await dialog().getByRole("button", { name: "Log it now" }).click();
+  await expect(dialog().getByLabel("E2E squeak")).toBeChecked();
+  await expect(dialog().getByLabel("Service", { exact: true }).locator("option").nth(2)).toBeAttached();
+  await dialog().getByLabel("Service", { exact: true }).selectOption({ label: "Brake pads" });
+  await dialog().getByRole("button", { name: "Log service" }).click();
+  await expect(dialog()).toBeHidden();
+  await expect(page.getByRole("heading", { name: "Fixed", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Brake pads" })).toBeVisible();
+  await page.goto("/");
+  await expect(page.getByRole("link", { name: /E2E squeak/ })).toHaveCount(0);
+});
+
+test("the timeline has every kind of record, and can be filtered", async () => {
+  await page.goto(`/vehicles/${sharedId}`);
+  await page.getByRole("link", { name: /^Timeline/ }).click();
+  await expect(tab("Timeline")).toHaveAttribute("aria-selected", "true");
+  const list = page.locator("main li");
+  await expect(list.filter({ hasText: "Fill-up" }).first()).toBeVisible();
+  await expect(list.filter({ hasText: "Fixed: E2E squeak" })).toBeVisible();
+  await page.getByRole("button", { name: "Issues", exact: true }).click();
+  await expect(list.filter({ hasText: "Fill-up" })).toHaveCount(0);
+  await expect(list.filter({ hasText: "E2E squeak" })).toHaveCount(2);
+  await page.getByRole("button", { name: "All", exact: true }).click();
+  await expect(list.filter({ hasText: "Fill-up" }).first()).toBeVisible();
+
+  // With Insights hidden, it is a page of its own.
+  const box = page.getByRole("checkbox", { name: "Insights", exact: true });
+  await page.goto("/admin?tab=features");
+  await box.click();
+  await expect(box).not.toBeChecked();
+  await page.goto("/");
+  await openMenu(page);
+  await (phone ? page.locator("details") : page.getByRole("banner")).getByRole("link", { name: "Timeline", exact: true }).click();
+  await expect(page).toHaveURL(/\/timeline/);
+  await expect(page.getByRole("heading", { name: "Timeline", exact: true })).toBeVisible();
+  await page.goto("/admin?tab=features");
+  await box.click();
+  await expect(box).toBeChecked();
+});
+
+test("keyboard: page titles, the skip link and the tabs", async () => {
+  await page.goto("/service");
+  await expect(page).toHaveTitle(/^Service/);
+  await page.goto(`/vehicles/${sharedId}`);
+  await expect(page).toHaveTitle(/Sharedcar/);
+  await page.keyboard.press("Tab");
+  await page.getByRole("link", { name: "Skip to content" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("main")).toBeFocused();
+  await tab("Overview").focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(tab("Fuel")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(tab("Fuel")).toHaveAttribute("aria-selected", "true");
+});
+
 test("an admin hides features and brings them back", async () => {
   const box = (/** @type {string} */ name) => page.getByRole("checkbox", { name, exact: true });
   const nav = (/** @type {string} */ name) => phone
@@ -552,7 +648,7 @@ test("an admin hides features and brings them back", async () => {
   const names = ["Reports", "Warranties", "Photos"];
   await page.goto("/admin");
   await tab("Features").click();
-  await expect(page.getByRole("checkbox", { checked: true })).toHaveCount(7);
+  await expect(page.getByRole("checkbox", { checked: true })).toHaveCount(10);
   for (const name of names) {
     await box(name).click();
     await expect(box(name)).not.toBeChecked();
@@ -789,7 +885,7 @@ test("each user picks how the vehicles on Home look", async () => {
 });
 
 test("the main pages load", async () => {
-  for (const path of ["/", "/vehicles", "/service", "/service?tab=warranties", "/search", "/reports", "/insights", "/settings"]) {
+  for (const path of ["/", "/vehicles", "/service", "/service?tab=warranties", "/search", "/reports", "/insights", "/insights?tab=timeline", "/settings"]) {
     await page.goto(path);
     await expect(page.getByRole("heading").first()).toBeVisible();
     if (phone) {

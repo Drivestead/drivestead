@@ -4,7 +4,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ## [Unreleased]
 
-**Upgrading from 0.3.0:** back up first. Three database migrations (0026 to 0028) run on start; they only add columns, tables and triggers.
+**Upgrading from 0.3.0:** back up first. Five database migrations (0026 to 0030) run on start; they only add columns, tables and triggers. From this version on, the app makes that backup itself (see below), so the first start takes a little longer. While it works, `/healthz` answers and `/readyz` does not: a script that waits for the app should ask `/readyz`.
 
 ### Added
 
@@ -15,9 +15,17 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - **New version notice.** Admins can turn on a daily check for new releases under **Admin → System**, and choose whether it shows a banner. Off by default. The server asks `api.github.com` and sends nothing about your install. Drivestead never updates itself.
 - **Choose how vehicles look on Home** under **Settings → Preferences → Vehicles on Home**: a road to the next service, fuel economy bars, photos, or a table. Each user has their own choice; the road is the default. Migration 0028 only adds one column.
 - A vehicle's **Schedule** tab has a list view, like Service and Upgrades.
+- **Tires and wheels.** A tab on each vehicle keeps every tire: position, miles, tread, age and cost, front and rear of different sizes, seasonal sets in storage, and the wheels they are on. Rotate, swap or replace them in a few taps, with or without a service record. After three tread readings the app estimates when to replace them; that date, or the age check, is in the schedule and can send an alert. Migration 0029 only adds tables.
+- **Issues.** Note a problem on a vehicle, with photos and a priority, and close it with the service that fixed it. High priority ones show on Home. Migration 0030 adds one table and one column.
+- **Timeline.** A tab on Insights shows everything logged on a vehicle in date order, with filters. It has its own switch, and its own place in the menu while Insights is hidden.
+- **Automatic backup before an upgrade.** When a new version is about to change the database, it first makes and checks a backup in your backup folder. If that fails, nothing is changed and the app says why. `DRIVESTEAD_UPGRADE_BACKUP=false` turns it off.
+- Tires, Issues and Timeline can be hidden under **Admin → Features**. Hiding Tires also stops its line in the schedule and its alerts.
+- CSV exports of tires, tread readings and issues.
 
 ### Changed
 
+- Error messages are full sentences next to the field they are about, and the summary at the end of a form takes you to each one.
+- Every page has its own title in the browser tab. With a keyboard or screen reader: tabs move with the arrow keys, dialogs start in the first field, and there is a link that skips to the content.
 - A vehicle's overview has the same boxes as Home, and a bar that shows what its spending is made of.
 - Home has a box for each section: next service, documents expiring, the year's spending, monthly cost, and fuel. The vehicles at the top take less room.
 - `compose.yaml`, the examples and the guides now pull `drivestead/drivestead` from Docker Hub. The same signed image stays on GitHub; to keep using it, set `DRIVESTEAD_IMAGE=ghcr.io/drivestead/drivestead:latest`.
@@ -28,6 +36,8 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - The last price per gallon or liter on the fill-up screen looked already filled in. It is now a line you tap to use.
 - Insights no longer compares with "$0.00" when there is nothing from the earlier period.
 - The fuel economy alert is shorter on phones.
+- One vehicle with unreadable data no longer stops the fuel economy alerts of the others.
+- Undoing an import keeps a vehicle that has tires or issues by now.
 
 ## [0.3.0] - 2026-12-28
 
