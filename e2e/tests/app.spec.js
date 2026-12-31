@@ -597,6 +597,16 @@ test("issues: note one with a photo, and close it with a service", async () => {
 });
 
 test("the timeline has every kind of record, and can be filtered", async () => {
+  // Mileage needs readings on two days to be a line.
+  await openVehicle("Service");
+  await page.getByRole("button", { name: "Log service" }).click();
+  await expect(dialog().getByLabel("Service", { exact: true }).locator("option").nth(2)).toBeAttached();
+  await dialog().getByLabel("Service", { exact: true }).selectOption({ index: 1 });
+  await dialog().getByLabel(/^Date/).fill(new Date(Date.now() - 30 * 86_400_000).toISOString().slice(0, 10));
+  await dialog().getByLabel("Odometer").fill("900");
+  await dialog().getByRole("button", { name: "Log service" }).click();
+  await expect(dialog()).toBeHidden();
+
   await page.goto(`/vehicles/${sharedId}`);
   await page.getByRole("link", { name: /^Timeline/ }).click();
   await expect(tab("Timeline")).toHaveAttribute("aria-selected", "true");
@@ -608,6 +618,17 @@ test("the timeline has every kind of record, and can be filtered", async () => {
   await expect(list.filter({ hasText: "E2E squeak" })).toHaveCount(2);
   await page.getByRole("button", { name: "All", exact: true }).click();
   await expect(list.filter({ hasText: "Fill-up" }).first()).toBeVisible();
+
+  // A marker on the chart goes to its entry.
+  const chart = page.getByRole("group", { name: /^Mileage from/ });
+  await page.getByRole("button", { name: "Issues", exact: true }).click();
+  await chart.getByRole("button", { name: /E2E squeak/ }).click();
+  await expect(page.locator("a[data-entry]").filter({ hasText: "Issue noticed" })).toBeFocused();
+  await page.getByRole("button", { name: "Fill-ups", exact: true }).click();
+  await page.getByRole("button", { name: "Issues", exact: true }).click(); // fill-ups alone: the line without markers
+  await expect(chart).toBeVisible();
+  await expect(chart.getByRole("button")).toHaveCount(0);
+  await page.getByRole("button", { name: "All", exact: true }).click();
 
   // With Insights hidden, it is a page of its own.
   const box = page.getByRole("checkbox", { name: "Insights", exact: true });

@@ -246,6 +246,26 @@ func TestIssuesSharedFixes(t *testing.T) {
 	}
 }
 
+func TestMileageLine(t *testing.T) {
+	odo := func(n int64) *int64 { return &n }
+	bought, at := "2025-01-01", int64(10)
+	owner := vehicleAccess{Vehicle: store.Vehicle{UserID: 1, PurchaseDate: &bought, PurchaseOdometer: &at}, Level: levelOwner, Caller: 1}
+	logged := []timelineEntry{{Date: "2026-05-01", Odometer: odo(500)}, {Date: "2026-04-01", Odometer: odo(9000)}, // a typing mistake
+		{Date: "2026-03-01", Odometer: odo(300)}, {Date: "2026-03-01", Odometer: odo(310)}, {Date: "2026-02-01"}, {Date: "2026-01-01", Odometer: odo(100)}}
+	rest := []timelinePoint{{"2026-01-01", 100}, {"2026-03-01", 310}, {"2026-05-01", 500}}
+	if got := mileage(owner, logged); !slices.Equal(got, append([]timelinePoint{{bought, at}}, rest...)) {
+		t.Errorf("owner: %v", got)
+	}
+	shared := owner
+	shared.Level, shared.Caller = levelView, 2
+	if got := mileage(shared, logged); !slices.Equal(got, rest) {
+		t.Errorf("a viewer must not see the purchase: %v", got)
+	}
+	if got := mileage(shared, nil); got == nil || len(got) != 0 {
+		t.Errorf("empty: %v", got)
+	}
+}
+
 func timelineOf(t *testing.T, c *client, car int64, query string) timelineDTO {
 	t.Helper()
 	st, b := c.do("GET", fmt.Sprintf("/api/vehicles/%d/timeline%s", car, query), nil)
@@ -325,6 +345,29 @@ func TestTimeline(t *testing.T) {
 		t.Errorf("economy: %v", e.Economy)
 	}
 
+	// The chart comes with the first page. Its markers point into the list, and
+	// a service that changed tires is marked as that.
+	marks := func(d timelineDTO) string {
+		out := []string{}
+		for _, m := range d.Chart.Markers {
+			out = append(out, fmt.Sprintf("%d %s %s", m.Index, m.Mark, m.Kind))
+		}
+		return strings.Join(out, ", ")
+	}
+	if got := marks(all); got != "0 upgrades removed, 2 tires , 6 issues noticed, 7 issues noticed, 8 upgrades installed" {
+		t.Errorf("markers: %s", got)
+	}
+	line := []timelinePoint{{"2026-01-05", 1000}, {"2026-02-01", 1250}, {"2026-02-05", 1300}}
+	if !slices.Equal(all.Chart.Mileage, line) {
+		t.Errorf("mileage: %v", all.Chart.Mileage)
+	}
+	if d := timelineOf(t, owner, car, "?types=issues"); marks(d) != "2 issues noticed, 3 issues noticed" || len(d.Chart.Mileage) != 3 {
+		t.Errorf("filtered chart: %s %v", marks(d), d.Chart.Mileage)
+	}
+	if d := timelineOf(t, owner, car, "?offset=3"); d.Chart != nil {
+		t.Error("the chart is on the first page only")
+	}
+
 	// Without services, tire changes and fixes stand on their own.
 	if got := words(timelineOf(t, owner, car, "?types=tires,issues")); !slices.Equal(got, []string{"2026-02-01 tires/fitted",
 		"2026-02-01 issues/fixed Leak", "2026-01-18 issues/fixed Squeak", "2026-01-16 issues/noticed Squeak", "2026-01-15 issues/noticed Leak"}) {
@@ -347,7 +390,11 @@ func TestTimeline(t *testing.T) {
 		t.Errorf("past the end: %v", words(d))
 	}
 
-	// Private expenses stay with the owner.
+	// Private expenses stay with the owner, their odometer too.
+	owner.mustID("POST", v("expenses"), map[string]any{"category_id": cats.category(t, "Insurance"), "expense_date": "2026-01-25", "amount_cents": 1, "odometer": 1200})
+	if o, w := timelineOf(t, owner, car, ""), timelineOf(t, viewer, car, ""); len(o.Chart.Mileage) != 4 || !slices.Equal(w.Chart.Mileage, line) {
+		t.Errorf("mileage from a private expense: %v %v", o.Chart.Mileage, w.Chart.Mileage)
+	}
 	if got := strings.Join(words(timelineOf(t, viewer, car, "")), "|"); strings.Contains(got, "Insurance") || !strings.Contains(got, "Tolls") {
 		t.Errorf("viewer: %s", got)
 	}

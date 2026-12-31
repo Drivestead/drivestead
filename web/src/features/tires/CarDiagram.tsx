@@ -11,7 +11,7 @@ export const treadTone = (um: number, limit: number) => (um <= limit ? "text-des
 /** A car from above, front at the top, with something beside each tire. `tire` colors it. */
 export function CarDiagram({ side, tire, className }: { side: (p: Road) => React.ReactNode; tire?: (p: Road) => string | undefined; className?: string }) {
   return (
-    <div className={cn("grid grid-cols-[minmax(0,1fr)_min(5.5rem,26vw)_minmax(0,1fr)] grid-rows-2 gap-x-3 sm:grid-cols-[minmax(0,1fr)_6.5rem_minmax(0,1fr)]", className)}>
+    <div className={cn("grid grid-cols-[minmax(0,1fr)_min(5.5rem,22vw)_minmax(0,1fr)] grid-rows-2 gap-x-2 sm:gap-x-3 sm:grid-cols-[minmax(0,1fr)_6.5rem_minmax(0,1fr)]", className)}>
       <svg viewBox="0 0 104 190" aria-hidden className="col-start-2 row-span-2 row-start-1 h-auto w-full self-center">
         {/* wheels first, so that the body covers their inner edge */}
         {([["front_left", 3, 32], ["front_right", 87, 32], ["rear_left", 3, 126], ["rear_right", 87, 126]] as const).map(([p, x, y]) => (

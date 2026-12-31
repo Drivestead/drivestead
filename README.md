@@ -130,7 +130,7 @@ Open a section for the details.
 - Tires by set or one by one, staggered sizes included: where each one sits, its miles, tread, age and cost, with the wheels they are on. Rotations and seasonal swaps are kept as a history.
 - A replacement date worked out from your own tread readings, or from the age of the tire, in the schedule with an alert.
 - Note a problem when you notice it, with a photo, and close it with the service that fixed it.
-- One timeline per vehicle with everything logged on it, in date order.
+- One timeline per vehicle with everything logged on it, in date order, and a mileage chart with markers that lead to each entry.
 
 </details>
 

@@ -17,7 +17,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - A vehicle's **Schedule** tab has a list view, like Service and Upgrades.
 - **Tires and wheels.** A tab on each vehicle keeps every tire: position, miles, tread, age and cost, front and rear of different sizes, seasonal sets in storage, and the wheels they are on. Rotate, swap or replace them in a few taps, with or without a service record. After three tread readings the app estimates when to replace them; that date, or the age check, is in the schedule and can send an alert. Migration 0029 only adds tables.
 - **Issues.** Note a problem on a vehicle, with photos and a priority, and close it with the service that fixed it. High priority ones show on Home. Migration 0030 adds one table and one column.
-- **Timeline.** A tab on Insights shows everything logged on a vehicle in date order, with filters. It has its own switch, and its own place in the menu while Insights is hidden.
+- **Timeline.** A tab on Insights shows everything logged on a vehicle in date order, with filters. A chart above it shows the mileage over the years with a marker for each service, upgrade, tire change and issue; choose one to go to its entry. It has its own switch, and its own place in the menu while Insights is hidden.
 - **Automatic backup before an upgrade.** When a new version is about to change the database, it first makes and checks a backup in your backup folder. If that fails, nothing is changed and the app says why. `DRIVESTEAD_UPGRADE_BACKUP=false` turns it off.
 - Tires, Issues and Timeline can be hidden under **Admin → Features**. Hiding Tires also stops its line in the schedule and its alerts.
 - CSV exports of tires, tread readings and issues.

@@ -91,11 +91,11 @@ function Stepper({ label, value, onChange, u }: { label: string; value: number; 
   const clamp = (n: number) => Math.min(u.max, Math.max(0, Math.round(n * 10) / 10));
   return (
     <div className="flex items-center overflow-hidden rounded-md border border-input has-focus-visible:ring-2 has-focus-visible:ring-ring" role="group" aria-label={label}>
-      <button type="button" data-changes aria-label={`${label}: less`} className="grid h-11 w-9 min-w-6 place-items-center hover:bg-accent" onClick={() => onChange(clamp(value - u.step))}><Minus className="size-4" /></button>
-      <input aria-label={label} inputMode="decimal" className="h-11 w-10 bg-transparent text-center text-xl font-semibold tabular-nums outline-none" value={text}
+      <button type="button" data-changes aria-label={`${label}: less`} className="grid h-11 w-9 min-w-[24px] shrink-[99] place-items-center hover:bg-accent" onClick={() => onChange(clamp(value - u.step))}><Minus className="size-4" /></button>
+      <input aria-label={label} inputMode="decimal" className="h-11 w-10 min-w-0 bg-transparent text-center text-[min(1.25rem,7vw)] font-semibold tabular-nums outline-none" value={text}
         onChange={(e) => { setText(e.target.value); const n = Number(e.target.value.replace(",", ".")); if (e.target.value.trim() && Number.isFinite(n)) onChange(clamp(n)); }}
         onBlur={() => setText(String(value))} />
-      <button type="button" data-changes aria-label={`${label}: more`} className="grid h-11 w-9 min-w-6 place-items-center hover:bg-accent" onClick={() => onChange(clamp(value + u.step))}><Plus className="size-4" /></button>
+      <button type="button" data-changes aria-label={`${label}: more`} className="grid h-11 w-9 min-w-[24px] shrink-[99] place-items-center hover:bg-accent" onClick={() => onChange(clamp(value + u.step))}><Plus className="size-4" /></button>
     </div>
   );
 }
