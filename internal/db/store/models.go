@@ -407,6 +407,65 @@ type SystemSetting struct {
 	UpdatedBy *int64
 }
 
+type Tire struct {
+	ID                 int64
+	VehicleID          int64
+	SetID              int64
+	Brand              string
+	Model              *string
+	Size               string
+	DateCode           *string
+	Directional        int64
+	NewDepthUm         *int64
+	ReplaceAtUm        int64
+	AgeCheckYears      int64
+	WheelID            *int64
+	BoughtServiceID    *int64
+	PriceCents         *int64
+	RetiredOn          *string
+	PushNotifiedState  *string
+	EmailNotifiedState *string
+}
+
+type TireFit struct {
+	ID              int64
+	VehicleID       int64
+	TireID          int64
+	Position        string
+	OnDate          string
+	OnOdometer      int64
+	OffDate         *string
+	OffOdometer     *int64
+	ServiceRecordID *int64
+	CreatedBy       *int64
+}
+
+type TireReading struct {
+	ID         int64
+	VehicleID  int64
+	TireID     int64
+	MeasuredOn string
+	Odometer   int64
+	DepthUm    int64
+	InnerUm    *int64
+	CenterUm   *int64
+	OuterUm    *int64
+	CreatedBy  *int64
+}
+
+type TireSet struct {
+	ID        int64
+	UserID    int64
+	VehicleID int64
+	Name      string
+	Kind      *string
+	StoredAt  *string
+	Notes     *string
+	CreatedBy *int64
+	CreatedAt int64
+	UpdatedAt int64
+}
+
 type TrustedDevice struct {
 	ID            int64
 	UserID        int64
@@ -535,6 +594,23 @@ type Warranty struct {
 	Notes              *string
 	PushNotifiedState  *string
 	EmailNotifiedState *string
+	CreatedAt          int64
+	UpdatedAt          int64
+}
+
+type Wheel struct {
+	ID                 int64
+	UserID             int64
+	VehicleID          int64
+	Brand              *string
+	Model              *string
+	DiameterHundredths *int64
+	WidthHundredths    *int64
+	OffsetMm           *int64
+	BoltPattern        *string
+	Finish             *string
+	UpgradeID          *int64
+	CreatedBy          *int64
 	CreatedAt          int64
 	UpdatedAt          int64
 }

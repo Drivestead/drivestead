@@ -57,6 +57,17 @@ func (s *Server) runReminderNotifications(ctx context.Context) {
 	for _, r := range open {
 		byUser[r.UserID] = append(byUser[r.UserID], r)
 	}
+	tiresByUser := map[int64][]int64{}
+	if !s.tiresHidden(ctx) {
+		on, err := s.db.R.VehiclesWithTiresOn(ctx)
+		if err != nil {
+			s.log.Error("reminder notifications: list tires", "err", err)
+			return
+		}
+		for _, v := range on {
+			tiresByUser[v.UserID] = append(tiresByUser[v.UserID], v.ID)
+		}
+	}
 	docsByUser := map[int64][]store.Document{}
 	for _, d := range docs {
 		docsByUser[d.UserID] = append(docsByUser[d.UserID], d)
@@ -78,6 +89,9 @@ func (s *Server) runReminderNotifications(ctx context.Context) {
 		userIDs = append(userIDs, id)
 	}
 	for id := range dropsByUser {
+		userIDs = append(userIDs, id)
+	}
+	for id := range tiresByUser {
 		userIDs = append(userIDs, id)
 	}
 	slices.Sort(userIDs)
@@ -103,6 +117,12 @@ func (s *Server) runReminderNotifications(ctx context.Context) {
 			s.log.Error("reminder notifications: evaluate", "user_id", userID, "err", err)
 			continue
 		}
+		worn, err := s.tireNotices(ctx, u, tiresByUser[userID])
+		if err != nil {
+			s.log.Error("reminder notifications: evaluate tires", "user_id", userID, "err", err)
+			continue
+		}
+		services = append(services, worn...)
 		documents, err := s.documentNotices(ctx, u, docsByUser[userID])
 		if err != nil {
 			s.log.Error("reminder notifications: evaluate documents", "user_id", userID, "err", err)
@@ -211,6 +231,10 @@ func (s *Server) runReminderNotifications(ctx context.Context) {
 		}
 		for _, n := range services {
 			push, email := mark(n.channels, wantService)
+			if n.tireIDs != nil {
+				s.setTiresNotified(ctx, n.tireIDs, &n.tireState, push, email)
+				continue
+			}
 			s.markNotified(ctx, n.item, push, email)
 		}
 		for _, n := range documents {
@@ -339,6 +363,9 @@ type serviceNotice struct {
 	channels
 	item reminderDTO
 	line string
+	// For an entry worked out from tires: which ones, and what to remember.
+	tireIDs   []int64
+	tireState string
 }
 
 // serviceNotices picks the scheduled services whose state warrants a notice

@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	"github.com/Drivestead/drivestead/internal/auth"
+	"github.com/Drivestead/drivestead/internal/tires"
 )
 
 // Per-vehicle sharing: authorization matrix and behaviour tests.
@@ -272,7 +273,67 @@ func TestVehicleSharingMatrix(t *testing.T) {
 	warOwner := newWar(A, "service_record_id", fx.ownerSvc)
 	warB := newWar(B, "", 0)
 
+	// Tires: each caller's own set and wheels, and the owner's, on both cars.
+	setBody := static(map[string]any{"name": "Set", "tires": []any{map[string]any{"brand": "Corvane", "size": "205/55R16"}},
+		"new_wheels": []any{map[string]any{"brand": "Ardent"}}})
+	type madeTires struct{ set, tire, wheel int64 }
+	newTires := func(actor string, car int64) madeTires {
+		t.Helper()
+		st, b := fx.c[actor].do("POST", p("/api/vehicles/%d/tire-sets", car), setBody("", 0))
+		var d tiresDTO
+		if json.Unmarshal(b, &d); st != 201 {
+			t.Fatalf("add tires as %s: %d %s", actor, st, b)
+		}
+		s := d.Sets[len(d.Sets)-1]
+		return madeTires{s.ID, s.Tires[0].ID, d.Wheels[len(d.Wheels)-1].ID}
+	}
+	tiresO, tiresL, tiresB := newTires("owner", A), newTires("logger", A), newTires("owner", B)
+	day := func(odo int) map[string]any { return map[string]any{"date": "2026-05-05", "odometer": odo} }
+	treadBody := func(tire int64) func(string, int) any {
+		return func(_ string, i int) any {
+			b := day(3000 + i)
+			b["tires"] = []any{map[string]any{"tire_id": tire, "depth_um": 6000}}
+			return b
+		}
+	}
+	fitBody := func(tire int64) func(string, int) any {
+		return func(_ string, i int) any {
+			b := day(4000 + i)
+			b["kind"], b["positions"] = "swap", map[string]any{tires.Positions[i%5]: tire}
+			return b
+		}
+	}
+	wheelBody := static(map[string]any{"brand": "Ardent"})
+
 	rows := []matrixRow{
+		{"GET", "/api/vehicles/{id}/tires", p("/api/vehicles/%d/tires", A), nil, nil, st(200, 200, 200, 404, 404, 404, 200, 200)},
+		{"GET", "/api/vehicles/{id}/tires", p("/api/vehicles/%d/tires", B), nil, nil, st(200, 404, 404, 404, 404, 404, 404, 404)},
+		{"GET", "/api/tires/schedule", p("/api/tires/schedule?vehicle_id=%d", A), nil, nil, st(200, 200, 200, 404, 404, 404, 200, 200)},
+		{"GET", "/api/tires/schedule", p("/api/tires/schedule?vehicle_id=%d", B), nil, nil, st(200, 404, 404, 404, 404, 404, 404, 404)},
+		{"POST", "/api/vehicles/{id}/tire-sets", p("/api/vehicles/%d/tire-sets", A), setBody, nil, st(201, 201, 403, 404, 404, 404, 403, 201)},
+		{"POST", "/api/vehicles/{id}/tire-sets", p("/api/vehicles/%d/tire-sets", B), setBody, nil, st(201, 404, 404, 404, 404, 404, 403, 404)},
+		{"PUT", "/api/tire-sets/{id}", p("/api/tire-sets/%d", tiresO.set), static(map[string]any{"name": "New"}), nil, st(200, 403, 403, 404, 404, 404, 403, 403)},
+		{"PUT", "/api/tire-sets/{id}", p("/api/tire-sets/%d", tiresL.set), static(map[string]any{"name": "New"}), nil, st(200, 200, 403, 404, 404, 404, 403, 200)},
+		{"PUT", "/api/tire-sets/{id}", p("/api/tire-sets/%d", tiresB.set), static(map[string]any{"name": "New"}), nil, st(200, 404, 404, 404, 404, 404, 403, 404)},
+		{"POST", "/api/tire-sets/{id}/retire", p("/api/tire-sets/%d/retire", tiresO.set), static(map[string]any{"retired": false}), nil, st(200, 403, 403, 404, 404, 404, 403, 403)},
+		{"POST", "/api/tire-sets/{id}/retire", p("/api/tire-sets/%d/retire", tiresB.set), static(map[string]any{"retired": false}), nil, st(200, 404, 404, 404, 404, 404, 403, 404)},
+		{"DELETE", "/api/tire-sets/{id}", p("/api/tire-sets/%d", tiresO.set), nil, nil, st(skip, 403, 403, 404, 404, 404, 403, 403)},
+		{"DELETE", "/api/tire-sets/{id}", p("/api/tire-sets/%d", tiresB.set), nil, nil, st(skip, 404, 404, 404, 404, 404, 403, 404)},
+		{"DELETE", "/api/tires/{id}", p("/api/tires/%d", tiresO.tire), nil, nil, st(422, 403, 403, 404, 404, 404, 403, 403)},
+		{"DELETE", "/api/tires/{id}", p("/api/tires/%d", tiresB.tire), nil, nil, st(422, 404, 404, 404, 404, 404, 403, 404)},
+		{"POST", "/api/vehicles/{id}/tread", p("/api/vehicles/%d/tread", A), treadBody(tiresO.tire), nil, st(201, 201, 403, 404, 404, 404, 403, 201)},
+		{"POST", "/api/vehicles/{id}/tread", p("/api/vehicles/%d/tread", A), treadBody(tiresB.tire), nil, st(422, 422, 403, 404, 404, 404, 403, 422)},
+		{"POST", "/api/vehicles/{id}/tread", p("/api/vehicles/%d/tread", B), treadBody(tiresB.tire), nil, st(201, 404, 404, 404, 404, 404, 403, 404)},
+		{"POST", "/api/vehicles/{id}/tread/delete", p("/api/vehicles/%d/tread/delete", A), static(day(3000)), nil, st(200, 404, 403, 404, 404, 404, 403, 404)},
+		{"POST", "/api/vehicles/{id}/tire-changes", p("/api/vehicles/%d/tire-changes", A), fitBody(tiresO.tire), nil, st(201, 201, 403, 404, 404, 404, 403, 201)},
+		{"POST", "/api/vehicles/{id}/tire-changes", p("/api/vehicles/%d/tire-changes", A), fitBody(tiresB.tire), nil, st(422, 422, 403, 404, 404, 404, 403, 422)},
+		{"POST", "/api/vehicles/{id}/tire-changes", p("/api/vehicles/%d/tire-changes", B), fitBody(tiresB.tire), nil, st(201, 404, 404, 404, 404, 404, 403, 404)},
+		{"POST", "/api/vehicles/{id}/tire-changes/undo", p("/api/vehicles/%d/tire-changes/undo", B), static(day(4000)), nil, st(200, 404, 404, 404, 404, 404, 403, 404)},
+		{"POST", "/api/vehicles/{id}/tire-changes/undo", p("/api/vehicles/%d/tire-changes/undo", A), static(day(4000)), nil, st(skip, 403, 403, 404, 404, 404, 403, 403)},
+		{"PUT", "/api/wheels/{id}", p("/api/wheels/%d", tiresO.wheel), wheelBody, nil, st(200, 403, 403, 404, 404, 404, 403, 403)},
+		{"PUT", "/api/wheels/{id}", p("/api/wheels/%d", tiresB.wheel), wheelBody, nil, st(200, 404, 404, 404, 404, 404, 403, 404)},
+		{"DELETE", "/api/wheels/{id}", p("/api/wheels/%d", tiresO.wheel), nil, nil, st(skip, 403, 403, 404, 404, 404, 403, 403)},
+		{"DELETE", "/api/wheels/{id}", p("/api/wheels/%d", tiresB.wheel), nil, nil, st(skip, 404, 404, 404, 404, 404, 403, 404)},
 		// Warranties follow the record they cover; vehicle-wide ones are the owner's.
 		{"GET", "/api/vehicles/{id}/warranties", p("/api/vehicles/%d/warranties", A), nil, nil, st(200, 200, 200, 404, 404, 404, 200, 200)},
 		{"GET", "/api/vehicles/{id}/warranties", p("/api/vehicles/%d/warranties", B), nil, nil, st(200, 404, 404, 404, 404, 404, 404, 404)},
@@ -511,7 +572,7 @@ func TestVehicleSharingLists(t *testing.T) {
 	fx := newShareFixture(t)
 	lists := []string{"/api/vehicles", "/api/dashboard", "/api/reminders", "/api/documents", "/api/fuel/defaults",
 		"/api/export/vehicles", "/api/export/fuel", "/api/export/service", "/api/export/upgrades", "/api/export/expenses", "/api/export/reminders",
-		"/api/warranties", "/api/export/warranties"}
+		"/api/warranties", "/api/export/warranties", "/api/tires/schedule", "/api/export/tires", "/api/export/tread"}
 	secrets := []string{"Secret", "1234567", "12345.67", "2020-01-02"}
 	owner := fx.c["owner"]
 	cats := owner.expenses(fx.carA)
@@ -524,6 +585,21 @@ func TestVehicleSharingLists(t *testing.T) {
 	}
 	owner.mustID("POST", fmt.Sprintf("/api/vehicles/%d/warranties", fx.carA), map[string]any{"name": "Powertrain", "end_date": "2030-01-01"})
 	owner.mustID("POST", fmt.Sprintf("/api/vehicles/%d/warranties", fx.carB), map[string]any{"name": "SecretWarranty", "end_date": "2030-01-01"})
+	for _, car := range []struct {
+		id    int64
+		brand string
+	}{{fx.carA, "Corvane"}, {fx.carB, "SecretTire"}} {
+		st, b := owner.do("POST", fmt.Sprintf("/api/vehicles/%d/tire-sets", car.id), map[string]any{"date": "2026-01-01", "odometer": 1,
+			"tires": []any{map[string]any{"brand": car.brand, "size": "205/55R16", "date_code": "0120", "position": "front_left"}}})
+		var d tiresDTO
+		if json.Unmarshal(b, &d); st != 201 {
+			t.Fatalf("tires: %d %s", st, b)
+		}
+		if st, b := owner.do("POST", fmt.Sprintf("/api/vehicles/%d/tread", car.id), map[string]any{"date": "2026-01-01", "odometer": 1,
+			"tires": []any{map[string]any{"tire_id": d.Sets[0].Tires[0].ID, "depth_um": 7000}}}); st != 201 {
+			t.Fatalf("tread: %d %s", st, b)
+		}
+	}
 	for _, actor := range []string{"logger", "viewer", "stranger", "revoked", "admin", "loggerRO"} {
 		for _, path := range lists {
 			st, body := fx.c[actor].do("GET", path, nil)

@@ -402,6 +402,12 @@ func (c *mcpCall) upcomingService(ctx context.Context, in mcpVehicleArg) (any, e
 	if err := c.read(ctx, c.s.handleListReminders, in.VehicleID, nil, &rows); err != nil {
 		return nil, err
 	}
+	var tireRows []reminderDTO // the entry worked out from the tires, if any
+	if err := c.read(ctx, c.s.handleTireSchedule, in.VehicleID, nil, &tireRows); err != nil {
+		return nil, err
+	}
+	rows = append(rows, tireRows...)
+	sortReminders(rows)
 	out := []mcpDueService{}
 	total := 0
 	for _, x := range rows {

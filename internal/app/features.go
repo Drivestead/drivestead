@@ -14,13 +14,15 @@ import (
 
 // Parts of the app an admin can leave out of the menus, for everyone. This is
 // about a simpler screen, not access: the server keeps answering for a hidden
-// feature, and its records, reminders, reports and exports carry on.
+// feature, and its records, reminders, reports and exports carry on. The one
+// exception is Tires, whose line in the schedule and its alerts go too: they
+// are only a view of the tires (see tires_schedule.go).
 
 const settingHiddenFeatures = "hidden_features" // JSON list of names
 
 // hideableFeatures are the names the interface knows, in the order it shows
 // them. Keep in step with web/src/lib/features.ts.
-var hideableFeatures = []string{"insights", "reports", "upgrades", "expenses", "warranties", "documents", "photos"}
+var hideableFeatures = []string{"insights", "reports", "upgrades", "expenses", "warranties", "documents", "photos", featureTires}
 
 // hiddenFeatures reads the list. Names this version doesn't know are left out.
 func hiddenFeatures(ctx context.Context, q *store.Queries) ([]string, error) {

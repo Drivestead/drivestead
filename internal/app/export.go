@@ -192,6 +192,16 @@ func (s *Server) handleExportCSV(w http.ResponseWriter, r *http.Request) {
 			rows = append(rows, []string{fmtInt(m.ID), fmtInt(m.VehicleID), vname[m.VehicleID], m.Name, covers,
 				x.RecordDate, sp(m.EndDate), ip(m.EndOdometer), sp(m.Notes)})
 		}
+	case "tires":
+		if rows, err = s.tireRows(ctx, avs); err != nil {
+			s.dbErr(w, r, err)
+			return
+		}
+	case "tread":
+		if rows, err = s.treadRows(ctx, avs); err != nil {
+			s.dbErr(w, r, err)
+			return
+		}
 	default:
 		notFound(w)
 		return
