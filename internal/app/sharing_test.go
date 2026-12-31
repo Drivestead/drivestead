@@ -924,3 +924,27 @@ func TestImportIntoSharedVehicleIsOwnerOnly(t *testing.T) {
 		t.Errorf("%d imported fill-ups have no created_by", n)
 	}
 }
+
+// Entering the date and odometer of a change that someone else logged must
+// not replace it.
+func TestSharedUserCannotReplaceOwnersTireChange(t *testing.T) {
+	fx := newShareFixture(t)
+	url := fmt.Sprintf("/api/vehicles/%d/", fx.carA)
+	st, b := fx.c["owner"].do("POST", url+"tire-sets", map[string]any{"date": "2026-01-01", "odometer": 1500, "tires": []any{
+		map[string]any{"brand": "Corvane", "size": "205/55R16", "position": "front_left"}}})
+	var d tiresDTO
+	if err := json.Unmarshal(b, &d); st != 201 || err != nil {
+		t.Fatalf("owner adds tires: %d %s", st, b)
+	}
+	body := map[string]any{"kind": "swap", "date": "2026-01-01", "odometer": 1500, "positions": map[string]any{"rear_left": d.Sets[0].Tires[0].ID}}
+	if st, b := fx.c["logger"].do("POST", url+"tire-changes", body); st != 422 || !strings.Contains(string(b), "someone else") {
+		t.Fatalf("same day and odometer: %d %s", st, b)
+	}
+	body["odometer"] = 1600
+	if st, b := fx.c["logger"].do("POST", url+"tire-changes", body); st != 201 {
+		t.Fatalf("a later change: %d %s", st, b)
+	}
+	if st, b := fx.c["owner"].do("POST", url+"tire-changes", with(body, "positions", map[string]any{"rear_right": d.Sets[0].Tires[0].ID})); st != 201 {
+		t.Fatalf("the owner may correct it: %d %s", st, b)
+	}
+}
