@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { duration, economyOf, moneyTick, shortNames, centsToInput, vehicleTitle } from "./format";
+import { duration, economyOf, moneyTick, shortNames, centsToInput, vehicleTitle, last12From } from "./format";
 
 describe("format helpers", () => {
   it("shows cents in an input", () => {
@@ -35,5 +35,13 @@ describe("format helpers", () => {
     expect(tick(9999)).toBe("$9,999");
     expect(tick(350_000)).toBe("$350K");
     expect(tick(1_400_000)).toBe("$1.4M");
+  });
+});
+
+describe("last12From", () => {
+  it("starts eleven months back, on the first", () => {
+    expect(last12From("2027-01-01")).toBe("2026-02-01");
+    expect(last12From("2026-12-31")).toBe("2026-01-01");
+    expect(last12From("2027-03-15")).toBe("2026-04-01");
   });
 });

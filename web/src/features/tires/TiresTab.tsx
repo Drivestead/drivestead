@@ -1,3 +1,4 @@
+import { More } from "@/components/ui/menu";
 import { loadError } from "@/lib/loadError";
 import * as React from "react";
 import { Link } from "react-router";
@@ -40,13 +41,18 @@ export function TiresTab({ v }: { v: Vehicle }) {
     <>
       {canLog && (
         <div className="mb-3 flex flex-wrap gap-2 sm:justify-end">
-          {on.size > 0 && <>
+          {on.size > 0 ? <>
             <Button className={wide} onClick={() => setOpen("tread")}><Ruler /> Log tread</Button>
-            {on.size > 1 && <Button variant="outline" className={wide} onClick={() => setOpen("rotate")}><ArrowDownUp /> Rotate</Button>}
-            <Button variant="outline" className={wide} onClick={() => setOpen("replace")}><CircleDot /> Replace tires</Button>
+            <More className="h-full min-h-9 max-sm:w-full pointer-coarse:min-h-11">
+              {on.size > 1 && <Button variant="ghost" onClick={() => setOpen("rotate")}><ArrowDownUp /> Rotate</Button>}
+              <Button variant="ghost" onClick={() => setOpen("replace")}><CircleDot /> Replace tires</Button>
+              {stored.length > 0 && <Button variant="ghost" onClick={() => setOpen("swap")}><RefreshCw /> Swap sets</Button>}
+              <Button variant="ghost" onClick={() => setOpen("add")}><Plus /> Add set</Button>
+            </More>
+          </> : <>
+            {stored.length > 0 && <Button variant="outline" className={wide} onClick={() => setOpen("swap")}><RefreshCw /> Swap sets</Button>}
+            <Button className={wide} onClick={() => setOpen("add")}><Plus /> Add set</Button>
           </>}
-          {stored.length > 0 && <Button variant="outline" className={wide} onClick={() => setOpen("swap")}><RefreshCw /> Swap sets</Button>}
-          <Button variant={on.size ? "outline" : "default"} className={wide} onClick={() => setOpen("add")}><Plus /> Add set</Button>
         </div>
       )}
       {!t.sets.length && <EmptyState icon={<CircleDot className="size-8" />} title="No tires yet">{canLog ? "Add the set on the car to follow its distance, tread and age." : "The owner hasn't added any."}</EmptyState>}

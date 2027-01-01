@@ -105,7 +105,7 @@ export function PageHeader({ title, description, actions, back, tabs }: {
       {back && <div className="max-md:-mb-2">{back}</div>}
       <div className={cn("flex flex-wrap items-center justify-between gap-x-4 gap-y-2 pt-1 md:pt-3", tabs ? "pb-1 md:pb-3" : "pb-4 md:pb-6")}>
         <div className="min-w-0">
-          <PageTitle className="text-2xl font-semibold leading-tight wrap-anywhere md:text-4xl">{title}</PageTitle>
+          <PageTitle className="text-3xl font-semibold leading-tight wrap-anywhere md:text-4xl">{title}</PageTitle>
           {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
         </div>
         {actions && <div className="flex flex-wrap gap-2">{actions}</div>}

@@ -189,6 +189,15 @@ export function FillUpPage() {
   // Only vehicles the caller can log on (their own, or shared with log access).
   const active = (vehicles.data ?? []).filter((v) => !v.archived && v.access !== "view");
   if (!active.length) {
+    const seen = (vehicles.data ?? []).filter((v) => !v.archived);
+    if (seen.length) {
+      return (
+        <EmptyState icon={<Fuel className="size-8" />} title="You can't log fill-ups yet">
+          {seen.length === 1 ? `${vehicleTitle(seen[0])} is` : "The vehicles you can see are"} shared with you to view only. The owner or an admin can let you log.
+          <div><Button asChild variant="outline" className="mt-3"><Link to={seen.length === 1 ? `/vehicles/${seen[0].id}` : "/vehicles"}>{seen.length === 1 ? "Open vehicle" : "See vehicles"}</Link></Button></div>
+        </EmptyState>
+      );
+    }
     return (
       <EmptyState icon={<Fuel className="size-8" />} title="Add a vehicle first">
         <Button asChild className="mt-2"><Link to="/vehicles?new=1">Add vehicle</Link></Button>

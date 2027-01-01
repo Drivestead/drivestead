@@ -227,7 +227,7 @@ function EmailCard() {
         {!user.email_verified && <p className="text-sm text-muted-foreground">Only verified addresses receive mail.</p>}
         {msg && <Notice>{msg}</Notice>}
         {needsCode && (
-          <div className="grid gap-2 rounded-md border p-3">
+          <div className="grid gap-2 border-y py-3">
             <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); if (code) void verify(); }}>
               <Field label="Verification code" htmlFor="e_code">
                 <Input id="e_code" inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} className="w-40" />
@@ -500,9 +500,9 @@ function IdentitiesCard() {
       <div className="grid gap-3 text-sm">
         <ErrorBox error={err} />
         {ids.data?.length ? (
-          <ul className="divide-y rounded-md border">
+          <ul className="-my-1 divide-y">
             {ids.data.map((i) => (
-              <li key={i.id} className="flex items-center justify-between gap-2 p-2">
+              <li key={i.id} className="flex items-center justify-between gap-2 py-2">
                 <span><Badge variant="outline" className="mr-2 uppercase">{i.provider}</Badge><span className="font-mono text-xs">{i.subject}</span></span>
                 <Button variant="ghost" size="icon" aria-label="Unlink" onClick={() => unlink(i)}><X /></Button>
               </li>
@@ -754,7 +754,7 @@ function PreferencesCard() {
   const qc = useQueryClient();
   const saved = React.useRef(user);
   const queue = React.useRef(Promise.resolve());
-  const [status, setStatus] = React.useState<{ box: PrefsBox; state: "saved" } | { box: PrefsBox; state: "failed"; message: string } | null>(null);
+  const [status, setStatus] = React.useState<{ box: PrefsBox; state: "saved"; keys: (keyof PrefsValues)[] } | { box: PrefsBox; state: "failed"; message: string } | null>(null);
   const [spoken, setSpoken] = React.useState("");
   const { register, setError, clearErrors, formState, setValue, getValues, watch } = useForm<PrefsValues>({ defaultValues: prefsOf(user) });
   // The chosen color shows at once; one that could not be saved goes back.
@@ -785,7 +785,7 @@ function PreferencesCard() {
         saved.current = u;
         setUser(u);
         dataKeys.forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
-        setStatus({ box, state: "saved" });
+        setStatus({ box, state: "saved", keys });
         setSpoken(`${what} saved.`);
       } catch (x) {
         const message = applyFieldErrors(x, setError);
@@ -817,6 +817,10 @@ function PreferencesCard() {
     register(k, { onChange: () => save(box, what, { [k]: getValues(k) }) });
   const note = (box: PrefsBox) => status?.box === box && status.state === "saved" &&
     <span aria-hidden className="flex items-center gap-1 text-sm font-medium text-success"><Check className="size-4" />Saved</span>;
+  /** Under the field just changed, where it is in view; otherwise its usual hint. */
+  const hint = (k: keyof PrefsValues, text?: string) => (status?.state === "saved" && status.keys.includes(k)
+    ? <span aria-hidden className="flex items-center gap-1 font-medium text-success"><Check className="size-3.5" />Saved</span>
+    : text);
   const failed = (box: PrefsBox) => status?.box === box && status.state === "failed" &&
     <div className="mb-3"><ErrorBox error={new Error(status.message)} /></div>;
   const units = (v: Pick<PrefsValues, "distance_unit" | "volume_unit" | "economy_unit">) => {
@@ -837,25 +841,25 @@ function PreferencesCard() {
         aside={<div className="flex flex-wrap gap-1.5"><Button size="sm" variant="outline" onClick={us}>Use US units</Button><Button size="sm" variant="outline" onClick={metric}>Use metric units</Button></div>}>
         {failed("units")}
         <div className="grid gap-3 sm:grid-cols-3">
-          <Field label="Distance" htmlFor="distance_unit" error={e.distance_unit?.message}>
+          <Field label="Distance" htmlFor="distance_unit" error={e.distance_unit?.message} hint={hint("distance_unit")}>
             <Select id="distance_unit" {...picked("units", "Distance", "distance_unit")}><option value="mi">Miles</option><option value="km">Kilometers</option></Select>
           </Field>
-          <Field label="Volume" htmlFor="volume_unit" error={e.volume_unit?.message}>
+          <Field label="Volume" htmlFor="volume_unit" error={e.volume_unit?.message} hint={hint("volume_unit")}>
             <Select id="volume_unit" {...picked("units", "Volume", "volume_unit")}><option value="gal_us">US gallons</option><option value="l">Liters</option></Select>
           </Field>
-          <Field label="Fuel economy" htmlFor="economy_unit" error={e.economy_unit?.message}>
+          <Field label="Fuel economy" htmlFor="economy_unit" error={e.economy_unit?.message} hint={hint("economy_unit")}>
             <Select id="economy_unit" {...picked("units", "Fuel economy", "economy_unit")}>
               <option value="mpg_us">MPG (US)</option><option value="l_100km">L/100 km</option><option value="km_l">km/L</option>
             </Select>
           </Field>
-          <Field label="Currency" htmlFor="currency" error={e.currency?.message} hint="3-letter code, e.g. USD">
+          <Field label="Currency" htmlFor="currency" error={e.currency?.message} hint={hint("currency", "3-letter code, e.g. USD")}>
             <Input id="currency" maxLength={3} className="uppercase" {...typed("units", "Currency", "currency")} />
           </Field>
-          <Field label="Time zone" htmlFor="timezone" error={e.timezone?.message} hint="Used for due dates and reminder emails">
+          <Field label="Time zone" htmlFor="timezone" error={e.timezone?.message} hint={hint("timezone", "Used for due dates and reminder emails")}>
             <Input id="timezone" list="tz-list" {...typed("units", "Time zone", "timezone")} />
             <datalist id="tz-list">{COMMON_TZ.map((z) => <option key={z} value={z} />)}</datalist>
           </Field>
-          <Field label="Fuel tracking" htmlFor="fuel_tracking" error={e.fuel_tracking?.message}>
+          <Field label="Fuel tracking" htmlFor="fuel_tracking" error={e.fuel_tracking?.message} hint={hint("fuel_tracking")}>
             <Select id="fuel_tracking" {...picked("units", "Fuel tracking", "fuel_tracking")}>
               <option value="odometer">Odometer reading (recommended)</option>
               <option value="trip">Trip distance per fill-up</option>
@@ -868,7 +872,7 @@ function PreferencesCard() {
       <TitledBox title="Vehicles on Home" note={note("home")} hint="How they look at the top of the page" icon={Car}>
         <div>
           {failed("home")}
-          <Field label="Style" htmlFor="home_vehicles" error={e.home_vehicles?.message} hint={HOME_VEHICLES[watch("home_vehicles")].hint}>
+          <Field label="Style" htmlFor="home_vehicles" error={e.home_vehicles?.message} hint={hint("home_vehicles", HOME_VEHICLES[watch("home_vehicles")].hint)}>
             <Select id="home_vehicles" className="sm:max-w-xs" {...picked("home", "Vehicle style", "home_vehicles")}>
               {Object.entries(HOME_VEHICLES).map(([style, { name }]) => <option key={style} value={style}>{name}</option>)}
             </Select>
@@ -892,16 +896,16 @@ function PreferencesCard() {
             and <strong>past due</strong> after the grace window.
           </p>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <Field label={`Approaching: within (${dist})`} htmlFor="rld" error={e.reminder_lead_distance?.message}>
+            <Field label={`Approaching: within (${dist})`} htmlFor="rld" error={e.reminder_lead_distance?.message} hint={hint("reminder_lead_distance")}>
               <Input id="rld" inputMode="numeric" {...typed("reminders", "Approaching distance", "reminder_lead_distance")} />
             </Field>
-            <Field label="Approaching: within (days)" htmlFor="rlday" error={e.reminder_lead_days?.message}>
+            <Field label="Approaching: within (days)" htmlFor="rlday" error={e.reminder_lead_days?.message} hint={hint("reminder_lead_days")}>
               <Input id="rlday" inputMode="numeric" {...typed("reminders", "Approaching days", "reminder_lead_days")} />
             </Field>
-            <Field label={`Past due: more than (${dist}) over`} htmlFor="rod" error={e.reminder_overdue_distance?.message}>
+            <Field label={`Past due: more than (${dist}) over`} htmlFor="rod" error={e.reminder_overdue_distance?.message} hint={hint("reminder_overdue_distance")}>
               <Input id="rod" inputMode="numeric" {...typed("reminders", "Past due distance", "reminder_overdue_distance")} />
             </Field>
-            <Field label="Past due: more than (days) late" htmlFor="roday" error={e.reminder_overdue_days?.message}>
+            <Field label="Past due: more than (days) late" htmlFor="roday" error={e.reminder_overdue_days?.message} hint={hint("reminder_overdue_days")}>
               <Input id="roday" inputMode="numeric" {...typed("reminders", "Past due days", "reminder_overdue_days")} />
             </Field>
           </div>
@@ -972,9 +976,9 @@ function ServiceTypesCard() {
           <Input placeholder="New type, e.g. Coolant flush" value={name} onChange={(e) => setName(e.target.value)} aria-label="New service type" />
           <Button type="submit" disabled={!name.trim()}>Add</Button>
         </form>
-        <ul className="divide-y rounded-md border">
+        <ul className="-my-1 divide-y">
           {types.data?.map((t) => (
-            <li key={t.id} className="flex flex-wrap items-center justify-between gap-2 p-2">
+            <li key={t.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
               <span className={t.archived ? "text-muted-foreground line-through" : ""}>{t.name}</span>
               <span className="flex gap-1">
                 <Button variant="ghost" size="icon" aria-label={`Rename ${t.name}`} onClick={() => setEdit({ ...t })}><Pencil /></Button>
@@ -1024,9 +1028,9 @@ function ExpenseCategoriesCard() {
           <Input placeholder="New category, e.g. Ferry" value={name} onChange={(e) => setName(e.target.value)} aria-label="New expense category" />
           <Button type="submit" disabled={!name.trim()}>Add</Button>
         </form>
-        <ul className="divide-y rounded-md border">
+        <ul className="-my-1 divide-y">
           {cats.data?.map((c) => (
-            <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 p-2">
+            <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
               <span className={c.archived ? "text-muted-foreground line-through" : ""}>{c.name}</span>
               <span className="flex flex-wrap items-center gap-1">
                 <label className="mr-2 flex items-center gap-1.5 text-xs text-muted-foreground">

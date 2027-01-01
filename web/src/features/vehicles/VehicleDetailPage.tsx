@@ -1,15 +1,15 @@
+import { scheduleFacts } from "@/features/reminders/scheduleFacts";
 import { loadError } from "@/lib/loadError";
 import { PageTitle } from "@/components/ui/page-title";
 import * as React from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, ArrowDown, ArrowUp, ArrowUpDown, CalendarClock, CheckCircle2, ChevronLeft, ClipboardList, Eye, Fuel, Pencil, Plus, Receipt, Trash2, Users, Wallet, Wrench, Zap } from "lucide-react";
+import { AlertTriangle, ArrowDown, ArrowUp, ArrowUpDown, CalendarClock, CheckCircle2, ChevronLeft, ClipboardList, Eye, Fuel, Pencil, Plus, Receipt, Trash2, Users, Wallet, Wrench, Zap, ChevronDown } from "lucide-react";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 import { apiUrl, del, post } from "@/lib/api";
 import { dataKeys, useExpenses, useFuel, useReminders, useService, useServiceTypes, useUpgrades, useVehicle, useVehicles } from "@/lib/queries";
 import {
-  civilDate, dateTime, distanceLabel, distanceWord, economyLabel, money, moneyAmount, num, todayISO, vehicleTitle, volumeLabel,
-} from "@/lib/format";
+  civilDate, dateTime, distanceLabel, distanceWord, economyLabel, money, moneyAmount, num, todayISO, vehicleTitle, volumeLabel, last12From } from "@/lib/format";
 import { parseNumber, UNREADABLE_WHOLE } from "@/lib/numbers";
 import type { Expense, ExpenseRecurrence, FuelLog, LoggedBy, Part, Reminder, ServiceRecord, Upgrade, Vehicle } from "@/lib/types";
 import { loadFuelSort, nextSort, saveFuelSort, sortFuel, withTrip, type FuelSort, type FuelSortKey } from "@/lib/fuelSort";
@@ -281,6 +281,17 @@ function Overview({ v, onTab }: { v: Vehicle; onTab: (t: Tab) => void }) {
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-3 md:gap-5 lg:grid-cols-2">
+      {allSpent === 0 && fuel.data!.logs.length === 0 && !service.data!.length && !v.purchase_price_cents && !v.purchase_date ? (
+        <TitledBox title="Start the log" icon={Fuel} className="lg:col-span-full">
+          {canLog(v) ? <>
+            <p className="mb-3 text-muted-foreground">Fuel economy and spending show here after the first entries.</p>
+            <div className="flex flex-wrap gap-2">
+              <Button asChild><Link to={`/fuel/new?vehicle=${v.id}`}>Add fill-up</Link></Button>
+              <Button variant="outline" onClick={() => onTab("service")}>Log service</Button>
+            </div>
+          </> : <p className="text-muted-foreground">Nothing is logged yet.</p>}
+        </TitledBox>
+      ) : <>
       <TitledBox title="Fuel economy" note={econ} icon={Fuel}>
         <Facts className="lg:grid-cols-2 lg:gap-y-4" items={[
           ["Last", num(s?.last, 1)],
@@ -303,6 +314,7 @@ function Overview({ v, onTab }: { v: Vehicle; onTab: (t: Tab) => void }) {
           )}
         </div>
       </TitledBox>
+      </>}
       <TitledBox title="Scheduled services" icon={CalendarClock} className="lg:col-span-full"
         aside={<button type="button" className="min-h-11 text-sm font-medium underline underline-offset-4" onClick={() => onTab("schedule")}>View schedule</button>}>
         {open.length === 0 ? <p className="text-muted-foreground">Nothing scheduled.</p> : (
@@ -502,11 +514,11 @@ function ServiceTab({ v }: { v: Vehicle }) {
   const actions = (r: ServiceRecord) =>
     r.can_edit ? (
       <span className="flex">
-        <Button variant="ghost" size="icon" aria-label="Edit service" onClick={() => setEdit(r)}><Pencil /></Button>
-        <Button variant="ghost" size="icon" aria-label="Delete service" onClick={() => remove(`api/service/${r.id}`, "service record", " Scheduled services it marked as done are not changed back.")}><Trash2 /></Button>
+        <Button variant="ghost" size="sm" aria-label="Edit service" onClick={() => setEdit(r)}>Edit</Button>
+        <Button variant="ghost" size="sm" aria-label="Delete service" onClick={() => remove(`api/service/${r.id}`, "service record", " Scheduled services it marked as done are not changed back.")}>Delete</Button>
       </span>
     ) : (
-      <Button variant="ghost" size="icon" aria-label="View receipts" onClick={() => setViewing(r)}><Eye /></Button>
+      <Button variant="ghost" size="sm" aria-label="View receipts" onClick={() => setViewing(r)}>Receipts</Button>
     );
   const entries = listed.map((r) => ({
     key: r.id,
@@ -672,8 +684,8 @@ function ExpensesTab({ v }: { v: Vehicle }) {
   const owner = list.access === "owner";
   const canAdd = list.access !== "view";
   const exp = edit !== "new" ? edit : null;
-  const year = todayISO().slice(0, 4);
-  const thisYear = list.expenses.filter((x) => x.expense_date.startsWith(year)).reduce((a, x) => a + x.amount_cents, 0);
+  const from = last12From(), today = todayISO();
+  const recent = list.expenses.filter((x) => x.expense_date >= from && x.expense_date <= today).reduce((a, x) => a + x.amount_cents, 0);
   const allTime = list.expenses.reduce((a, x) => a + x.amount_cents, 0);
   const stop = async (r: ExpenseRecurrence) => {
     if (!confirm(`Stop repeating ${r.category_name}? Entries already added are kept.`)) return;
@@ -689,7 +701,7 @@ function ExpensesTab({ v }: { v: Vehicle }) {
     <>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <span className="text-sm text-muted-foreground">
-          {year}: <strong className="text-foreground">{money(thisYear, user.currency)}</strong>.
+          Last 12 months: <strong className="text-foreground">{money(recent, user.currency)}</strong>.
           {" "}All time: <strong className="text-foreground">{money(allTime, user.currency)}</strong>
         </span>
         {canAdd && <Button className="ml-auto" onClick={() => setEdit("new")}><Plus /> Add expense</Button>}
@@ -835,7 +847,10 @@ export function ReminderList({ reminders, showVehicle, view = "grid" }: { remind
         <div className="grid gap-6">
           {groups.map((g) => {
             const projected = g.items.find((r) => !r.completed && (r.estimate || r.estimate_unavailable === "stale"));
-            const list = g.items.map((r) => <ReminderCard key={r.id} r={r} actions={actions(r)} />);
+            const list = g.items.map((r) => {
+              const card = <ReminderCard key={r.id} r={r} actions={actions(r)} />;
+              return r.completed || r.status !== "ok" ? card : <FoldedService key={r.id} r={r}>{card}</FoldedService>;
+            });
             return showVehicle ? (
               <VehicleBox key={g.vehicleId} name={g.name} vehicleId={g.vehicleId} vehicle={vehicles.data?.find((v) => v.id === g.vehicleId)} items={g.items} projected={projected}>
                 {/* The strip above ends in an edge of its own. */}
@@ -862,6 +877,21 @@ export function ReminderList({ reminders, showVehicle, view = "grid" }: { remind
   );
 }
 
+/** A service with nothing to do yet: one line until opened. */
+function FoldedService({ r, children }: { r: Reminder; children: React.ReactNode }) {
+  return (
+    <details className="group/ok border-t">
+      <summary className="flex min-h-11 list-none items-center gap-2 py-2 focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
+        <h3 className="min-w-0 flex-1 font-semibold leading-snug wrap-anywhere">{r.title}</h3>
+        <span className="shrink-0 text-sm tabular-nums text-muted-foreground">{scheduleFacts(r).due.value}</span>
+        <StatusBadge status={r.status} estimated={r.status_estimated} />
+        <ChevronDown className="size-4 shrink-0 text-muted-foreground group-open/ok:rotate-180" aria-hidden />
+      </summary>
+      <div className="[&>*]:border-t-0">{children}</div>
+    </details>
+  );
+}
+
 /**
  * "Mark done" logs the work: the service form, already filled in. Moving the
  * date without a record stays one step away, and what was typed is kept.
@@ -884,7 +914,7 @@ function MarkDone({ reminder, dateOnly, setDateOnly, onDone }: { reminder: Remin
       {dateOnly && <CompleteForm reminder={reminder} onDone={onDone} />}
       <div hidden={dateOnly}>
         {types.isLoading ? <Loading /> : loadError(types) ? <ErrorBox error={loadError(types)} /> :
-          <ServiceForm vehicleId={reminder.vehicle_id} reminderId={reminder.id} defaultTypeId={reminder.service_type_id ?? undefined}
+          <ServiceForm vehicleId={reminder.vehicle_id} reminderId={reminder.id} defaultTypeId={reminder.service_type_id ?? undefined} suggest={reminder.service_type_id ? undefined : reminder.title}
             isOwner={(reminder.access ?? "owner") === "owner"} onSaved={onDone} />}
       </div>
     </div>

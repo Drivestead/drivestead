@@ -1,14 +1,16 @@
 import { loadError } from "@/lib/loadError";
 import * as React from "react";
 import { CalendarClock, Plus } from "lucide-react";
-import { useReminders, useVehicles } from "@/lib/queries";
+import { useReminders, useVehicles, useWarranties } from "@/lib/queries";
 import { LogService } from "@/features/service/LogService";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Checkbox } from "@/components/ui/input";
-import { ErrorBox, Loading, PageHeader, Tabs } from "@/components/ui/misc";
+import { Link, useSearchParams } from "react-router";
+import { vehicleTitle } from "@/lib/format";
+import type { Vehicle } from "@/lib/types";
+import { EmptyState, ErrorBox, Loading, Notice, PageHeader, Tabs } from "@/components/ui/misc";
 import { ReminderList } from "@/features/vehicles/VehicleDetailPage";
-import { useSearchParams } from "react-router";
 import { WarrantiesPanel } from "@/features/warranties/Warranties";
 import { useShown } from "@/lib/features";
 import { useInSight } from "@/features/vehicles/archived";
@@ -28,17 +30,21 @@ export function ServicePage() {
   const [adding, setAdding] = React.useState(false);
   const [logging, setLogging] = React.useState(false);
   // Neither button leads anywhere without a vehicle the caller may use it on.
-  const current = (useVehicles().data ?? []).filter((v) => !v.archived);
+  const vehicles = useVehicles();
+  const warranties = useWarranties();
+  const current = (vehicles.data ?? []).filter((v) => !v.archived);
   const loggable = current.filter((v) => v.access !== "view");
   const canSchedule = current.some((v) => v.access === "owner");
   const [showDone, setShowDone] = React.useState(false);
+  // The record goes to the vehicle's own tab, so say that it was saved and where.
+  const [logged, setLogged] = React.useState<Vehicle | null>(null);
   const list = (reminders.data ?? []).filter((r) => (showDone || !r.completed) && inSight(r));
   return (
     <>
       <PageHeader
         title="Service"
         actions={tab === "scheduled" && loggable.length > 0 && <>
-          <Button onClick={() => setLogging(true)}><Plus /> Log service</Button>
+          <Button onClick={() => { setLogged(null); setLogging(true); }}><Plus /> Log service</Button>
           {canSchedule && (
             <Button variant="outline" aria-label="Schedule service" onClick={() => setAdding(true)}>
               <CalendarClock /> <span>Schedule<span className="max-sm:hidden"> service</span></span>
@@ -56,20 +62,34 @@ export function ServicePage() {
       {tab === "warranties" ? (
         <>
           <HiddenNote feature="warranties" />
-          <p className="mb-4 text-sm text-muted-foreground">What's still covered, on every vehicle. Choose how you're told under Settings, Preferences.</p>
+          {warranties.data?.length === 0 && <p className="mb-4 text-sm text-muted-foreground">What's still covered, on every vehicle. Choose how you're told under Settings, Preferences.</p>}
           <WarrantiesPanel />
         </>
       ) : (
         <>
-          <p className="mb-2 max-w-3xl text-sm text-muted-foreground">
-            Due by mileage, date, or whichever comes first. Mileage due dates are estimated from your recent driving. Email alerts follow your thresholds in Settings.
-          </p>
-          <Checkbox className="mb-3 min-h-11" label="Show completed" checked={showDone} onChange={(e) => setShowDone(e.target.checked)} />
-          {reminders.isLoading ? <Loading /> : loadError(reminders) ? <ErrorBox error={loadError(reminders)} /> : <ReminderList reminders={list} showVehicle />}
+          {logged && (
+            <Notice className="mb-3">
+              <span role="status">Saved to {vehicleTitle(logged)}.</span>{" "}
+              <Link className="inline-block py-1 font-medium underline underline-offset-4" to={`/vehicles/${logged.id}?tab=service`}>View record</Link>
+            </Notice>
+          )}
+          {vehicles.data && current.length === 0 ? (
+            <EmptyState icon={<CalendarClock className="size-8" />} title="Add a vehicle first">
+              Then schedule its services and log the work here.
+              <div><Button asChild className="mt-3"><Link to="/vehicles?new=1">Add vehicle</Link></Button></div>
+            </EmptyState>
+          ) : (
+            <>
+              {(reminders.data ?? []).some((r) => (showDone || r.completed) && inSight(r)) && (
+                <Checkbox className="mb-3 min-h-11" label="Show completed" checked={showDone} onChange={(e) => setShowDone(e.target.checked)} />
+              )}
+              {reminders.isLoading ? <Loading /> : loadError(reminders) ? <ErrorBox error={loadError(reminders)} /> : <ReminderList reminders={list} showVehicle />}
+            </>
+          )}
         </>
       )}
       <Dialog open={logging} onClose={() => setLogging(false)} title="Log service" wide>
-        {logging && <LogService vehicles={loggable} onSaved={() => setLogging(false)} />}
+        {logging && <LogService vehicles={loggable} onSaved={(v) => { setLogged(v); setLogging(false); }} />}
       </Dialog>
       <Dialog open={adding} onClose={() => setAdding(false)} title="Schedule service">
         {adding && <ReminderForm onSaved={() => setAdding(false)} />}
