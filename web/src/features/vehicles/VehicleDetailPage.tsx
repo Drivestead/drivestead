@@ -2,7 +2,7 @@ import { PageTitle } from "@/components/ui/page-title";
 import * as React from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, ArrowDown, ArrowUp, ArrowUpDown, CalendarClock, CheckCircle2, ClipboardList, Eye, Fuel, Pencil, Plus, Receipt, Trash2, Users, Wallet, Wrench, Zap } from "lucide-react";
+import { AlertTriangle, ArrowDown, ArrowUp, ArrowUpDown, CalendarClock, CheckCircle2, ChevronLeft, ClipboardList, Eye, Fuel, Pencil, Plus, Receipt, Trash2, Users, Wallet, Wrench, Zap } from "lucide-react";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 import { apiUrl, del, post } from "@/lib/api";
 import { dataKeys, useExpenses, useFuel, useReminders, useService, useServiceTypes, useUpgrades, useVehicle, useVehicles } from "@/lib/queries";
@@ -139,6 +139,11 @@ export function VehicleDetailPage() {
   if (vehicle.error || !vehicle.data) return <ErrorBox error={vehicle.error ?? new Error("Not found")} />;
   const v = vehicle.data;
 
+  // On a phone only the overview has the whole header: elsewhere it is one line,
+  // so the records the tab is for start higher up.
+  const compact = tab !== "overview";
+  const onlyFull = compact ? "max-md:hidden" : "";
+
   const setTab = (t: Tab) => setParams(t === "overview" ? {} : { tab: t }, { replace: true });
   const remove = async () => {
     if (!confirm(`Delete ${vehicleTitle(v)} and ALL of its fuel, service, upgrade, expense, reminder, issue, tire, warranty, document and photo records? This cannot be undone.`)) return;
@@ -154,13 +159,18 @@ export function VehicleDetailPage() {
   return (
     <>
       <Band>
-        <div className="max-md:-mb-2"><BackLink to="/vehicles">Vehicles</BackLink></div>
-        <div className="grid gap-4 pb-2 md:grid-cols-[minmax(0,1fr)_20rem] md:items-end md:gap-10 md:pb-6">
+        <div className={cn("max-md:-mb-2", onlyFull)}><BackLink to="/vehicles">Vehicles</BackLink></div>
+        <div className={cn("grid gap-4 pb-2 md:grid-cols-[minmax(0,1fr)_20rem] md:items-end md:gap-10 md:pb-6", compact && "max-md:pb-0")}>
           {/* The buttons sit beside the name, and wrap under it only when the text is enlarged. */}
-          <div className="flex flex-wrap items-center gap-3 md:gap-x-10">
+          <div className={cn("flex flex-wrap items-center gap-3 md:gap-x-10", compact && "max-md:min-h-13 max-md:gap-x-1")}>
+            {compact && (
+              <Link to="/vehicles" aria-label="Vehicles" className="-ml-3 grid size-11 shrink-0 place-items-center rounded-md text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring md:hidden">
+                <ChevronLeft className="size-5" aria-hidden />
+              </Link>
+            )}
             <div className="min-w-0 flex-[1_1_8.5rem] md:flex-[0_1_auto]">
-              <PageTitle className="text-[1.625rem] font-semibold leading-[1.1] wrap-anywhere md:text-5xl" detail={TABS.find((x) => x.value === tab)?.label}>{`${v.make} ${v.model}`.trim() || vehicleTitle(v)}</PageTitle>
-              <p className="mt-1 text-muted-foreground tabular-nums md:text-lg">
+              <PageTitle className={cn("text-[1.625rem] font-semibold leading-[1.1] wrap-anywhere md:text-5xl", compact && "max-md:text-xl")} detail={TABS.find((x) => x.value === tab)?.label}>{`${v.make} ${v.model}`.trim() || vehicleTitle(v)}</PageTitle>
+              <p className={cn("mt-1 text-muted-foreground tabular-nums md:text-lg", onlyFull)}>
                 {[
                   [v.year, v.trim].filter(Boolean).join(" "),
                   v.current_odometer ? `${num(v.current_odometer)} ${distanceLabel(v.odometer_unit)}` : "No odometer readings yet",
@@ -168,13 +178,14 @@ export function VehicleDetailPage() {
                 ].filter(Boolean).join(", ")}
               </p>
               {(v.archived || v.access !== "owner") && (
-                <p className="mt-1 flex flex-wrap gap-2">
+                <p className={cn("mt-1 flex flex-wrap gap-2", onlyFull)}>
                   {v.archived && <Badge variant="secondary">Archived</Badge>}
                   <SharedBadge v={v} />
                 </p>
               )}
             </div>
-            <div className="flex shrink-0 gap-2">
+            {compact && next && <div className="shrink-0 md:hidden"><StatusBadge status={next.status} estimated={next.status_estimated} /></div>}
+            <div className={cn("flex shrink-0 gap-2", onlyFull)}>
               {canLog(v) && (
                 <Button asChild className="min-h-11 max-md:px-3">
                   <Link to={`/fuel/new?vehicle=${v.id}`} aria-label="Add fill-up">
@@ -191,7 +202,7 @@ export function VehicleDetailPage() {
             </div>
           </div>
           {next && (
-            <div>
+            <div className={onlyFull}>
               <div className="flex items-baseline justify-between gap-4">
                 <span className="min-w-0 font-semibold wrap-anywhere">{next.title}</span>
                 <StatusBadge status={next.status} estimated={next.status_estimated} />
