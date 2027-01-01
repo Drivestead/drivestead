@@ -181,6 +181,13 @@ test("admin pages open once two-factor is on", async () => {
   await expect(tab("Users")).toBeVisible();
 });
 
+test("with no vehicle, the Service page offers nothing to add", async () => {
+  await page.goto("/service");
+  await expect(page.getByText("No scheduled services")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Log service" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Schedule service" })).toHaveCount(0);
+});
+
 test("add two vehicles", async () => {
   for (const [year, model] of [["2020", "Sharedcar"], ["2018", "Privatecar"]]) {
     await page.goto("/vehicles");
@@ -345,7 +352,7 @@ test("changing the vehicle on Home keeps the page in place", async () => {
   const answered = page.waitForResponse("**/api/dashboard?vehicle_id=*");
   await filter.selectOption({ index: 1 });
   await waiting;
-  await expect(page.getByText(/^Spent in \d{4}/)).toBeVisible({ timeout: 300 });
+  await expect(page.getByText("Spent in the last 12 months")).toBeVisible({ timeout: 300 });
   await answered;
   await expect(filter).toBeFocused();
   await page.unroute("**/api/dashboard?vehicle_id=*");
@@ -381,6 +388,7 @@ test("upload a vehicle photo", async () => {
   const img = page.locator('img[src*="api/attachments/"]').first();
   await expect(img).toBeVisible();
   await expect.poll(() => img.evaluate((el) => /** @type {HTMLImageElement} */ (el).naturalWidth)).toBeGreaterThan(0);
+  await expect(page.getByText("Cover photo")).toBeVisible(); // the first photo, without asking
 });
 
 test("add a document with a file", async () => {
@@ -867,22 +875,35 @@ test("a highlight color is saved with the account", async ({ browser }, info) =>
     await p.goto("/settings");
     const settingsTab = (/** @type {string} */ name) => p.getByRole("tab", { name, exact: true });
     const color = (/** @type {string} */ name) => p.getByRole("group", { name: "Highlight color" }).getByText(name, { exact: true });
-    const save = p.getByRole("button", { name: "Save preferences" });
-    const painted = () => save.evaluate((b) => getComputedStyle(b).backgroundColor);
+    const fill = p.getByRole("link", { name: "Add fill-up" });
+    const painted = () => fill.evaluate((b) => getComputedStyle(b).backgroundColor);
+    const saved = p.getByText("Saved", { exact: true });
 
     await settingsTab("Preferences").click();
     await expect(p.getByLabel("Ink", { exact: true })).toBeChecked();
     const ink = await painted();
-    // Shows at once, and goes back when you leave without saving.
+    // Saved as it is picked, and said aloud for a screen reader.
     await color("Teal").click();
     await expect.poll(painted).not.toBe(ink);
-    await settingsTab("Profile").click();
-    await expect.poll(() => shown(p)).toBe("ink");
-
-    await settingsTab("Preferences").click();
+    await expect(saved).toBeVisible();
+    await expect(p.getByRole("status").filter({ hasText: "Highlight color saved." })).toBeAttached();
+    // One that can't be saved goes back, and says so.
+    await p.route("**/api/account/preferences", (route) => route.abort());
+    await color("Blue").click();
+    await expect(p.getByRole("alert").filter({ hasText: "Highlight color was not saved." })).toBeVisible();
+    await expect(p.getByLabel("Teal", { exact: true })).toBeChecked();
+    await expect.poll(() => shown(p)).toBe("teal");
+    await p.unroute("**/api/account/preferences");
+    // A typed choice is saved on Enter, and a wrong one is marked.
+    await p.getByLabel("Currency").fill("zz");
+    await p.getByLabel("Currency").press("Enter");
+    await expect(p.getByRole("alert").filter({ hasText: "Currency was not saved." })).toBeVisible();
+    await p.getByLabel("Currency").fill("usd");
+    await p.getByLabel("Currency").press("Enter");
+    await expect(p.getByRole("alert")).toHaveCount(0);
     await color("Purple").click();
-    await save.click();
-    await expect(p.getByText("Saved", { exact: true })).toBeVisible();
+    await expect(p.getByRole("status").filter({ hasText: "Highlight color saved." })).toBeAttached();
+    await expect(saved).toBeVisible();
     await p.reload();
     await expectSignedIn(p);
     expect(await shown(p)).toBe("purple");
@@ -956,12 +977,43 @@ test("a vehicle's schedule as a list, with the same buttons", async () => {
   await page.keyboard.press("Escape");
   await page.reload();
   await expect(row).toBeVisible(); // the choice stays
+  // Mark done opens the service form; the date alone can still be moved.
   await row.getByRole("button", { name: "Mark done" }).click();
+  await expect(dialog().getByRole("heading", { name: "Log service" })).toBeVisible();
+  await dialog().getByRole("button", { name: "Just mark it done, without a record" }).click();
   await dialog().getByRole("button", { name: "Mark done" }).click();
   await expect(dialog()).toBeHidden();
   await expect(row.getByRole("button", { name: "Mark done" })).toHaveCount(0);
   await page.getByRole("button", { name: "Grid view" }).click();
   await expect(row).toHaveCount(0);
+});
+
+test("Mark done logs the service it was for", async () => {
+  await page.goto("/service");
+  // The Service page logs one too, once the vehicle is chosen.
+  await page.getByRole("button", { name: "Log service" }).click();
+  await expect(dialog().getByLabel("Service", { exact: true })).toHaveCount(0);
+  await dialog().getByLabel("Vehicle").selectOption({ label: PRIVATE });
+  await expect(dialog().getByLabel("Service", { exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog()).toBeHidden();
+
+  const due = page.getByText("E2E later service");
+  await expect(due).toBeVisible();
+  await page.locator("details", { has: page.getByRole("heading", { name: /Privatecar/ }) }).getByRole("button", { name: "Mark done" }).click();
+  await expect(dialog().getByText(/Saving this marks E2E later service on/)).toBeVisible();
+  await expect(dialog().getByLabel("Service", { exact: true }).locator("option").nth(2)).toBeAttached();
+  await dialog().getByLabel("Service", { exact: true }).selectOption({ label: "Battery" });
+  await dialog().getByLabel("Total cost").fill("120.00");
+  // Save is in view without scrolling.
+  await expect(dialog().getByRole("button", { name: "Log service" })).toBeInViewport({ ratio: 1 });
+  await dialog().getByRole("button", { name: "Log service" }).click();
+  await expect(dialog()).toBeHidden();
+  await expect(due).toHaveCount(0);
+  await page.goto("/vehicles");
+  await page.getByRole("link", { name: /Privatecar/ }).first().click();
+  await tab("Service").click();
+  await expect(page.getByText("$120.00").first()).toBeVisible();
 });
 
 test("a preference hides archived vehicles", async () => {
@@ -983,7 +1035,6 @@ test("a preference hides archived vehicles", async () => {
   await page.goto("/settings");
   await tab("Preferences").click();
   await page.getByLabel("Hide archived vehicles").check();
-  await page.getByRole("button", { name: "Save preferences" }).click();
   await expect(page.getByText("Saved", { exact: true })).toBeVisible();
   await page.goto("/");
   await expect(page.getByLabel("Vehicle filter")).toBeVisible();
@@ -1002,10 +1053,9 @@ test("each user picks how the vehicles on Home look", async () => {
     await page.goto("/settings");
     await tab("Preferences").click();
     await page.getByLabel("Style", { exact: true }).selectOption(style);
-    await page.getByRole("button", { name: "Save preferences" }).click();
     await expect(page.getByText("Saved", { exact: true })).toBeVisible();
     await page.goto("/");
-    await expect(page.getByRole("heading", { name: /^Spent in/ })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Spent in the last 12 months" })).toBeVisible();
   };
   const road = page.locator(".service-road").first();
   const table = page.getByRole("table").filter({ has: page.getByRole("columnheader", { name: "Vehicle" }) });

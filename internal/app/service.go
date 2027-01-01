@@ -2,6 +2,8 @@ package app
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"fmt"
 	"net/http"
 	"slices"
@@ -174,6 +176,10 @@ type serviceIn struct {
 	// CompleteReminders: when true (default in the UI), open scheduled
 	// services of the same type on this vehicle are completed / rolled forward.
 	CompleteReminders bool `json:"complete_reminders"`
+	// CompleteReminderID: the scheduled service this record was logged from
+	// ("Mark done"). It is marked done whatever its type or date, and only
+	// once. Read when a record is created.
+	CompleteReminderID *int64 `json:"complete_reminder_id"`
 	// FixesIssueIDs: open issues on the vehicle to close with this new record.
 	FixesIssueIDs []int64 `json:"fixes_issue_ids"`
 }
@@ -309,6 +315,19 @@ func (s *Server) handleCreateService(w http.ResponseWriter, r *http.Request) {
 			v["fixes_issue_ids"] = msg
 		}
 	}
+	var from *store.Reminder
+	if in.CompleteReminderID != nil {
+		rem, err := s.db.R.GetReminder(r.Context(), store.GetReminderParams{ID: *in.CompleteReminderID, UserID: userID})
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			s.dbErr(w, r, err)
+			return
+		}
+		if err != nil || rem.VehicleID != vehicleID || rem.CompletedAt != nil {
+			v["complete_reminder_id"] = "that scheduled service is not open on this vehicle"
+		} else {
+			from = &rem
+		}
+	}
 	if !v.ok() {
 		httpx.FieldErrors(w, v)
 		return
@@ -335,11 +354,26 @@ func (s *Server) handleCreateService(w http.ResponseWriter, r *http.Request) {
 				return err
 			}
 		}
+		var except int64
+		if from != nil {
+			if err := s.completeLoggedReminder(r.Context(), q, *from, in.Odometer, date); err != nil {
+				return err
+			}
+			except = from.ID
+		}
 		if in.CompleteReminders {
-			completed, skipped, err = s.completeRemindersForService(r.Context(), q, userID, vehicleID, in.ServiceTypeID, in.Odometer, date)
+			completed, skipped, err = s.completeRemindersForService(r.Context(), q, userID, vehicleID, in.ServiceTypeID, in.Odometer, date, except)
+		}
+		if from != nil {
+			completed = append([]int64{from.ID}, completed...)
 		}
 		return err
 	})
+	var invalid validationErr
+	if from != nil && errors.As(err, &invalid) {
+		httpx.FieldErrors(w, map[string]string{"odometer": invalid.Error()})
+		return
+	}
 	if err != nil {
 		s.dbErr(w, r, err)
 		return
@@ -390,11 +424,31 @@ type skippedReminder struct {
 // dated and still count towards it, where nothing else can tell the two apart.
 const backdateGrace = 30 * 24 * time.Hour
 
+// completeLoggedReminder marks done the scheduled service a record was logged
+// from. Like "Mark done" it takes the vehicle's latest reading when the record
+// has none.
+func (s *Server) completeLoggedReminder(ctx context.Context, q *store.Queries, rem store.Reminder, odo *int64, date string) error {
+	done, err := time.Parse(time.DateOnly, date)
+	if err != nil {
+		return err
+	}
+	if odo == nil {
+		cur, err := q.VehicleMaxOdometer(ctx, store.VehicleMaxOdometerParams{VehicleID: rem.VehicleID, UserID: rem.UserID})
+		if err != nil {
+			return err
+		}
+		if cur > 0 {
+			odo = &cur
+		}
+	}
+	return s.applyCompletion(ctx, q, rem, odo, done)
+}
+
 // completeRemindersForService completes (or rolls forward, if recurring)
 // open reminders linked to this service type on this vehicle. A record that
 // is history to a reminder (see predatesSchedule) leaves it unchanged, so
 // entering old receipts never rewrites the schedule.
-func (s *Server) completeRemindersForService(ctx context.Context, q *store.Queries, userID, vehicleID, typeID int64, odo *int64, date string) (ids []int64, skipped []skippedReminder, err error) {
+func (s *Server) completeRemindersForService(ctx context.Context, q *store.Queries, userID, vehicleID, typeID int64, odo *int64, date string, except int64) (ids []int64, skipped []skippedReminder, err error) {
 	open, err := q.OpenRemindersForServiceType(ctx, store.OpenRemindersForServiceTypeParams{
 		VehicleID: vehicleID, UserID: userID, ServiceTypeID: &typeID})
 	if err != nil {
@@ -405,6 +459,9 @@ func (s *Server) completeRemindersForService(ctx context.Context, q *store.Queri
 		return nil, nil, err
 	}
 	for _, rem := range open {
+		if rem.ID == except {
+			continue
+		}
 		if predatesSchedule(rem, odo, done) {
 			skipped = append(skipped, skippedReminder{ID: rem.ID, Title: rem.Title})
 			continue

@@ -1,3 +1,4 @@
+import { FormActions } from "@/components/ui/form-actions";
 import * as React from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ArrowDownUp, Minus, Plus, Trash2 } from "lucide-react";
@@ -157,8 +158,10 @@ export function TreadForm({ vehicleId, t, done }: FormProps) {
       )}
       <Checkbox className="min-h-11" label="Measure inner, center and outer" checked={three} onChange={(e) => setThree(e.target.checked)} />
       <When w={w} errs={errs} t={t} />
-      <ErrorBox error={failed} />
-      <Button type="submit" disabled={busy}>Save tread</Button>
+      <FormActions>
+        <ErrorBox error={failed} />
+        <Button type="submit" disabled={busy}>Save tread</Button>
+      </FormActions>
     </form>
   );
 }
@@ -357,8 +360,10 @@ export function WheelForm({ vehicleId, t, wheel, done }: FormProps & { wheel: Wh
           {(upgrades.data?.upgrades ?? []).map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
         </Select>
       </Field>
-      <ErrorBox error={failed} />
-      <Button type="submit" disabled={busy}>Save wheels</Button>
+      <FormActions>
+        <ErrorBox error={failed} />
+        <Button type="submit" disabled={busy}>Save wheels</Button>
+      </FormActions>
       <div className="border-t pt-4">
         <Button type="button" variant="destructive" disabled={busy} onClick={() => { if (confirm(`Delete ${wheelName(wheel)}? ${used ? "The tires stay, without wheels. " : ""}${wheel.upgrade_id ? "The upgrade stays. " : ""}This cannot be undone.`)) void run({}, () => del(`api/wheels/${wheel.id}`)); }}><Trash2 /> Delete wheels</Button>
       </div>
@@ -475,8 +480,10 @@ export function RotateForm({ vehicleId, t, done, event }: FormProps & { event?: 
           <Checkbox className="min-h-11" label="Mark a scheduled tire rotation as done" checked={pay.complete} onChange={(e) => setPay({ ...pay, complete: e.target.checked })} />
         </>
       )}
-      <ErrorBox error={failed} />
-      <Button type="submit" disabled={busy}><ArrowDownUp /> Save rotation</Button>
+      <FormActions>
+        <ErrorBox error={failed} />
+        <Button type="submit" disabled={busy}><ArrowDownUp /> Save rotation</Button>
+      </FormActions>
     </form>
   );
 }
@@ -519,8 +526,10 @@ export function SwapForm({ vehicleId, t, done }: FormProps) {
       {now.size > 0 && <Off what="The tires that come off" value={off} set={setOff} where={where} setWhere={setWhere} />}
       <When w={w} errs={errs} t={t} />
       <p className="rounded-md bg-muted p-3 text-sm">From here on, distance counts toward the tires you put on. If a shop charged for it, log that as a service.</p>
-      <ErrorBox error={failed} />
-      <Button type="submit" disabled={busy}>Swap sets</Button>
+      <FormActions>
+        <ErrorBox error={failed} />
+        <Button type="submit" disabled={busy}>Swap sets</Button>
+      </FormActions>
     </form>
   );
 }
@@ -574,8 +583,10 @@ export function ReplaceForm({ vehicleId, t, done }: FormProps) {
       <Off what="The old ones" value={off} set={setOff} />
       <When w={w} errs={errs} t={t} />
       <CostFields p={pay} set={setPay} errs={errs} services={services} onPick={(r) => { if (r) { w.setDate(r.service_date); if (r.odometer != null) w.setOdo(num(r.odometer)); } }} />
-      <ErrorBox error={failed} />
-      <Button type="submit" disabled={busy}>Save new tires</Button>
+      <FormActions>
+        <ErrorBox error={failed} />
+        <Button type="submit" disabled={busy}>Save new tires</Button>
+      </FormActions>
     </form>
   );
 }
@@ -674,8 +685,10 @@ export function AddSetForm({ vehicleId, t, done }: FormProps) {
       {mount && now.size > 0 && <Off what="The tires that come off" value={off} set={setOff} />}
       {needWhen && <When w={w} errs={errs} t={t} />}
       <CostFields p={pay} set={setPay} errs={errs} services={services} onPick={onPick} />
-      <ErrorBox error={failed} />
-      <Button type="submit" disabled={busy}>Add set</Button>
+      <FormActions>
+        <ErrorBox error={failed} />
+        <Button type="submit" disabled={busy}>Add set</Button>
+      </FormActions>
     </form>
   );
 }
@@ -738,8 +751,10 @@ export function EditSetForm({ vehicleId, t, set, done }: FormProps & { set: Tire
         ))}
         <Field label="Where they are stored" htmlFor="t_where"><Input id="t_where" maxLength={120} value={x.stored} onChange={(e) => setX({ ...x, stored: e.target.value })} /></Field>
         <Field label="Notes" htmlFor="t_notes"><Textarea id="t_notes" maxLength={2000} value={x.notes} onChange={(e) => setX({ ...x, notes: e.target.value })} /></Field>
-        <ErrorBox error={failed} />
-        <Button type="submit" disabled={busy}>Save set</Button>
+        <FormActions>
+          <ErrorBox error={failed} />
+          <Button type="submit" disabled={busy}>Save set</Button>
+        </FormActions>
       </form>
       <div className="mt-6 grid gap-4 border-t pt-4">
         {retired ? <Button variant="outline" className="justify-self-start" disabled={busy} onClick={() => void run({}, () => post(`api/tire-sets/${set.id}/retire`, { retired: false }))}>Bring back from past sets</Button> : (

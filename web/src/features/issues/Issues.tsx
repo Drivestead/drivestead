@@ -1,3 +1,4 @@
+import { FormActions } from "@/components/ui/form-actions";
 import * as React from "react";
 import { useForm } from "react-hook-form";
 import { Link } from "react-router";
@@ -185,8 +186,10 @@ function IssueForm({ v, issue, onSaved }: { v: Vehicle; issue?: Issue; onSaved: 
             onChange={(x) => setFiles(Array.from(x.target.files ?? []))} />
         </Field>
       )}
-      <SubmitErrors errors={e} />
-      <Button type="submit" disabled={formState.isSubmitting}>{formState.isSubmitting ? "Saving…" : issue ? "Save issue" : "Add issue"}</Button>
+      <FormActions>
+        <SubmitErrors errors={e} />
+        <Button type="submit" disabled={formState.isSubmitting}>{formState.isSubmitting ? "Saving…" : issue ? "Save issue" : "Add issue"}</Button>
+      </FormActions>
     </form>
   );
 }

@@ -1,3 +1,4 @@
+import { FormActions } from "@/components/ui/form-actions";
 import * as React from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -91,8 +92,10 @@ export function VehicleForm({ vehicle, onSaved }: { vehicle?: Vehicle; onSaved: 
       </div>
       <Field label="Notes" htmlFor="notes"><Textarea id="notes" {...register("notes")} /></Field>
       {vehicle && <Checkbox label="Archived (hide from lists and the fill-up screen)" {...register("archived")} />}
-      <SubmitErrors errors={e} />
-      <Button type="submit" disabled={formState.isSubmitting}>{vehicle ? "Save vehicle" : "Add vehicle"}</Button>
+      <FormActions>
+        <SubmitErrors errors={e} />
+        <Button type="submit" disabled={formState.isSubmitting}>{vehicle ? "Save vehicle" : "Add vehicle"}</Button>
+      </FormActions>
     </form>
   );
 }

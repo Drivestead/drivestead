@@ -539,6 +539,29 @@ func (q *Queries) SetCover(ctx context.Context, arg SetCoverParams) (int64, erro
 	return result.RowsAffected()
 }
 
+const setFirstCover = `-- name: SetFirstCover :execrows
+UPDATE attachments SET is_cover = 1
+WHERE attachments.id = ?1 AND attachments.user_id = ?2 AND attachments.kind = 'photo'
+  AND attachments.service_record_id IS NULL AND attachments.upgrade_id IS NULL AND attachments.expense_id IS NULL
+  AND attachments.fuel_log_id IS NULL AND attachments.issue_id IS NULL
+  AND NOT EXISTS (SELECT 1 FROM attachments c WHERE c.vehicle_id = attachments.vehicle_id AND c.is_cover = 1)
+`
+
+type SetFirstCoverParams struct {
+	ID     int64
+	UserID int64
+}
+
+// A vehicle's own photo becomes its cover when it has none. One statement, so
+// it never replaces a cover, however uploads overlap.
+func (q *Queries) SetFirstCover(ctx context.Context, arg SetFirstCoverParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, setFirstCover, arg.ID, arg.UserID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const userStorageBytes = `-- name: UserStorageBytes :one
 SELECT CAST(
   (SELECT COALESCE(SUM(a.size_bytes), 0) FROM attachments a WHERE a.user_id = ?1) +

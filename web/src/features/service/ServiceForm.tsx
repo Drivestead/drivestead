@@ -9,6 +9,7 @@ import { centsToInput, todayISO } from "@/lib/format";
 import { serviceBody } from "@/lib/payloads";
 import type { ServiceRecord } from "@/lib/types";
 import { Button } from "@/components/ui/button";
+import { FormActions } from "@/components/ui/form-actions";
 import { Checkbox, Input, Select, Textarea } from "@/components/ui/input";
 import { SubmitErrors } from "@/components/ui/submit-errors";
 import { ErrorBox, Field } from "@/components/ui/misc";
@@ -25,8 +26,9 @@ type Values = {
  * with the caller (isOwner false) they pick from the owner's list and can't
  * add new types. A new record can close open issues; fixes is one to start with,
  * and makes the record a repair unless changed.
+ * reminderId is the scheduled service a new record is logged from ("Mark done").
  */
-export function ServiceForm({ vehicleId, record, onSaved, defaultTypeId, fixes, isOwner = true }: { vehicleId: number; record?: ServiceRecord; onSaved: () => void; defaultTypeId?: number; fixes?: number; isOwner?: boolean }) {
+export function ServiceForm({ vehicleId, record, onSaved, defaultTypeId, fixes, reminderId, isOwner = true }: { vehicleId: number; record?: ServiceRecord; onSaved: () => void; defaultTypeId?: number; fixes?: number; reminderId?: number; isOwner?: boolean }) {
   const qc = useQueryClient();
   const types = useServiceTypes(vehicleId);
   const [err, setErr] = React.useState<string | null>(null);
@@ -73,9 +75,9 @@ export function ServiceForm({ vehicleId, record, onSaved, defaultTypeId, fixes, 
       if (record) await put(`api/service/${record.id}`, body);
       else {
         const res = await post<{ skipped_reminders: { title: string }[] | null }>(`api/vehicles/${vehicleId}/service`,
-          { ...body, fixes_issue_ids: open.filter((x) => ticked.includes(String(x.id))).map((x) => x.id) });
+          { ...body, complete_reminder_id: reminderId, fixes_issue_ids: open.filter((x) => ticked.includes(String(x.id))).map((x) => x.id) });
         const left = res.skipped_reminders?.map((r) => `"${r.title}"`).join(", ");
-        if (left) window.alert(`Saved. This record is older than the current schedule for ${left}, so the schedule was not changed. If it should count, use "Mark as done".`);
+        if (left) window.alert(`Saved. This record is older than the current schedule for ${left}, so the schedule was not changed. If it should count, use "Mark done" on it, without a record.`);
       }
       dataKeys.forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
       onSaved();
@@ -109,7 +111,7 @@ export function ServiceForm({ vehicleId, record, onSaved, defaultTypeId, fixes, 
       )}
       <div className="grid grid-cols-2 gap-3">
         <Field label="Date" htmlFor="service_date" error={e.service_date?.message}><Input id="service_date" type="date" {...register("service_date")} /></Field>
-        <Field label="Odometer" htmlFor="odometer" error={e.odometer?.message}><Input id="odometer" inputMode="numeric" {...register("odometer")} /></Field>
+        <Field label="Odometer" htmlFor="odometer" error={e.odometer?.message} hint={reminderId ? "Left empty, the schedule counts from the latest reading" : undefined}><Input id="odometer" inputMode="numeric" {...register("odometer")} /></Field>
       </div>
       <div className="grid grid-cols-2 gap-3">
         <Field label="Done by" htmlFor="performed_by">
@@ -138,15 +140,17 @@ export function ServiceForm({ vehicleId, record, onSaved, defaultTypeId, fixes, 
       </div>
 
       <Field label="Notes" htmlFor="notes"><Textarea id="notes" {...register("notes")} /></Field>
-      {!record && <Checkbox label="Mark matching scheduled services as done (and schedule the next one)" {...register("complete_reminders")} />}
+      {!record && <Checkbox label={reminderId ? "Also mark other scheduled services of this type as done" : "Mark matching scheduled services as done (and schedule the next one)"} {...register("complete_reminders")} />}
       {open.length > 0 && (
         <fieldset className="grid gap-1">
           <legend className="mb-1 text-sm font-medium">Issues this fixed</legend>
           {open.map((x) => <Checkbox key={x.id} label={x.title} value={x.id} {...register("fixes")} />)}
         </fieldset>
       )}
-      <SubmitErrors errors={e} />
-      <Button type="submit" disabled={formState.isSubmitting}>{record ? "Save service" : "Log service"}</Button>
+      <FormActions>
+        <SubmitErrors errors={e} />
+        <Button type="submit" disabled={formState.isSubmitting}>{record ? "Save service" : "Log service"}</Button>
+      </FormActions>
     </form>
   );
 }

@@ -1,3 +1,4 @@
+import { FormActions } from "@/components/ui/form-actions";
 import * as React from "react";
 import { useForm } from "react-hook-form";
 import { useQueryClient } from "@tanstack/react-query";
@@ -81,8 +82,10 @@ export function UpgradeForm({ vehicleId, upgrade, categories, onSaved }: { vehic
         </div>
       )}
       <Field label="Notes" htmlFor="notes"><Textarea id="notes" {...register("notes")} /></Field>
-      <SubmitErrors errors={e} />
-      <Button type="submit" disabled={formState.isSubmitting}>{upgrade ? "Save upgrade" : "Add upgrade"}</Button>
+      <FormActions>
+        <SubmitErrors errors={e} />
+        <Button type="submit" disabled={formState.isSubmitting}>{upgrade ? "Save upgrade" : "Add upgrade"}</Button>
+      </FormActions>
     </form>
   );
 }

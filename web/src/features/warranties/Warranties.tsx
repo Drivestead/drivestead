@@ -1,3 +1,4 @@
+import { FormActions } from "@/components/ui/form-actions";
 import { useInSight } from "@/features/vehicles/archived";
 import * as React from "react";
 import { useShown } from "@/lib/features";
@@ -136,8 +137,10 @@ function WarrantyForm({ vehicle, warranty, preset, onSaved }: {
       </div>
       <p className="text-xs text-muted-foreground">Fill in either or both. With both, whichever comes first ends it.</p>
       <Field label="Notes" htmlFor="notes"><Textarea id="notes" maxLength={2000} {...register("notes")} /></Field>
-      <SubmitErrors errors={formState.errors} />
-      <Button type="submit" disabled={formState.isSubmitting}>{warranty ? "Save warranty" : "Add warranty"}</Button>
+      <FormActions>
+        <SubmitErrors errors={formState.errors} />
+        <Button type="submit" disabled={formState.isSubmitting}>{warranty ? "Save warranty" : "Add warranty"}</Button>
+      </FormActions>
     </form>
   );
 }

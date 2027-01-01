@@ -1,6 +1,7 @@
 import * as React from "react";
-import { Plus } from "lucide-react";
-import { useReminders } from "@/lib/queries";
+import { CalendarClock, Plus } from "lucide-react";
+import { useReminders, useVehicles } from "@/lib/queries";
+import { LogService } from "@/features/service/LogService";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Checkbox } from "@/components/ui/input";
@@ -24,13 +25,25 @@ export function ServicePage() {
   const reminders = useReminders();
   const inSight = useInSight();
   const [adding, setAdding] = React.useState(false);
+  const [logging, setLogging] = React.useState(false);
+  // Neither button leads anywhere without a vehicle the caller may use it on.
+  const current = (useVehicles().data ?? []).filter((v) => !v.archived);
+  const loggable = current.filter((v) => v.access !== "view");
+  const canSchedule = current.some((v) => v.access === "owner");
   const [showDone, setShowDone] = React.useState(false);
   const list = (reminders.data ?? []).filter((r) => (showDone || !r.completed) && inSight(r));
   return (
     <>
       <PageHeader
         title="Service"
-        actions={tab === "scheduled" && <Button onClick={() => setAdding(true)}><Plus /> Schedule service</Button>}
+        actions={tab === "scheduled" && loggable.length > 0 && <>
+          <Button onClick={() => setLogging(true)}><Plus /> Log service</Button>
+          {canSchedule && (
+            <Button variant="outline" aria-label="Schedule service" onClick={() => setAdding(true)}>
+              <CalendarClock /> <span>Schedule<span className="max-sm:hidden"> service</span></span>
+            </Button>
+          )}
+        </>}
         tabs={withWarranties &&
           <Tabs<Tab>
             value={tab}
@@ -54,6 +67,9 @@ export function ServicePage() {
           {reminders.isLoading ? <Loading /> : reminders.error ? <ErrorBox error={reminders.error} /> : <ReminderList reminders={list} showVehicle />}
         </>
       )}
+      <Dialog open={logging} onClose={() => setLogging(false)} title="Log service" wide>
+        {logging && <LogService vehicles={loggable} onSaved={() => setLogging(false)} />}
+      </Dialog>
       <Dialog open={adding} onClose={() => setAdding(false)} title="Schedule service">
         {adding && <ReminderForm onSaved={() => setAdding(false)} />}
       </Dialog>

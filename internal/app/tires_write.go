@@ -186,7 +186,7 @@ func (s *Server) saveTireService(ctx context.Context, q *store.Queries, acc vehi
 			return nil, err
 		}
 		if in.CompleteReminders {
-			if _, _, err := s.completeRemindersForService(ctx, q, owner, acc.Vehicle.ID, typeID, &odo, date); err != nil {
+			if _, _, err := s.completeRemindersForService(ctx, q, owner, acc.Vehicle.ID, typeID, &odo, date, 0); err != nil {
 				return nil, err
 			}
 		}

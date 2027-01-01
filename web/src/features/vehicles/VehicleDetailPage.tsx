@@ -5,7 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, ArrowDown, ArrowUp, ArrowUpDown, CalendarClock, CheckCircle2, ClipboardList, Eye, Fuel, Pencil, Plus, Receipt, Trash2, Users, Wallet, Wrench, Zap } from "lucide-react";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 import { apiUrl, del, post } from "@/lib/api";
-import { dataKeys, useExpenses, useFuel, useReminders, useService, useUpgrades, useVehicle, useVehicles } from "@/lib/queries";
+import { dataKeys, useExpenses, useFuel, useReminders, useService, useServiceTypes, useUpgrades, useVehicle, useVehicles } from "@/lib/queries";
 import {
   civilDate, dateTime, distanceLabel, distanceWord, economyLabel, money, moneyAmount, num, todayISO, vehicleTitle, volumeLabel,
 } from "@/lib/format";
@@ -783,6 +783,7 @@ function ExpensesTab({ v }: { v: Vehicle }) {
 export function ReminderList({ reminders, showVehicle, view = "grid" }: { reminders: Reminder[]; showVehicle?: boolean; view?: ViewMode }) {
   const [edit, setEdit] = React.useState<Reminder | null>(null);
   const [complete, setComplete] = React.useState<Reminder | null>(null);
+  const [dateOnly, setDateOnly] = React.useState(false);
   const [err, setErr] = React.useState<unknown>(null);
   const remove = useDelete(setErr);
   const vehicles = useVehicles();
@@ -797,7 +798,7 @@ export function ReminderList({ reminders, showVehicle, view = "grid" }: { remind
     return (
       <>
         {canComplete && (
-          <Button variant="outline" size="sm" className={row ? "max-sm:w-11 max-sm:px-0" : undefined} onClick={() => setComplete(r)}>
+          <Button variant="outline" size="sm" className={row ? "max-sm:w-11 max-sm:px-0" : undefined} onClick={() => { setDateOnly(false); setComplete(r); }}>
             <CheckCircle2 /> <span className={row ? "max-sm:sr-only" : undefined}>Mark done</span>
           </Button>
         )}
@@ -842,10 +843,39 @@ export function ReminderList({ reminders, showVehicle, view = "grid" }: { remind
       <Dialog open={!!edit} onClose={() => setEdit(null)} title="Edit scheduled service">
         {edit && <ReminderForm reminder={edit} onSaved={() => setEdit(null)} />}
       </Dialog>
-      <Dialog open={!!complete} onClose={() => setComplete(null)} title="Mark as done">
-        {complete && <CompleteForm reminder={complete} onDone={() => setComplete(null)} />}
+      <Dialog open={!!complete} onClose={() => setComplete(null)} title={dateOnly ? "Mark as done" : "Log service"} wide>
+        {complete && <MarkDone key={complete.id} reminder={complete} dateOnly={dateOnly} setDateOnly={setDateOnly} onDone={() => setComplete(null)} />}
       </Dialog>
     </>
+  );
+}
+
+/**
+ * "Mark done" logs the work: the service form, already filled in. Moving the
+ * date without a record stays one step away, and what was typed is kept.
+ */
+function MarkDone({ reminder, dateOnly, setDateOnly, onDone }: { reminder: Reminder; dateOnly: boolean; setDateOnly: (v: boolean) => void; onDone: () => void }) {
+  // The form starts on the reminder's type, so the list of types has to be there first.
+  const types = useServiceTypes(reminder.vehicle_id);
+  const repeats = reminder.interval_distance || reminder.interval_months;
+  return (
+    <div className="grid gap-4">
+      <div className="grid justify-items-start gap-1 text-sm">
+        <p>
+          {dateOnly ? "No service record is written for " : "Saving this marks "}
+          <strong>{reminder.title}</strong> on {reminder.vehicle_name}{dateOnly ? "." : repeats ? " done and schedules the next one." : " done."}
+        </p>
+        <Button variant="link" className="h-auto min-h-6 whitespace-normal px-0 pointer-coarse:min-h-11" onClick={() => setDateOnly(!dateOnly)}>
+          {dateOnly ? "Log a service record instead" : repeats ? "Just move the date, without a record" : "Just mark it done, without a record"}
+        </Button>
+      </div>
+      {dateOnly && <CompleteForm reminder={reminder} onDone={onDone} />}
+      <div hidden={dateOnly}>
+        {types.isLoading ? <Loading /> : types.error ? <ErrorBox error={types.error} /> :
+          <ServiceForm vehicleId={reminder.vehicle_id} reminderId={reminder.id} defaultTypeId={reminder.service_type_id ?? undefined}
+            isOwner={(reminder.access ?? "owner") === "owner"} onSaved={onDone} />}
+      </div>
+    </div>
   );
 }
 
@@ -882,7 +912,6 @@ function CompleteForm({ reminder, onDone }: { reminder: Reminder; onDone: () => 
       <ErrorBox error={err} />
       <p className="text-sm text-muted-foreground">
         {repeats ? "The next due point is scheduled from this date and odometer." : "This one-off reminder will be closed."}
-        {" "}Tip: logging a service of the linked type completes it automatically.
       </p>
       <div className="grid grid-cols-2 gap-3">
         <Field label="Done on" htmlFor="c_date" error={missingDate && !date ? "Enter the date it was done" : undefined}><Input id="c_date" type="date" value={date} onChange={(e) => setDate(e.target.value)} /></Field>

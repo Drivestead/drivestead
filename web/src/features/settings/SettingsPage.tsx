@@ -714,10 +714,9 @@ const HOME_VEHICLES: Record<User["home_vehicles"], { name: string; hint: string 
 
 const ACCENTS = [["ink", "Ink"], ["blue", "Blue"], ["teal", "Teal"], ["indigo", "Indigo"], ["purple", "Purple"], ["magenta", "Magenta"]] as const;
 
-/** Shows the color at once. It is saved with the other preferences. */
-function AccentBox({ value, onChange, error }: { value: Accent; onChange: (a: Accent) => void; error?: string }) {
+function AccentBox({ value, onChange, error, note }: { value: Accent; onChange: (a: Accent) => void; error?: string; note?: React.ReactNode }) {
   return (
-    <TitledBox title="Highlight color" hint="For buttons, the open tab, links and icons" icon={Palette} className="lg:col-span-full">
+    <TitledBox title="Highlight color" note={note} hint="For buttons, the open tab, links and icons" icon={Palette} className="lg:col-span-full">
       <fieldset className="grid grid-cols-3 gap-2 sm:grid-cols-6 lg:max-w-3xl">
         <legend className="sr-only">Highlight color</legend>
         {ACCENTS.map(([key, name]) => (
@@ -733,127 +732,181 @@ function AccentBox({ value, onChange, error }: { value: Accent; onChange: (a: Ac
   );
 }
 
+type PrefsValues = Record<"distance_unit" | "volume_unit" | "economy_unit" | "currency" | "timezone" | "fuel_tracking", string> & {
+  reminder_lead_distance: string; reminder_lead_days: string; reminder_overdue_distance: string; reminder_overdue_days: string;
+  notify_email: boolean; hide_archived: boolean; home_vehicles: User["home_vehicles"]; accent: Accent;
+};
+type PrefsBox = "units" | "color" | "home" | "archived" | "reminders";
+
+const prefsOf = (u: User): PrefsValues => ({
+  distance_unit: u.distance_unit, volume_unit: u.volume_unit, economy_unit: u.economy_unit,
+  currency: u.currency, timezone: u.timezone, fuel_tracking: u.fuel_tracking,
+  reminder_lead_distance: String(u.reminder_lead_distance), reminder_lead_days: String(u.reminder_lead_days),
+  reminder_overdue_distance: String(u.reminder_overdue_distance), reminder_overdue_days: String(u.reminder_overdue_days),
+  notify_email: u.notify_email, hide_archived: u.hide_archived, home_vehicles: u.home_vehicles, accent: u.accent,
+});
+
+/** Each choice is saved as it is made; a typed one when you leave its box or press Enter. */
 function PreferencesCard() {
   const user = useUser();
   const setUser = useSetUser();
   const qc = useQueryClient();
-  const [ok, setOk] = React.useState(false);
-  const [err, setErr] = React.useState<string | null>(null);
-  type V = Omit<Record<keyof Pick<User, "distance_unit" | "volume_unit" | "economy_unit" | "currency" | "timezone" | "fuel_tracking">, string>, never> & {
-    reminder_lead_distance: string; reminder_lead_days: string; reminder_overdue_distance: string; reminder_overdue_days: string; notify_email: boolean; hide_archived: boolean; home_vehicles: User["home_vehicles"]; accent: Accent;
-  };
-  const { register, handleSubmit, setError, formState, setValue, watch } = useForm<V>({
-    defaultValues: {
-      distance_unit: user.distance_unit, volume_unit: user.volume_unit, economy_unit: user.economy_unit,
-      currency: user.currency, timezone: user.timezone, fuel_tracking: user.fuel_tracking,
-      reminder_lead_distance: String(user.reminder_lead_distance), reminder_lead_days: String(user.reminder_lead_days),
-      reminder_overdue_distance: String(user.reminder_overdue_distance), reminder_overdue_days: String(user.reminder_overdue_days),
-      notify_email: user.notify_email, hide_archived: user.hide_archived, home_vehicles: user.home_vehicles, accent: user.accent,
-    },
-  });
-  // The chosen color shows at once; leaving without saving puts the saved one back.
+  const saved = React.useRef(user);
+  const queue = React.useRef(Promise.resolve());
+  const [status, setStatus] = React.useState<{ box: PrefsBox; state: "saved" } | { box: PrefsBox; state: "failed"; message: string } | null>(null);
+  const [spoken, setSpoken] = React.useState("");
+  const { register, setError, clearErrors, formState, setValue, getValues, watch } = useForm<PrefsValues>({ defaultValues: prefsOf(user) });
+  // The chosen color shows at once; one that could not be saved goes back.
   const accent = watch("accent");
   React.useEffect(() => {
     showAccent(accent);
     return () => showAccent(user.accent);
   }, [accent, user.accent]);
-  const submit = handleSubmit(async (v) => {
-    setOk(false); setErr(null);
-    const windows = reminderWindows(v);
-    const bad = Object.entries(windows.errors);
-    if (bad.length) {
-      for (const [k, message] of bad) setError(k as keyof typeof windows.body, { message });
-      return;
-    }
-    try {
-      const u = await put<User>("api/account/preferences", { ...v, ...windows.body });
-      setUser(u);
-      dataKeys.forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
-      setOk(true);
-    } catch (e) { const m = applyFieldErrors(e, setError); if (m) setErr(m); }
-  });
-  const metric = () => { setValue("distance_unit", "km"); setValue("volume_unit", "l"); setValue("economy_unit", "l_100km"); };
-  const us = () => { setValue("distance_unit", "mi"); setValue("volume_unit", "gal_us"); setValue("economy_unit", "mpg_us"); };
+
+  // One at a time, each on top of what the server last accepted, so quick
+  // changes can't overwrite one another.
+  const save = (box: PrefsBox, what: string, patch: Partial<PrefsValues>) => {
+    queue.current = queue.current.then(async () => {
+      const keys = Object.keys(patch) as (keyof PrefsValues)[];
+      const next = { ...prefsOf(saved.current), ...patch };
+      const windows = reminderWindows(next);
+      setStatus(null);
+      setSpoken("");
+      clearErrors(keys);
+      const bad = keys.filter((k) => k in windows.errors);
+      if (bad.length) {
+        for (const k of bad) setError(k, { message: (windows.errors as Record<string, string>)[k] });
+        setStatus({ box, state: "failed", message: `${what} was not saved. Check the marked field.` });
+        return;
+      }
+      try {
+        const u = await put<User>("api/account/preferences", { ...next, ...windows.body });
+        saved.current = u;
+        setUser(u);
+        dataKeys.forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
+        setStatus({ box, state: "saved" });
+        setSpoken(`${what} saved.`);
+      } catch (x) {
+        const message = applyFieldErrors(x, setError);
+        // A picked choice goes back to what is saved; typed text stays, to be corrected.
+        for (const k of keys) {
+          if (k !== "currency" && k !== "timezone" && !k.startsWith("reminder_")) setValue(k, prefsOf(saved.current)[k]);
+        }
+        setStatus({ box, state: "failed", message: `${what} was not saved. ${message ?? "Check the marked field."}` });
+      }
+    });
+  };
+  /** A typed field: saved when you leave it or press Enter, if it changed. */
+  const typed = (box: PrefsBox, what: string, k: "currency" | "timezone" | "reminder_lead_distance" | "reminder_lead_days" | "reminder_overdue_distance" | "reminder_overdue_days") => {
+    const commit = () => {
+      let value = getValues(k).trim();
+      if (k === "currency") value = value.toUpperCase();
+      if (value !== prefsOf(saved.current)[k]) return save(box, what, { [k]: value });
+      // Back to what is saved: nothing to send, and nothing left to complain about.
+      clearErrors(k);
+      setStatus((now) => (now?.box === box && now.state === "failed" ? null : now));
+    };
+    return {
+      ...register(k, { onBlur: commit }),
+      onKeyDown: (ev: React.KeyboardEvent) => { if (ev.key === "Enter") { ev.preventDefault(); commit(); } },
+    };
+  };
+  /** A list or checkbox: saved as it changes. */
+  const picked = (box: PrefsBox, what: string, k: keyof PrefsValues) =>
+    register(k, { onChange: () => save(box, what, { [k]: getValues(k) }) });
+  const note = (box: PrefsBox) => status?.box === box && status.state === "saved" &&
+    <span aria-hidden className="flex items-center gap-1 text-sm font-medium text-success"><Check className="size-4" />Saved</span>;
+  const failed = (box: PrefsBox) => status?.box === box && status.state === "failed" &&
+    <div className="mb-3"><ErrorBox error={new Error(status.message)} /></div>;
+  const units = (v: Pick<PrefsValues, "distance_unit" | "volume_unit" | "economy_unit">) => {
+    for (const k of ["distance_unit", "volume_unit", "economy_unit"] as const) setValue(k, v[k]);
+    save("units", "Units", v);
+  };
+  const metric = () => units({ distance_unit: "km", volume_unit: "l", economy_unit: "l_100km" });
+  const us = () => units({ distance_unit: "mi", volume_unit: "gal_us", economy_unit: "mpg_us" });
   const e = formState.errors;
   const dist = watch("distance_unit") === "km" ? "km" : "mi";
 
   return (
-    <form onSubmit={submit} className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:col-span-full lg:grid-cols-2" noValidate>
-      {err && <div className="lg:col-span-full"><ErrorBox error={new Error(err)} /></div>}
-      <TitledBox title="Units and region" hint="How distances, money and dates are shown" icon={Ruler} className="lg:col-span-full"
+    <form onSubmit={(ev) => ev.preventDefault()} className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:col-span-full lg:grid-cols-2" noValidate>
+      {/* Always there, so a screen reader hears each save. */}
+      <p role="status" className="sr-only">{spoken}</p>
+      <p className="text-sm text-muted-foreground lg:col-span-full">Changes on this page are saved as you make them.</p>
+      <TitledBox title="Units and region" note={note("units")} hint="How distances, money and dates are shown" icon={Ruler} className="lg:col-span-full"
         aside={<div className="flex flex-wrap gap-1.5"><Button size="sm" variant="outline" onClick={us}>Use US units</Button><Button size="sm" variant="outline" onClick={metric}>Use metric units</Button></div>}>
+        {failed("units")}
         <div className="grid gap-3 sm:grid-cols-3">
           <Field label="Distance" htmlFor="distance_unit" error={e.distance_unit?.message}>
-            <Select id="distance_unit" {...register("distance_unit")}><option value="mi">Miles</option><option value="km">Kilometers</option></Select>
+            <Select id="distance_unit" {...picked("units", "Distance", "distance_unit")}><option value="mi">Miles</option><option value="km">Kilometers</option></Select>
           </Field>
           <Field label="Volume" htmlFor="volume_unit" error={e.volume_unit?.message}>
-            <Select id="volume_unit" {...register("volume_unit")}><option value="gal_us">US gallons</option><option value="l">Liters</option></Select>
+            <Select id="volume_unit" {...picked("units", "Volume", "volume_unit")}><option value="gal_us">US gallons</option><option value="l">Liters</option></Select>
           </Field>
           <Field label="Fuel economy" htmlFor="economy_unit" error={e.economy_unit?.message}>
-            <Select id="economy_unit" {...register("economy_unit")}>
+            <Select id="economy_unit" {...picked("units", "Fuel economy", "economy_unit")}>
               <option value="mpg_us">MPG (US)</option><option value="l_100km">L/100 km</option><option value="km_l">km/L</option>
             </Select>
           </Field>
           <Field label="Currency" htmlFor="currency" error={e.currency?.message} hint="3-letter code, e.g. USD">
-            <Input id="currency" maxLength={3} className="uppercase" {...register("currency")} />
+            <Input id="currency" maxLength={3} className="uppercase" {...typed("units", "Currency", "currency")} />
           </Field>
           <Field label="Time zone" htmlFor="timezone" error={e.timezone?.message} hint="Used for due dates and reminder emails">
-            <Input id="timezone" list="tz-list" {...register("timezone")} />
+            <Input id="timezone" list="tz-list" {...typed("units", "Time zone", "timezone")} />
             <datalist id="tz-list">{COMMON_TZ.map((z) => <option key={z} value={z} />)}</datalist>
           </Field>
           <Field label="Fuel tracking" htmlFor="fuel_tracking" error={e.fuel_tracking?.message}>
-            <Select id="fuel_tracking" {...register("fuel_tracking")}>
+            <Select id="fuel_tracking" {...picked("units", "Fuel tracking", "fuel_tracking")}>
               <option value="odometer">Odometer reading (recommended)</option>
               <option value="trip">Trip distance per fill-up</option>
             </Select>
           </Field>
         </div>
       </TitledBox>
-      <AccentBox value={accent} onChange={(a) => setValue("accent", a)} error={e.accent?.message} />
-      <TitledBox title="Vehicles on Home" hint="How they look at the top of the page" icon={Car}>
+      {failed("color") && <div className="lg:col-span-full">{failed("color")}</div>}
+      <AccentBox value={accent} note={note("color")} onChange={(a) => { setValue("accent", a); save("color", "Highlight color", { accent: a }); }} error={e.accent?.message} />
+      <TitledBox title="Vehicles on Home" note={note("home")} hint="How they look at the top of the page" icon={Car}>
         <div>
+          {failed("home")}
           <Field label="Style" htmlFor="home_vehicles" error={e.home_vehicles?.message} hint={HOME_VEHICLES[watch("home_vehicles")].hint}>
-            <Select id="home_vehicles" className="sm:max-w-xs" {...register("home_vehicles")}>
+            <Select id="home_vehicles" className="sm:max-w-xs" {...picked("home", "Vehicle style", "home_vehicles")}>
               {Object.entries(HOME_VEHICLES).map(([style, { name }]) => <option key={style} value={style}>{name}</option>)}
             </Select>
           </Field>
         </div>
       </TitledBox>
-      <TitledBox title="Archived vehicles" hint="Keep the ones you no longer drive out of the way" icon={Archive}>
+      <TitledBox title="Archived vehicles" note={note("archived")} hint="Keep the ones you no longer drive out of the way" icon={Archive}>
         <div className="grid gap-1">
-          <Checkbox className="min-h-11" label="Hide archived vehicles" aria-describedby="hide_archived_hint" {...register("hide_archived")} />
+          {failed("archived")}
+          <Checkbox className="min-h-11" label="Hide archived vehicles" aria-describedby="hide_archived_hint" {...picked("archived", "Hide archived vehicles", "hide_archived")} />
           <p id="hide_archived_hint" className="text-sm text-muted-foreground">
             The Vehicles page keeps them under a closed line at the end. Home and Service leave out what belongs to them. What they cost stays in the totals.
           </p>
         </div>
       </TitledBox>
-      <TitledBox title="Service reminders" hint="When a service counts as approaching or past due" icon={CalendarClock} className="lg:col-span-full">
+      <TitledBox title="Service reminders" note={note("reminders")} hint="When a service counts as approaching or past due" icon={CalendarClock} className="lg:col-span-full">
         <div className="grid gap-3">
+          {failed("reminders")}
           <p className="text-sm text-muted-foreground">
             A scheduled service shows as <strong>approaching</strong> within the lead window, <strong>due</strong> once reached,
             and <strong>past due</strong> after the grace window.
           </p>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <Field label={`Approaching: within (${dist})`} htmlFor="rld" error={e.reminder_lead_distance?.message}>
-              <Input id="rld" inputMode="numeric" {...register("reminder_lead_distance")} />
+              <Input id="rld" inputMode="numeric" {...typed("reminders", "Approaching distance", "reminder_lead_distance")} />
             </Field>
             <Field label="Approaching: within (days)" htmlFor="rlday" error={e.reminder_lead_days?.message}>
-              <Input id="rlday" inputMode="numeric" {...register("reminder_lead_days")} />
+              <Input id="rlday" inputMode="numeric" {...typed("reminders", "Approaching days", "reminder_lead_days")} />
             </Field>
             <Field label={`Past due: more than (${dist}) over`} htmlFor="rod" error={e.reminder_overdue_distance?.message}>
-              <Input id="rod" inputMode="numeric" {...register("reminder_overdue_distance")} />
+              <Input id="rod" inputMode="numeric" {...typed("reminders", "Past due distance", "reminder_overdue_distance")} />
             </Field>
             <Field label="Past due: more than (days) late" htmlFor="roday" error={e.reminder_overdue_days?.message}>
-              <Input id="roday" inputMode="numeric" {...register("reminder_overdue_days")} />
+              <Input id="roday" inputMode="numeric" {...typed("reminders", "Past due days", "reminder_overdue_days")} />
             </Field>
           </div>
           <p className="text-sm text-muted-foreground">Choose email and push for each kind of alert under Notifications below.</p>
         </div>
       </TitledBox>
-      <div className="mb-4 flex items-center gap-2 lg:col-span-full">
-        <Button type="submit" disabled={formState.isSubmitting}>Save preferences</Button>
-        <Saved show={ok} />
-      </div>
     </form>
   );
 }
@@ -876,6 +929,16 @@ function ExportCard() {
         </div>
       </div>
     </TitledBox>
+  );
+}
+
+/** A long list that stays closed until wanted. */
+function Folded({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <details>
+      <summary className="flex min-h-11 w-fit items-center text-sm font-medium underline underline-offset-4">{label}</summary>
+      <div className="mt-2 grid gap-3 text-sm">{children}</div>
+    </details>
   );
 }
 
@@ -902,7 +965,7 @@ function ServiceTypesCard() {
   };
   return (
     <TitledBox title="Service types" hint="The list to choose from when you log a service" icon={Wrench}>
-      <div className="grid gap-3 text-sm">
+      <Folded label={`Show and change service types${types.data ? ` (${types.data.length})` : ""}`}>
         <ErrorBox error={err} />
         <form onSubmit={add} className="flex gap-2">
           <Input placeholder="New type, e.g. Coolant flush" value={name} onChange={(e) => setName(e.target.value)} aria-label="New service type" />
@@ -921,7 +984,7 @@ function ServiceTypesCard() {
           ))}
         </ul>
         <p className="text-xs text-muted-foreground">Hidden types stay on past records but aren't offered for new ones. Only types that nothing uses can be deleted.</p>
-      </div>
+      </Folded>
       <Dialog open={!!edit} onClose={() => setEdit(null)} title="Rename service type">
         {edit && (
           <form className="grid gap-3" onSubmit={(e) => { e.preventDefault(); save(edit); }}>
@@ -954,7 +1017,7 @@ function ExpenseCategoriesCard() {
   };
   return (
     <TitledBox title="Expense categories" hint="The list to choose from when you add an expense" icon={Receipt}>
-      <div className="grid gap-3 text-sm">
+      <Folded label={`Show and change categories${cats.data ? ` (${cats.data.length})` : ""}`}>
         <ErrorBox error={err} />
         <form onSubmit={add} className="flex gap-2">
           <Input placeholder="New category, e.g. Ferry" value={name} onChange={(e) => setName(e.target.value)} aria-label="New expense category" />
@@ -978,7 +1041,7 @@ function ExpenseCategoriesCard() {
         <p className="text-xs text-muted-foreground">
           People you share a vehicle with see and can add expenses only in <strong>Shared</strong> categories (for example tolls and washes). Others, like insurance and loan payments, stay private to you. Hidden categories stay on past entries.
         </p>
-      </div>
+      </Folded>
       <Dialog open={!!edit} onClose={() => setEdit(null)} title="Rename category">
         {edit && (
           <form className="grid gap-3" onSubmit={(e) => { e.preventDefault(); save(edit); }}>

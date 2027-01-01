@@ -23,6 +23,8 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - **Automatic backup before an upgrade.** When a new version is about to change the database, it first makes and checks a backup in your backup folder. If that fails, nothing is changed and the app says why. `DRIVESTEAD_UPGRADE_BACKUP=false` turns it off.
 - Tires, Issues and Timeline can be hidden under **Admin → Features**. Hiding Tires also stops its line in the schedule and its alerts.
 - CSV exports of tires, tread readings and issues.
+- **Log service** on the Service page, beside Schedule service. Choose the vehicle and fill in the form.
+- API: `complete_reminder_id` when adding a service record marks that scheduled service done; the dashboard has `last_12_months` beside `ytd`; the year in review says which year to open on (`default_year`).
 
 ### Changed
 
@@ -32,6 +34,11 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - A vehicle's overview has the same boxes as Home, and a bar that shows what its spending is made of.
 - Home has a box for each section: next service, documents expiring, the year's spending, monthly cost, and fuel. The vehicles at the top take less room.
 - `compose.yaml`, the examples and the guides now pull `drivestead/drivestead` from Docker Hub. The same signed image stays on GitHub; to keep using it, set `DRIVESTEAD_IMAGE=ghcr.io/drivestead/drivestead:latest`.
+- **Mark done now logs the work.** It opens Log service, filled in for that scheduled service, so the work is in the history and the costs. To only move the date, as before, tap the link at the top of the form.
+- **Home shows the last 12 months** for spending and fuel, so a new year doesn't start at zero. The year in review opens on last year until the new one has something in it.
+- **Preferences are saved as you make each choice**; the Save button is gone. Service types and expense categories start closed.
+- In long forms, Save stays at the bottom of the screen.
+- A vehicle's first photo becomes its cover. A cover you chose stays.
 
 ### Fixed
 
@@ -42,6 +49,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - The mouse shows a pointer over everything that can be clicked.
 - One vehicle with unreadable data no longer stops the fuel economy alerts of the others.
 - Undoing an import keeps a vehicle that has tires or issues by now.
+- The Service page no longer offers Schedule service to someone who has no vehicle to schedule it on.
 
 ## [0.3.0] - 2026-12-28
 
