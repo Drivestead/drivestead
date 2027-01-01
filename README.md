@@ -256,6 +256,9 @@ make sec        # gosec, govulncheck, npm audit
 
 For frontend work, run `npm run dev` in `web/`. It proxies `/api` to the Go server.
 
+> [!NOTE]
+> **AI assistance disclosure:** Most of Drivestead's code and documentation is written with AI tools. A human maintainer directs the work, decides what ships and uses the app every day. Changes go through automated tests and security scans, but the code hasn't had an independent professional audit. Found a problem? See [SECURITY.md](SECURITY.md).
+
 ## License
 
 Copyright (C) 2026 Drivestead (github.com/lv-michael). Licensed under the [GNU Affero General Public License v3.0 only](LICENSE), with no warranty. If you change Drivestead and let others use it over a network, set `DRIVESTEAD_SOURCE_URL` to where they can get your source. The Drivestead name and logo are not covered by the license. See [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt).
