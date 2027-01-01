@@ -1,3 +1,4 @@
+import { loadError } from "@/lib/loadError";
 import * as React from "react";
 import { HiddenNote } from "@/components/HiddenNote";
 import { useNavigate, useParams, useSearchParams } from "react-router";
@@ -39,8 +40,8 @@ export function ReportEditorPage() {
   const tab = (params.get("tab") === "history" && id ? "history" : "setup") as "setup" | "history";
 
   if (list.isLoading || (id && existing.isLoading)) return <Loading />;
-  if (list.error) return <ErrorBox error={list.error} />;
-  if (existing.error) return <ErrorBox error={existing.error} />;
+  if (loadError(list)) return <ErrorBox error={loadError(list)} />;
+  if (loadError(existing)) return <ErrorBox error={loadError(existing)} />;
   const report = existing.data;
   return (
     <>
@@ -139,7 +140,7 @@ function ReportForm({ report, catalogue, groups, emailReady, emailNote, timezone
       </CardHeader>
       <CardContent>
         {!previewable ? <p className="text-sm text-muted-foreground">Pick at least one metric and vehicle to see a preview.</p>
-          : preview.error ? <ErrorBox error={preview.error} />
+          : loadError(preview) ? <ErrorBox error={loadError(preview)} />
           : preview.data ? <EmailPreview view={preview.data.view} />
           : <Loading />}
         <p className="mt-3 text-xs text-muted-foreground">Computed from your data as of now. Nothing is saved or sent.</p>
@@ -290,7 +291,7 @@ function ReportForm({ report, catalogue, groups, emailReady, emailNote, timezone
       <div className="hidden lg:block">{previewPanel}</div>
       <Dialog open={showPreview} onClose={() => setShowPreview(false)} title="Preview" wide>
         {showPreview && (!previewable ? <p className="text-sm text-muted-foreground">Pick at least one metric and vehicle to see a preview.</p>
-          : preview.error ? <ErrorBox error={preview.error} /> : preview.data ? <EmailPreview view={preview.data.view} /> : <Loading />)}
+          : loadError(preview) ? <ErrorBox error={loadError(preview)} /> : preview.data ? <EmailPreview view={preview.data.view} /> : <Loading />)}
       </Dialog>
     </div>
   );
@@ -301,7 +302,7 @@ function RunHistory({ reportId, timezone }: { reportId: number; timezone: string
   const [open, setOpen] = React.useState<number | null>(null);
   const run = useReportRun(open);
   if (runs.isLoading) return <Loading />;
-  if (runs.error) return <ErrorBox error={runs.error} />;
+  if (loadError(runs)) return <ErrorBox error={loadError(runs)} />;
   if (!runs.data?.length) return <p className="text-sm text-muted-foreground">No reports generated yet. Use Send now, or wait for the schedule.</p>;
   return (
     <>
@@ -340,7 +341,7 @@ function RunHistory({ reportId, timezone }: { reportId: number; timezone: string
       </Card>
       <p className="mt-2 text-xs text-muted-foreground">The last 36 reports are kept. Each one is a snapshot: editing old records later doesn't change it.</p>
       <Dialog open={open != null} onClose={() => setOpen(null)} title="Report" wide>
-        {open != null && (run.isLoading ? <Loading /> : run.error ? <ErrorBox error={run.error} /> : run.data?.result && run.data.view && (
+        {open != null && (run.isLoading ? <Loading /> : loadError(run) ? <ErrorBox error={loadError(run)} /> : run.data?.result && run.data.view && (
           <>
             {run.data.error && <Notice className="mb-3">{run.data.error}</Notice>}
             <EmailPreview view={run.data.view} />

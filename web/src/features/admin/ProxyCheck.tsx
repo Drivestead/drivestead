@@ -1,3 +1,4 @@
+import { loadError } from "@/lib/loadError";
 import { useQuery } from "@tanstack/react-query";
 import { CheckCircle2, ListTree, Network, RefreshCw, TriangleAlert } from "lucide-react";
 import { get } from "@/lib/api";
@@ -32,7 +33,7 @@ export function ProxyTab() {
     staleTime: 0,
   });
   if (q.isLoading) return <Loading />;
-  if (q.error) return <ErrorBox error={q.error} />;
+  if (loadError(q)) return <ErrorBox error={loadError(q)} />;
   const r = q.data!;
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4">

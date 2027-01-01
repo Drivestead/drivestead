@@ -1,3 +1,4 @@
+import { loadError } from "@/lib/loadError";
 import * as React from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { Car, ChevronRight, Plus } from "lucide-react";
@@ -138,7 +139,7 @@ export function VehiclesPage() {
           </>
         }
       />
-      {vehicles.isLoading ? <Loading /> : vehicles.error ? <ErrorBox error={vehicles.error} /> : !hasVehicles ? (
+      {vehicles.isLoading ? <Loading /> : loadError(vehicles) ? <ErrorBox error={loadError(vehicles)} /> : !hasVehicles ? (
         <EmptyState icon={<Car className="size-8" />} title="No vehicles yet">Add one to start logging fill-ups.</EmptyState>
       ) : (
         <>

@@ -1,3 +1,4 @@
+import { loadError } from "@/lib/loadError";
 import { FormActions } from "@/components/ui/form-actions";
 import { useInSight } from "@/features/vehicles/archived";
 import * as React from "react";
@@ -155,7 +156,7 @@ export function WarrantiesPanel({ v }: { v?: Vehicle }) {
   const [edit, setEdit] = React.useState<Warranty | "new" | null>(null);
   const [err, setErr] = React.useState<unknown>(null);
   if (warranties.isLoading) return <Loading />;
-  if (warranties.error) return <ErrorBox error={warranties.error} />;
+  if (loadError(warranties)) return <ErrorBox error={loadError(warranties)} />;
   const list = (warranties.data ?? []).filter((w) => !!v || inSight(w));
   const canAdd = v ? v.access === "owner" || v.access === "log" : (vehicles.data ?? []).some((x) => x.access === "owner" || x.access === "log");
   const remove = async (w: Warranty) => {

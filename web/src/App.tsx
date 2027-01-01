@@ -9,6 +9,7 @@ import { lazyPage } from "@/lib/lazyPage";
 import { OfflineDocuments, useHasSavedDocs } from "@/features/documents/OfflineDocuments";
 import { AppShell } from "@/components/layout/AppShell";
 import { useAccent, useMe, useUnauthorizedListener } from "@/features/auth/auth";
+import { SignInAgain } from "@/features/auth/SignInAgain";
 import { LoginPage } from "@/features/auth/LoginPage";
 import { SetupPage } from "@/features/auth/SetupPage";
 import { VehiclesPage } from "@/features/vehicles/VehiclesPage";
@@ -29,16 +30,17 @@ const AdminPage = lazyPage(() => import("@/features/admin/AdminPage").then((m) =
 
 function RequireAuth() {
   const me = useMe();
-  useUnauthorizedListener();
+  const session = useUnauthorizedListener();
   useAccent();
   // No response at all (offline, server unreachable), as opposed to an
-  // error answer from the server.
-  const unreachable = !!me.error && !(me.error instanceof ApiError);
+  // error answer from the server. Only before anything has loaded: a check
+  // that fails later must not take away a page someone is typing on.
+  const unreachable = !!me.error && !me.data && !(me.error instanceof ApiError);
   const hasSaved = useHasSavedDocs(unreachable);
   if (me.isLoading) return <Loading />;
   if (unreachable && hasSaved === null) return <Loading />;
   if (unreachable && hasSaved) return <OfflineDocuments onRetry={() => void me.refetch()} />;
-  if (me.error) {
+  if (me.error && !me.data) {
     return (
       <div className="grid gap-3 p-6">
         <ErrorBox error={unreachable ? new Error(`Can't reach ${APP_NAME}. Check your connection.`) : me.error} />
@@ -50,7 +52,12 @@ function RequireAuth() {
   // An app was asking to connect before this sign-in: back to its question.
   const asking = pendingConnect();
   if (asking) return <Navigate to={connectPath(asking)} replace />;
-  return <Outlet />;
+  return (
+    <>
+      {session.expired && <SignInAgain user={me.data.user} onDone={session.restore} />}
+      <Outlet />
+    </>
+  );
 }
 
 function RequireAdmin() {

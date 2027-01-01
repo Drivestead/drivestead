@@ -2,6 +2,7 @@ import * as React from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError, get, resumeSession, setCsrfToken } from "@/lib/api";
 import { ensureOwner, wipeOfflineDocs } from "@/lib/offlineDocs";
+import { hasUnsaved } from "@/lib/leave";
 import { applyAccent } from "@/components/layout/theme";
 import type { AuthConfig, Me } from "@/lib/types";
 
@@ -22,6 +23,7 @@ async function fetchMe(): Promise<Me> {
  * has lapsed on a remembered device, a new one is started silently.
  */
 export function useMe() {
+  const qc = useQueryClient();
   return useQuery({
     queryKey: ["me"],
     queryFn: async () => {
@@ -41,6 +43,12 @@ export function useMe() {
       }
       // The server says there's no valid session: drop offline copies.
       await wipeOfflineDocs();
+      // With something typed, keep the page and ask for a sign-in over it.
+      const before = qc.getQueryData<Me | null>(["me"]);
+      if (before && hasUnsaved()) {
+        window.dispatchEvent(new CustomEvent("vet:unauthorized"));
+        return before;
+      }
       return null;
     },
     staleTime: 5 * 60_000,
@@ -61,15 +69,23 @@ export function useAccent() {
   React.useEffect(() => { if (accent !== undefined) applyAccent(accent); }, [accent]);
 }
 
-/** Sends the user to login when any API call reports an expired session. */
+/**
+ * Sends the user to login when any API call reports an expired session. With
+ * something typed on the page it reports expired instead, so the page can stay
+ * under a sign-in cover. restore() takes the cover away.
+ */
 export function useUnauthorizedListener() {
   const qc = useQueryClient();
+  const [expired, setExpired] = React.useState(false);
   React.useEffect(() => {
     const h = () => {
       void wipeOfflineDocs();
-      qc.setQueryData(["me"], null);
+      if (hasUnsaved() && qc.getQueryData(["me"])) setExpired(true);
+      else qc.setQueryData(["me"], null);
     };
     window.addEventListener("vet:unauthorized", h);
     return () => window.removeEventListener("vet:unauthorized", h);
   }, [qc]);
+  const restore = React.useCallback(() => setExpired(false), []);
+  return { expired, restore };
 }

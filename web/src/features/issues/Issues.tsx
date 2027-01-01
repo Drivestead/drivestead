@@ -1,3 +1,4 @@
+import { loadError } from "@/lib/loadError";
 import { FormActions } from "@/components/ui/form-actions";
 import * as React from "react";
 import { useForm } from "react-hook-form";
@@ -45,7 +46,7 @@ export function IssuesTab({ v }: { v: Vehicle }) {
   const confirm = useConfirm();
   const refresh = useRefresh();
   if (list.isLoading) return <Loading />;
-  if (list.error) return <ErrorBox error={list.error} />;
+  if (loadError(list)) return <ErrorBox error={loadError(list)} />;
   const rows = list.data ?? [];
   const current = rows.filter(isOpen), fixed = rows.filter((x) => !isOpen(x));
   const canAdd = v.access !== "view";

@@ -1,3 +1,4 @@
+import { loadError } from "@/lib/loadError";
 import * as React from "react";
 import { HiddenNote } from "@/components/HiddenNote";
 import { Link, useNavigate } from "react-router";
@@ -37,7 +38,7 @@ export function ReportsPage() {
   const q = useReports();
   const navigate = useNavigate();
   if (q.isLoading) return <Loading />;
-  if (q.error) return <ErrorBox error={q.error} />;
+  if (loadError(q)) return <ErrorBox error={loadError(q)} />;
   const data = q.data!;
   const full = data.reports.length >= data.max_reports;
   return (
