@@ -183,7 +183,7 @@ test("admin pages open once two-factor is on", async () => {
 
 test("with no vehicle, the Service page offers nothing to add", async () => {
   await page.goto("/service");
-  await expect(page.getByText("No scheduled services")).toBeVisible();
+  await expect(page.getByText("Add a vehicle first")).toBeVisible();
   await expect(page.getByRole("button", { name: "Log service" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Schedule service" })).toHaveCount(0);
 });
@@ -322,6 +322,32 @@ test("installed app: pulling down refreshes the data, not the page", async () =>
   }
 });
 
+test("a fill-up with one amount asks for another, by the names on the fields", async () => {
+  await page.goto(`/fuel/new?vehicle=${sharedId}`);
+  await page.getByLabel(/^Odometer/).fill("1400");
+  await page.getByLabel(/^Gallons/).fill("10");
+  await page.getByRole("button", { name: /^Save fill-up/ }).click();
+  await expect(page.getByText("Enter at least two of gallons, price per gallon and total")).toBeVisible();
+});
+
+test("a save with no connection keeps what was typed", async () => {
+  await openVehicle("Service");
+  await page.getByRole("button", { name: "Log service" }).click();
+  await expect(dialog().getByLabel("Service", { exact: true }).locator("option").nth(2)).toBeAttached();
+  await dialog().getByLabel("Service", { exact: true }).selectOption({ index: 1 });
+  await dialog().getByLabel("Odometer").fill("1360");
+  await dialog().getByLabel("Total cost").fill("12.34");
+  await offline(page, true);
+  await dialog().getByRole("button", { name: "Log service" }).click();
+  await expect(dialog().getByRole("alert").first()).toBeVisible();
+  // Long enough for the failed save to have refetched what it could.
+  await page.waitForTimeout(3000);
+  await expect(dialog().getByLabel("Total cost")).toHaveValue("12.34");
+  await offline(page, false);
+  await page.keyboard.press("Escape"); // gives it up: the question is accepted
+  await expect(dialog()).toBeHidden();
+});
+
 test("a fill-up warning keeps the field and both buttons in view", async () => {
   await page.goto(`/fuel/new?vehicle=${sharedId}`);
   await page.getByLabel(/^Odometer/).fill("900"); // below the last reading
@@ -454,6 +480,41 @@ test("the second user sees only the shared vehicle and no admin pages", async ({
   }
 });
 
+test("signed out with something typed: sign in over it, and it is still there", async ({ browser }, info) => {
+  const other = await newContext(browser, info.project.use);
+  try {
+    const p = await other.newPage();
+    watch(p);
+    await signIn(p, bob); // no second step, so one sign-in box
+    await p.goto("/vehicles?new=1");
+    const form = p.getByRole("dialog", { name: "Add vehicle" });
+    await form.getByLabel("Year").fill("2011");
+    await form.getByLabel("Make").fill("E2E");
+    await form.getByLabel("Model").fill("Keptwords");
+    await other.clearCookies();
+    await form.getByRole("button", { name: "Add vehicle" }).click();
+    const cover = p.getByRole("dialog", { name: "Sign in again" });
+    await expect(cover).toBeVisible();
+    await p.keyboard.press("Escape");
+    await p.keyboard.press("Escape");
+    await expect(cover).toBeVisible(); // Escape never uncovers the page
+    await cover.getByLabel("Password", { exact: true }).fill(bob.password);
+    await cover.getByRole("button", { name: "Sign in", exact: true }).click();
+    await expect(cover).toBeHidden();
+    await expect(form.getByLabel("Model")).toHaveValue("Keptwords");
+
+    // Giving it up ends on the sign-in page, without the entries.
+    await other.clearCookies();
+    await form.getByRole("button", { name: "Add vehicle" }).click();
+    await expect(cover).toBeVisible();
+    await cover.getByRole("button", { name: "Discard it and sign out" }).click();
+    await expect(p.getByLabel("Username")).toBeVisible();
+    await expect(p.getByText("Keptwords")).toHaveCount(0);
+  } finally {
+    await other.close();
+  }
+});
+
 test("create a report", async () => {
   await page.goto("/reports/new");
   await page.getByLabel("Name").fill("E2E monthly");
@@ -575,6 +636,7 @@ test("tires: a set on the car, tread, a rotation and undo", async () => {
   await dialog().getByRole("button", { name: /^Save/ }).click();
   await expect(dialog()).toBeHidden();
   await expect(page.getByText("Tread measured", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "More" }).click();
   await page.getByRole("button", { name: "Rotate", exact: true }).click();
   await dialog().getByLabel(/^Odometer/).fill("1700");
   await dialog().getByRole("button", { name: "Save rotation" }).click();

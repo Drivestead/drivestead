@@ -333,6 +333,12 @@ export function FuelForm({ vehicleId, existing, onSaved }: { vehicleId: number; 
       for (const [k, message] of bad) setError(k as keyof Values, { message });
       return;
     }
+    // The server asks the same; said here with the names on the fields.
+    if ([v.volume, v.price_per_unit, v.total_cost].filter((x) => x?.trim()).length < 2) {
+      const unitName = v.volume_unit === "l" ? "liter" : "gallon";
+      setErr(`Enter at least two of ${unitName}s, price per ${unitName} and total`);
+      return;
+    }
     const body = {
       ...read.body,
       ...(confirmed.some((x) => x.field !== "total_cost") ? { confirm_odometer: true } : {}),
