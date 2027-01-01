@@ -160,7 +160,7 @@ Open a section for the details.
 <details>
 <summary><b>Dashboard and reports</b></summary>
 
-- Year-to-date spending, fuel spend, total cost per mile, fuel cost per mile, average economy and distance driven.
+- Spending over the last 12 months, fuel spend, total cost per mile, fuel cost per mile, average economy and distance driven.
 - A monthly cost chart split into fuel, service, upgrades and other expenses, with a table view, and a monthly economy trend.
 - Per-vehicle economy and cost per mile.
 - A year in review, and fuel prices compared by station.

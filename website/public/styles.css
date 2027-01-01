@@ -332,3 +332,12 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
   .consent h2 { font-size: 1rem; }
   .consent-actions .button { padding-block: 0.5rem; }
 }
+
+/* A phone shows one screenshot of a pair, large enough to read, and the extras in two columns. */
+@media (max-width: 40rem) {
+  .row-media .screen-phone { flex: 0 1 20rem; }
+  .row-media .screen-phone + .screen-phone { display: none; }
+  .plain { grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: 1.25rem 1rem; }
+  .plain h3 { font-size: 1rem; }
+  .plain p { font-size: 0.95rem; line-height: 1.45; }
+}
