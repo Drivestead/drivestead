@@ -1,3 +1,5 @@
+import { useServiceTypes } from "@/lib/queries";
+import { STARTERS, starterEvery, starterReminder } from "./starterSchedule";
 import { FormActions } from "@/components/ui/form-actions";
 import * as React from "react";
 import { useForm } from "react-hook-form";
@@ -35,7 +37,7 @@ export function VehicleForm({ vehicle, onSaved }: { vehicle?: Vehicle; onSaved: 
   const qc = useQueryClient();
   const markSaved = useMarkSaved();
   const [err, setErr] = React.useState<string | null>(null);
-  const { register, handleSubmit, setError, formState } = useForm<Values>({
+  const { register, handleSubmit, setError, watch, formState } = useForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: {
       year: vehicle?.year?.toString() ?? "",
@@ -52,13 +54,34 @@ export function VehicleForm({ vehicle, onSaved }: { vehicle?: Vehicle; onSaved: 
       archived: vehicle?.archived ?? false,
     },
   });
+  // A new vehicle can start with some common services scheduled. None is ticked.
+  const types = useServiceTypes();
+  const [starters, setStarters] = React.useState<string[]>([]);
+  const [reading, setReading] = React.useState("");
+  const [badReading, setBadReading] = React.useState(false);
+  const unit = watch("odometer_unit");
+
   const submit = handleSubmit(async (v) => {
     setErr(null);
     const { body } = vehicleBody(v);
+    const odometer = starters.length ? parseNumber(reading, "whole") : null;
+    setBadReading(odometer === undefined);
+    if (odometer === undefined) return;
     try {
       const saved = vehicle ? await put<Vehicle>(`api/vehicles/${vehicle.id}`, body) : await post<Vehicle>("api/vehicles", body);
       qc.invalidateQueries({ queryKey: ["vehicles"] });
       qc.invalidateQueries({ queryKey: ["dashboard"] });
+      if (!vehicle && starters.length) {
+        // The vehicle exists now, so a failure here must not offer to add it again.
+        try {
+          for (const s of STARTERS.filter((x) => starters.includes(x.name))) {
+            await post(`api/vehicles/${saved.id}/reminders`, starterReminder(s, v.odometer_unit, odometer, types.data ?? []));
+          }
+        } catch {
+          window.alert("The vehicle was added, but not all of the services were scheduled. Add the missing ones from its Schedule tab.");
+        }
+        qc.invalidateQueries({ queryKey: ["reminders"] });
+      }
       markSaved();
       onSaved(saved);
     } catch (e) {
@@ -91,6 +114,20 @@ export function VehicleForm({ vehicle, onSaved }: { vehicle?: Vehicle; onSaved: 
         <Field label="Odometer" htmlFor="purchase_odometer" error={e.purchase_odometer?.message}><Input id="purchase_odometer" inputMode="numeric" {...register("purchase_odometer")} /></Field>
       </div>
       <Field label="Notes" htmlFor="notes"><Textarea id="notes" {...register("notes")} /></Field>
+      {!vehicle && (
+        <fieldset className="grid gap-2">
+          <legend className="mb-1 text-sm font-medium">Schedule common services (optional)</legend>
+          {STARTERS.map((s) => (
+            <Checkbox key={s.name} className="min-h-11" label={`${s.name}, ${starterEvery(s, unit)}`} checked={starters.includes(s.name)}
+              onChange={(ev) => setStarters((now) => (ev.target.checked ? [...now, s.name] : now.filter((x) => x !== s.name)))} />
+          ))}
+          {starters.length > 0 && (
+            <Field label="Odometer today" htmlFor="odometer_today" error={badReading ? UNREADABLE_WHOLE : undefined} hint="Leave empty to schedule by date only. You can change any of these later.">
+              <Input id="odometer_today" inputMode="numeric" value={reading} onChange={(ev) => setReading(ev.target.value)} />
+            </Field>
+          )}
+        </fieldset>
+      )}
       {vehicle && <Checkbox label="Archived (hide from lists and the fill-up screen)" {...register("archived")} />}
       <FormActions>
         <SubmitErrors errors={e} />
