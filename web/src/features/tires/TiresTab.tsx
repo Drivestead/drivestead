@@ -1,3 +1,4 @@
+import { loadError } from "@/lib/loadError";
 import * as React from "react";
 import { Link } from "react-router";
 import { ArrowDownUp, CircleDot, History, Pencil, Plus, RefreshCw, Ruler, TrendingDown, Undo2, Warehouse } from "lucide-react";
@@ -26,7 +27,7 @@ export function TiresTab({ v }: { v: Vehicle }) {
   const [open, setOpen] = React.useState<Open>(null);
   const done = () => setOpen(null);
   if (tires.isLoading) return <Loading />;
-  if (tires.error || !tires.data) return <ErrorBox error={tires.error ?? new Error("Not found")} />;
+  if (loadError(tires) || !tires.data) return <ErrorBox error={loadError(tires) ?? new Error("Not found")} />;
   const t = tires.data;
   const on = mounted(t);
   const stored = t.sets.map((s) => ({ s, tires: parts(s).stored })).filter((x) => x.tires.length);

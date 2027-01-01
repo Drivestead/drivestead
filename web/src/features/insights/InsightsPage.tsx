@@ -1,3 +1,4 @@
+import { loadError } from "@/lib/loadError";
 import * as React from "react";
 import { HiddenNote } from "@/components/HiddenNote";
 import { useQuery } from "@tanstack/react-query";
@@ -90,7 +91,7 @@ function YearInReview() {
     staleTime: 0,
   });
   if (q.isLoading) return <Loading />;
-  if (q.error || !q.data) return <ErrorBox error={q.error} />;
+  if (loadError(q) || !q.data) return <ErrorBox error={loadError(q)} />;
   const d = q.data;
   const currency = d.report.units.currency;
   return (
@@ -391,7 +392,7 @@ function Stations() {
           </Select>
         </Field>
       </div>
-      {q.isLoading ? <Loading /> : q.error || !d ? <ErrorBox error={q.error} /> : d.stations.length === 0 ? (
+      {q.isLoading ? <Loading /> : loadError(q) || !d ? <ErrorBox error={loadError(q)} /> : d.stations.length === 0 ? (
         <EmptyState title="No stations yet">Add the station name when you log a fill-up, and prices show up here.</EmptyState>
       ) : (
         <>

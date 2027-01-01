@@ -1,3 +1,4 @@
+import { loadError } from "@/lib/loadError";
 import { LegalNotice } from "@/components/layout/LegalNotice";
 import { APP_NAME } from "@/lib/brand";
 import { reminderWindows } from "@/lib/payloads";
@@ -59,7 +60,7 @@ export function SettingsPage() {
 /** Shown once an app is connected. */
 function ConnectedAppsCard() {
   const q = useConnectedApps(false);
-  if (!q.data?.length) return q.error ? <ErrorBox error={q.error} /> : null;
+  if (!q.data?.length) return loadError(q) ? <ErrorBox error={loadError(q)} /> : null;
   return (
     <TitledBox title="Connected apps" hint="Apps that can read your records" icon={Plug}>
       <div className="grid gap-3 text-sm">
@@ -374,7 +375,7 @@ function MFACard() {
     setDialog(c ? "codes" : null);
   };
   if (status.isLoading) return <Loading />;
-  if (status.error) return <ErrorBox error={status.error} />;
+  if (loadError(status)) return <ErrorBox error={loadError(status)} />;
   const s = status.data!;
   const titles = { totp: "Set up authenticator app", email: "Email sign-in codes", disable: "Turn off two-factor", codes: "Recovery codes" };
 

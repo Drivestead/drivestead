@@ -1,3 +1,4 @@
+import { loadError } from "@/lib/loadError";
 import * as React from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Archive, Car, CheckCircle2, Database, HardDrive, KeyRound, RefreshCw, Server, TriangleAlert, type LucideIcon } from "lucide-react";
@@ -63,7 +64,7 @@ export function SystemTab() {
   });
   const check = useMutation({ mutationFn: () => post<CheckResult>("api/admin/system/integrity-check") });
   if (q.isLoading) return <Loading />;
-  if (q.error) return <ErrorBox error={q.error} />;
+  if (loadError(q)) return <ErrorBox error={loadError(q)} />;
   const { records: r, storage: s, backups: b, database: d, activity: a, app } = q.data!;
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">

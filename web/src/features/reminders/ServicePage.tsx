@@ -1,3 +1,4 @@
+import { loadError } from "@/lib/loadError";
 import * as React from "react";
 import { CalendarClock, Plus } from "lucide-react";
 import { useReminders, useVehicles } from "@/lib/queries";
@@ -64,7 +65,7 @@ export function ServicePage() {
             Due by mileage, date, or whichever comes first. Mileage due dates are estimated from your recent driving. Email alerts follow your thresholds in Settings.
           </p>
           <Checkbox className="mb-3 min-h-11" label="Show completed" checked={showDone} onChange={(e) => setShowDone(e.target.checked)} />
-          {reminders.isLoading ? <Loading /> : reminders.error ? <ErrorBox error={reminders.error} /> : <ReminderList reminders={list} showVehicle />}
+          {reminders.isLoading ? <Loading /> : loadError(reminders) ? <ErrorBox error={loadError(reminders)} /> : <ReminderList reminders={list} showVehicle />}
         </>
       )}
       <Dialog open={logging} onClose={() => setLogging(false)} title="Log service" wide>

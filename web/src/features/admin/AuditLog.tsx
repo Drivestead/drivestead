@@ -1,3 +1,4 @@
+import { loadError } from "@/lib/loadError";
 import * as React from "react";
 import { keepPreviousData, useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarClock, Download, ScrollText } from "lucide-react";
@@ -84,7 +85,7 @@ export function AuditTab() {
             <Input placeholder="Search text" value={text} onChange={(e) => setText(e.target.value)} aria-label="Search audit log" />
           </div>
           {exportError ? <ErrorBox error={exportError} /> : null}
-          {events.error ? <ErrorBox error={events.error} /> : events.isLoading ? <Loading /> : (
+          {loadError(events) ? <ErrorBox error={loadError(events)} /> : events.isLoading ? <Loading /> : (
             <>
               <div className="relative overflow-x-auto" role="region" aria-label="Events" tabIndex={0}>
                 <table className="w-full text-sm">
@@ -123,7 +124,7 @@ export function AuditTab() {
 
 function AuditSettings() {
   const settings = useQuery({ queryKey: ["admin", "audit", "settings"], queryFn: () => get<Settings>("api/admin/audit/settings") });
-  if (settings.error) return <ErrorBox error={settings.error} />;
+  if (loadError(settings)) return <ErrorBox error={loadError(settings)} />;
   if (!settings.data) return null;
   // Keyed so the form starts again from what was saved.
   return <AuditSettingsForm key={`${settings.data.retention_days}-${settings.data.max_entries}`} saved={settings.data} />;

@@ -1,3 +1,4 @@
+import { loadError } from "@/lib/loadError";
 import { APP_NAME } from "@/lib/brand";
 import * as React from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -24,7 +25,7 @@ export function DocumentsTab({ v }: { v: Vehicle }) {
   const [viewing, setViewing] = React.useState<{ doc: VehicleDocument; file: DocumentFile } | null>(null);
 
   if (list.isLoading) return <Loading />;
-  if (list.error) return <ErrorBox error={list.error} />;
+  if (loadError(list)) return <ErrorBox error={loadError(list)} />;
   const docs = list.data ?? [];
   // People the vehicle is shared with can view and save; only the owner edits.
   const isOwner = v.access === "owner";

@@ -1,3 +1,4 @@
+import { loadError } from "@/lib/loadError";
 import { APP_NAME } from "@/lib/brand";
 import { numberReader, parseNumber, UNREADABLE_WHOLE } from "@/lib/numbers";
 import * as React from "react";
@@ -102,7 +103,7 @@ function UsersTab() {
       <TitledBox title="Users" hint="Who can sign in, and which vehicles they see" icon={Users}
         aside={<Button size="sm" onClick={() => setCreating(true)}><UserPlus /> Add user</Button>}>
       <ErrorBox error={err} />
-      {users.isLoading ? <Loading /> : users.error ? <ErrorBox error={users.error} /> : (
+      {users.isLoading ? <Loading /> : loadError(users) ? <ErrorBox error={loadError(users)} /> : (
         <ul className="-my-2.5 divide-y md:-my-4">
           {users.data!.map((u) => (
             <li key={u.id} className={cn("flex flex-wrap items-center justify-between gap-3 py-3", u.disabled && "text-muted-foreground")}>
@@ -229,7 +230,7 @@ function ResetPasswordForm({ user, onDone }: { user: User; onDone: () => void })
 function EmailTab() {
   const sys = useSystem();
   if (sys.isLoading) return <Loading />;
-  if (sys.error) return <ErrorBox error={sys.error} />;
+  if (loadError(sys)) return <ErrorBox error={loadError(sys)} />;
   return <SMTPForm settings={sys.data!.smtp} />;
 }
 
@@ -541,7 +542,7 @@ const useBackups = () => useQuery({
 function BackupTab() {
   const q = useBackups();
   if (q.isLoading) return <Loading />;
-  if (q.error) return <ErrorBox error={q.error} />;
+  if (loadError(q)) return <ErrorBox error={loadError(q)} />;
   const st = q.data!;
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
@@ -913,7 +914,7 @@ const PROVIDERS = [
 function CloudBackupCard() {
   const q = useCloud();
   if (q.isLoading) return <Loading />;
-  if (q.error) return <ErrorBox error={q.error} />;
+  if (loadError(q)) return <ErrorBox error={loadError(q)} />;
   return <CloudSettings st={q.data!} />;
 }
 

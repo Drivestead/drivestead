@@ -16,7 +16,7 @@ import { duration } from "@/lib/format";
 import { passkeySignIn, passkeysSupported } from "@/lib/passkey";
 import { useAuthConfig, useMe } from "./auth";
 
-type LoginResp = { user?: unknown; mfa_required?: "totp" | "email" | "recovery"; challenge?: string; email_hint?: string };
+export type LoginResp = { user?: unknown; mfa_required?: "totp" | "email" | "recovery"; challenge?: string; email_hint?: string };
 
 function parseFragment(): Record<string, string> {
   const out: Record<string, string> = {};
@@ -152,13 +152,14 @@ export function LoginPage() {
   );
 }
 
-function PasswordForm({ remember, rememberBox, onDone, onMFA }: {
+export function PasswordForm({ remember, rememberBox, onDone, onMFA, username }: {
+  username?: string;
   remember: boolean;
   rememberBox: React.ReactNode;
   onDone: () => void;
   onMFA: (r: LoginResp) => void;
 }) {
-  const { register, handleSubmit, formState } = useForm<{ username: string; password: string }>();
+  const { register, handleSubmit, formState } = useForm<{ username: string; password: string }>({ defaultValues: { username, password: "" } });
   const [err, setErr] = React.useState<string | null>(null);
   const submit = handleSubmit(async (v) => {
     setErr(null);
@@ -185,7 +186,7 @@ function PasswordForm({ remember, rememberBox, onDone, onMFA }: {
   );
 }
 
-function MFAForm({ mfa, onDone, onRestart }: { mfa: { method: string; challenge: string }; onDone: () => void; onRestart: () => void }) {
+export function MFAForm({ mfa, onDone, onRestart }: { mfa: { method: string; challenge: string }; onDone: () => void; onRestart: () => void }) {
   const [useRecovery, setUseRecovery] = React.useState(mfa.method === "recovery");
   const { register, handleSubmit, setError, formState } = useForm<{ code: string }>();
   const [err, setErr] = React.useState<string | null>(null);

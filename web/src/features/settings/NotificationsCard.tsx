@@ -1,3 +1,4 @@
+import { loadError } from "@/lib/loadError";
 import { APP_NAME } from "@/lib/brand";
 import { parseNumber } from "@/lib/numbers";
 import * as React from "react";
@@ -103,7 +104,7 @@ function AlertChoices({ children }: { children: React.ReactNode }) {
   const shown = useShown();
   const user = useUser();
   if (choices.isLoading) return <Loading />;
-  if (choices.error || !choices.data) return <ErrorBox error={choices.error} />;
+  if (loadError(choices) || !choices.data) return <ErrorBox error={loadError(choices)} />;
   const d = choices.data;
   const save = async (body: { alerts?: Choices["alerts"]; economy?: Economy }) => {
     setErr(null); setBusy(true);

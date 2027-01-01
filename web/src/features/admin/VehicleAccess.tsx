@@ -1,3 +1,4 @@
+import { loadError } from "@/lib/loadError";
 import { APP_NAME } from "@/lib/brand";
 import * as React from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -49,7 +50,7 @@ export function VehicleAccessForm({ user, onDone }: { user: User; onDone: () => 
   }, [q.data]);
 
   if (q.isLoading) return <Loading />;
-  if (q.error || !q.data) return <ErrorBox error={q.error ?? new Error("Could not load")} />;
+  if (loadError(q) || !q.data) return <ErrorBox error={loadError(q) ?? new Error("Could not load")} />;
   const vehicles = q.data.vehicles;
   const byOwner = new Map<string, AdminVehicle[]>();
   for (const v of vehicles) byOwner.set(v.owner_username, [...(byOwner.get(v.owner_username) ?? []), v]);

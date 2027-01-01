@@ -1,3 +1,4 @@
+import { loadError } from "@/lib/loadError";
 import { PageTitle } from "@/components/ui/page-title";
 import * as React from "react";
 import { Link } from "react-router";
@@ -59,7 +60,7 @@ export function DashboardPage() {
     <>
       <PageTitle className="sr-only">Home</PageTitle>
       {all.data && <HomeVehicles style={style} vehicles={vehicles.data} d={all.data} />}
-      {all.error ? <ErrorBox error={all.error} /> : !all.data ? <Loading /> : (
+      {loadError(all) ? <ErrorBox error={loadError(all)} /> : !all.data ? <Loading /> : (
         <div className="grid grid-cols-[minmax(0,1fr)] gap-3 md:gap-5 lg:grid-cols-2">
           <Attention reminders={[...all.data.reminders, ...all.data.tire_schedule].sort(byUrgency)} />
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 lg:col-span-full">
@@ -67,7 +68,7 @@ export function DashboardPage() {
           </div>
           {dash.data ? <Figures d={dash.data} busy={dash.isPlaceholderData} /> : (
             <div className="lg:col-span-full">
-              {dash.error ? <><h2 className="mb-2 text-xl font-semibold">Spending</h2><ErrorBox error={dash.error} /></> : <Loading />}
+              {loadError(dash) ? <><h2 className="mb-2 text-xl font-semibold">Spending</h2><ErrorBox error={loadError(dash)} /></> : <Loading />}
             </div>
           )}
         </div>

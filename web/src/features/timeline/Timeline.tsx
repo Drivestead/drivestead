@@ -1,3 +1,4 @@
+import { loadError } from "@/lib/loadError";
 import * as React from "react";
 import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
 import { Link, Navigate, useSearchParams } from "react-router";
@@ -39,7 +40,7 @@ export function Timeline() {
   const vehicles = useVehicles();
   const defaults = useFuelDefaults();
   if (vehicles.isLoading || defaults.isLoading) return <Loading />;
-  if (vehicles.error) return <ErrorBox error={vehicles.error} />;
+  if (loadError(vehicles)) return <ErrorBox error={loadError(vehicles)} />;
   const list = [...(vehicles.data ?? [])].sort((a, b) => Number(a.archived) - Number(b.archived));
   const preferred = [Number(params.get("vehicle")), defaults.data?.default_vehicle_id, defaults.data?.last_vehicle_id];
   const v = preferred.map((id) => list.find((x) => x.id === id)).find(Boolean) ?? list[0];
@@ -95,7 +96,7 @@ function Entries({ vehicleId, chosen, onChoose }: { vehicleId: number; chosen: T
     link?.scrollIntoView({ block: "center" });
   }, [picked, types, loaded, hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage]);
   if (q.isLoading) return <Loading />;
-  if (q.error || !q.data) return <ErrorBox error={q.error} />;
+  if (loadError(q) || !q.data) return <ErrorBox error={loadError(q)} />;
   const first = q.data.pages[0], entries = q.data.pages.flatMap((p) => p.entries);
   const place = new Map(entries.map((e, i) => [e, i]));
   const marked = new Set(picked?.types === types ? picked.indexes : []);

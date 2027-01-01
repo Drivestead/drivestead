@@ -1,3 +1,4 @@
+import { loadError } from "@/lib/loadError";
 import { PageTitle } from "@/components/ui/page-title";
 import * as React from "react";
 import { useForm, useWatch, type UseFormRegisterReturn } from "react-hook-form";
@@ -184,7 +185,7 @@ export function FillUpPage() {
   const defaults = useFuelDefaults();
   const [params] = useSearchParams();
   if (vehicles.isLoading || defaults.isLoading) return <Loading />;
-  if (vehicles.error || defaults.error) return <ErrorBox error={vehicles.error ?? defaults.error} />;
+  if (loadError(vehicles) || loadError(defaults)) return <ErrorBox error={loadError(vehicles) ?? loadError(defaults)} />;
   // Only vehicles the caller can log on (their own, or shared with log access).
   const active = (vehicles.data ?? []).filter((v) => !v.archived && v.access !== "view");
   if (!active.length) {

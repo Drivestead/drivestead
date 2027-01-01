@@ -1,3 +1,4 @@
+import { loadError } from "@/lib/loadError";
 import { PageTitle } from "@/components/ui/page-title";
 import * as React from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
@@ -136,7 +137,7 @@ export function VehicleDetailPage() {
 
   if (!Number.isFinite(id)) return <ErrorBox error={new Error("Unknown vehicle")} />;
   if (vehicle.isLoading) return <Loading />;
-  if (vehicle.error || !vehicle.data) return <ErrorBox error={vehicle.error ?? new Error("Not found")} />;
+  if (loadError(vehicle) || !vehicle.data) return <ErrorBox error={loadError(vehicle) ?? new Error("Not found")} />;
   const v = vehicle.data;
 
   // On a phone only the overview has the whole header: elsewhere it is one line,
@@ -374,7 +375,7 @@ function FuelTab({ v }: { v: Vehicle }) {
   // Only one of the two layouts is built: together they double the work of a long log.
   const phone = useMediaQuery("(max-width: 39.99rem)");
   if (fuel.isLoading) return <Loading />;
-  if (fuel.error) return <ErrorBox error={fuel.error} />;
+  if (loadError(fuel)) return <ErrorBox error={loadError(fuel)} />;
   const logs = sortFuel(withTrip(fuel.data?.logs ?? []), sort);
   const limit = all ? logs.length : FUEL_ROWS;
   const applySort = (s: FuelSort) => {
@@ -490,7 +491,7 @@ function ServiceTab({ v }: { v: Vehicle }) {
   const [kind, setKind] = React.useState<ServiceKind>("all");
   const warranty = useRecordWarranties(v.id, "service_record_id");
   if (service.isLoading) return <Loading />;
-  if (service.error) return <ErrorBox error={service.error} />;
+  if (loadError(service)) return <ErrorBox error={loadError(service)} />;
   const records = service.data ?? [];
   // Nothing to choose between until there are both.
   const both = records.some((r) => r.repair) && records.some((r) => !r.repair);
@@ -594,7 +595,7 @@ function UpgradesTab({ v }: { v: Vehicle }) {
   const warranty = useRecordWarranties(v.id, "upgrade_id");
   const remove = useDelete(setErr);
   if (upgrades.isLoading) return <Loading />;
-  if (upgrades.error) return <ErrorBox error={upgrades.error} />;
+  if (loadError(upgrades)) return <ErrorBox error={loadError(upgrades)} />;
   const list = upgrades.data?.upgrades ?? [];
   const up = edit !== "new" ? edit : null;
   const installedCost = list.filter((u) => u.status === "installed").reduce((a, u) => a + (u.cost_cents ?? 0), 0);
@@ -666,7 +667,7 @@ function ExpensesTab({ v }: { v: Vehicle }) {
   const confirm = useConfirm();
   const refresh = useRefresh();
   if (q.isLoading) return <Loading />;
-  if (q.error || !q.data) return <ErrorBox error={q.error} />;
+  if (loadError(q) || !q.data) return <ErrorBox error={loadError(q)} />;
   const list = q.data;
   const owner = list.access === "owner";
   const canAdd = list.access !== "view";
@@ -882,7 +883,7 @@ function MarkDone({ reminder, dateOnly, setDateOnly, onDone }: { reminder: Remin
       </div>
       {dateOnly && <CompleteForm reminder={reminder} onDone={onDone} />}
       <div hidden={dateOnly}>
-        {types.isLoading ? <Loading /> : types.error ? <ErrorBox error={types.error} /> :
+        {types.isLoading ? <Loading /> : loadError(types) ? <ErrorBox error={loadError(types)} /> :
           <ServiceForm vehicleId={reminder.vehicle_id} reminderId={reminder.id} defaultTypeId={reminder.service_type_id ?? undefined}
             isOwner={(reminder.access ?? "owner") === "owner"} onSaved={onDone} />}
       </div>
@@ -940,7 +941,7 @@ function ScheduleTab({ v }: { v: Vehicle }) {
   const [adding, setAdding] = React.useState(false);
   const [view, setView] = useViewMode("vet-schedule-view");
   if (reminders.isLoading) return <Loading />;
-  if (reminders.error) return <ErrorBox error={reminders.error} />;
+  if (loadError(reminders)) return <ErrorBox error={loadError(reminders)} />;
   return (
     <>
       <div className="mb-3 flex flex-wrap justify-end gap-2">
