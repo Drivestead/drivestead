@@ -25,6 +25,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - CSV exports of tires, tread readings and issues.
 - **Log service** on the Service page, beside Schedule service. Choose the vehicle and fill in the form.
 - API: `complete_reminder_id` when adding a service record marks that scheduled service done; the dashboard has `last_12_months` beside `ytd`; the year in review says which year to open on (`default_year`).
+- **A starting schedule for a new vehicle.** Tick oil and filter change, tire rotation or inspection as you add it. Nothing is ticked unless you tick it.
 
 ### Changed
 
@@ -40,6 +41,13 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - In long forms, Save stays at the bottom of the screen.
 - On a phone a vehicle's tabs other than Overview have a one-line header, with the name and service status.
 - A vehicle's first photo becomes its cover. A cover you chose stays.
+- Vehicle tiles are shorter and mark a vehicle with something past due.
+- On a vehicle's Schedule, services that are fine fold to one line. Open one for its details and buttons.
+- Service records have buttons in words: Edit, Delete, Receipts and Warranty.
+- Rarer actions sit under **More**: rotate, replace, swap and add on the Tires tab, and everything but Vehicle access for a user under **Admin**.
+- Empty pages say what to do next, a saved service links to its record, and a changed preference says Saved beside it.
+- The Expenses tab shows the last 12 months. The audit log names each action in words.
+- Page titles are larger, and Settings and Backup have fewer boxes inside boxes.
 
 ### Fixed
 
@@ -51,6 +59,9 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - One vehicle with unreadable data no longer stops the fuel economy alerts of the others.
 - Undoing an import keeps a vehicle that has tires or issues by now.
 - The Service page no longer offers Schedule service to someone who has no vehicle to schedule it on.
+- Saving with no connection could replace the page with an error and lose what you had typed. The form now stays as it was.
+- Being signed out while filling in a form lost it. A sign-in now covers the page, and your entries are there once you sign in as the same user. They stay only in that tab.
+- A fill-up with too few amounts now names the fields it needs.
 
 ## [0.3.0] - 2026-12-28
 

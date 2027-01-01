@@ -16,15 +16,18 @@ function Fact({ label, value, children, className }: { label: string; value: Rea
 }
 
 /** One scheduled service: what, when it is due, when to expect it and how often it repeats. */
-export function ReminderCard({ r, actions }: { r: Reminder; actions: React.ReactNode }) {
+/** bare: without the title and status, where a fold above already shows them. */
+export function ReminderCard({ r, actions, bare }: { r: Reminder; actions: React.ReactNode; bare?: boolean }) {
   const { due, expected, repeats } = scheduleFacts(r);
   return (
     <Card className={r.completed ? "opacity-60" : ""}>
       <CardContent className="grid gap-3 pb-4 pt-3">
-        <div className="flex items-start justify-between gap-2">
-          <h3 className="min-w-0 break-words text-base font-semibold leading-snug">{r.title}</h3>
-          {r.completed ? <Badge variant="secondary">Done</Badge> : <StatusBadge status={r.status} estimated={r.status_estimated} />}
-        </div>
+        {!bare && (
+          <div className="flex items-start justify-between gap-2">
+            <h3 className="min-w-0 break-words text-base font-semibold leading-snug">{r.title}</h3>
+            {r.completed ? <Badge variant="secondary">Done</Badge> : <StatusBadge status={r.status} estimated={r.status_estimated} />}
+          </div>
+        )}
 
         <dl className="grid-pair grid gap-x-4 gap-y-2 sm:grid-cols-3">
           <Fact label="Due" value={due.value}>
