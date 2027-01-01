@@ -404,7 +404,7 @@ func (s *Server) reportInput(ctx context.Context, u store.User, scope string, se
 	}
 	for _, sv := range svcs {
 		if inScope[sv.VehicleID] {
-			in.Services = append(in.Services, report.Service{VehicleID: sv.VehicleID, Date: sv.ServiceDate, Odometer: sv.Odometer, CostCents: sv.CostCents})
+			in.Services = append(in.Services, report.Service{VehicleID: sv.VehicleID, Date: sv.ServiceDate, Odometer: sv.Odometer, CostCents: sv.CostCents, Repair: sv.IsRepair == 1})
 		}
 	}
 	upgs, err := s.db.R.ListAccessibleUpgrades(ctx, u.ID)

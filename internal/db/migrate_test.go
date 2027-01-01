@@ -268,3 +268,51 @@ func TestMigrations0029And0030KeepData(t *testing.T) {
 		t.Errorf("new links or broken keys: %d %v", n, err)
 	}
 }
+
+// From the version before repairs: the records stay as they were, and are all
+// maintenance.
+func TestMigration0031KeepsServiceRecords(t *testing.T) {
+	ctx := context.Background()
+	d, err := Open(ctx, filepath.Join(t.TempDir(), "vet.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	p, err := provider(d.Write)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.UpTo(ctx, 30); err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []string{
+		`INSERT INTO users (id, username, password_hash, created_at, updated_at) VALUES (1, 'alice', '!', 1, 1)`,
+		`INSERT INTO vehicles (id, user_id, make, model, created_at, updated_at) VALUES (1, 1, 'Honda', 'Fit', 1, 1)`,
+		`INSERT INTO service_types (id, user_id, name) VALUES (100, 1, 'Brakes')`,
+		`INSERT INTO service_records (id, user_id, vehicle_id, service_type_id, service_date, odometer, performed_by, shop_name, cost_cents, notes, created_at, updated_at)
+		 VALUES (1, 1, 1, 100, '2026-01-01', 500, 'shop', 'Acme', 500, 'note', 1, 2), (2, 1, 1, 100, '2026-02-01', NULL, 'diy', NULL, 0, NULL, 3, 4)`,
+	} {
+		if _, err := d.Write.ExecContext(ctx, q); err != nil {
+			t.Fatalf("%s: %v", q, err)
+		}
+	}
+	dump := func() (out string) {
+		t.Helper()
+		if err := d.Write.QueryRowContext(ctx, `SELECT group_concat(concat_ws('|', id, user_id, vehicle_id, service_type_id, service_date, ifnull(odometer,'-'),
+			performed_by, ifnull(shop_name,'-'), cost_cents, ifnull(notes,'-'), created_at, updated_at), char(10)) FROM service_records`).Scan(&out); err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	before := dump()
+	if err := d.Migrate(ctx, slog.New(slog.NewTextHandler(io.Discard, nil))); err != nil {
+		t.Fatal(err)
+	}
+	if now := dump(); now != before {
+		t.Errorf("records changed:\n%s\nwas\n%s", now, before)
+	}
+	var n int
+	if err := d.Read.QueryRowContext(ctx, `SELECT count(*) FROM service_records WHERE is_repair <> 0`).Scan(&n); err != nil || n != 0 {
+		t.Errorf("%d repairs, %v", n, err)
+	}
+}

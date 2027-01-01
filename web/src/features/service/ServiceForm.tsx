@@ -15,6 +15,7 @@ import { ErrorBox, Field } from "@/components/ui/misc";
 
 type PartRow = { name: string; brand: string; part_number: string; quantity: string; unit_cost: string };
 type Values = {
+  kind: "maintenance" | "repair";
   service_type_id: string; service_date: string; odometer: string; performed_by: "diy" | "shop";
   shop_name: string; cost: string; notes: string; parts: PartRow[]; complete_reminders: boolean; new_type: string; fixes: string[];
 };
@@ -22,7 +23,8 @@ type Values = {
 /**
  * Service records use the vehicle owner's service types. On a vehicle shared
  * with the caller (isOwner false) they pick from the owner's list and can't
- * add new types. A new record can close open issues; fixes is one to start with.
+ * add new types. A new record can close open issues; fixes is one to start with,
+ * and makes the record a repair unless changed.
  */
 export function ServiceForm({ vehicleId, record, onSaved, defaultTypeId, fixes, isOwner = true }: { vehicleId: number; record?: ServiceRecord; onSaved: () => void; defaultTypeId?: number; fixes?: number; isOwner?: boolean }) {
   const qc = useQueryClient();
@@ -30,6 +32,7 @@ export function ServiceForm({ vehicleId, record, onSaved, defaultTypeId, fixes, 
   const [err, setErr] = React.useState<string | null>(null);
   const { register, handleSubmit, setError, control, watch, formState } = useForm<Values>({
     defaultValues: {
+      kind: record?.repair || fixes ? "repair" : "maintenance",
       service_type_id: String(record?.service_type_id ?? defaultTypeId ?? ""),
       service_date: record?.service_date ?? todayISO(),
       odometer: record?.odometer?.toString() ?? "",
@@ -85,6 +88,15 @@ export function ServiceForm({ vehicleId, record, onSaved, defaultTypeId, fixes, 
   return (
     <form onSubmit={submit} className="grid gap-4" noValidate>
       {err && <ErrorBox error={new Error(err)} />}
+      <fieldset className="grid grid-cols-2 gap-1 rounded-md border border-input p-1">
+        <legend className="sr-only">Maintenance or repair</legend>
+        {(["maintenance", "repair"] as const).map((k) => (
+          <label key={k} className="grid h-9 pointer-coarse:h-11 cursor-pointer place-items-center rounded-sm text-sm text-muted-foreground hover:bg-accent has-checked:bg-primary has-checked:font-medium has-checked:text-primary-foreground has-focus-visible:ring-2 has-focus-visible:ring-ring">
+            <input type="radio" value={k} className="sr-only" {...register("kind")} />
+            {k === "repair" ? "Repair" : "Maintenance"}
+          </label>
+        ))}
+      </fieldset>
       <Field label="Service" htmlFor="service_type_id" error={e.service_type_id?.message}>
         <Select id="service_type_id" {...register("service_type_id", { required: "Choose a service" })}>
           <option value="">Choose…</option>

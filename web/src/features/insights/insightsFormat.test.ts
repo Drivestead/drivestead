@@ -13,8 +13,8 @@ describe("insights figures", () => {
     expect(comparison(metric, s(100, null), units)).toBe("No earlier figure");
   });
   it("orders spending and drops what had none", () => {
-    const rows = spendParts({ vehicle_id: null, name: "", values: { fuel_spend: 5, service_spend: 9, upgrade_spend: 0 } });
-    expect(rows.map((r) => r.label)).toEqual(["Service", "Fuel"]);
+    const rows = spendParts({ vehicle_id: null, name: "", values: { fuel_spend: 5, service_spend: 9, maintenance_spend: 2, repair_spend: 7, upgrade_spend: 0 } });
+    expect(rows.map((r) => r.label)).toEqual(["Repairs", "Fuel", "Maintenance"]);
   });
   it("sizes bars and words price gaps", () => {
     expect(barPercent(1, 1000)).toBe(2);

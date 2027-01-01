@@ -4,7 +4,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ## [Unreleased]
 
-**Upgrading from 0.3.0:** back up first. Five database migrations (0026 to 0030) run on start; they only add columns, tables and triggers. From this version on, the app makes that backup itself (see below), so the first start takes a little longer. While it works, `/healthz` answers and `/readyz` does not: a script that waits for the app should ask `/readyz`.
+**Upgrading from 0.3.0:** back up first. Six database migrations (0026 to 0031) run on start; they only add columns, tables and triggers. From this version on, the app makes that backup itself (see below), so the first start takes a little longer. While it works, `/healthz` answers and `/readyz` does not: a script that waits for the app should ask `/readyz`.
 
 ### Added
 
@@ -17,6 +17,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - A vehicle's **Schedule** tab has a list view, like Service and Upgrades.
 - **Tires and wheels.** A tab on each vehicle keeps every tire: position, miles, tread, age and cost, front and rear of different sizes, seasonal sets in storage, and the wheels they are on. Rotate, swap or replace them in a few taps, with or without a service record. After three tread readings the app estimates when to replace them; that date, or the age check, is in the schedule and can send an alert. Migration 0029 only adds tables.
 - **Issues.** Note a problem on a vehicle, with photos and a priority, and close it with the service that fixed it. High priority ones show on Home. Migration 0030 adds one table and one column.
+- **Maintenance or repair.** Each service record says which it is, so something that broke is not mixed up with routine work. The service history has a label and a filter, and Insights and reports show the two costs apart. Logging the fix for an issue starts on Repair, and repairs imported from LubeLogger come in as repairs. Records from before count as maintenance until you change them. The service CSV export has a `repair` column, and for AI assistants `maintenance` costs no longer include `repairs`. Migration 0031 only adds one column.
 - **Timeline.** A tab on Insights shows everything logged on a vehicle in date order, with filters. A chart above it shows the mileage over the years with a marker for each service, upgrade, tire change and issue; choose one to go to its entry. It has its own switch, and its own place in the menu while Insights is hidden.
 - **Automatic backup before an upgrade.** When a new version is about to change the database, it first makes and checks a backup in your backup folder. If that fails, nothing is changed and the app says why. `DRIVESTEAD_UPGRADE_BACKUP=false` turns it off.
 - Tires, Issues and Timeline can be hidden under **Admin → Features**. Hiding Tires also stops its line in the schedule and its alerts.

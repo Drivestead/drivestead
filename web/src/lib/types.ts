@@ -210,6 +210,8 @@ export interface ServiceRecord extends LoggedBy {
   cost_cents: number;
   notes: string | null;
   parts: Part[];
+  /** Something that broke, rather than maintenance. */
+  repair: boolean;
 }
 
 export interface Upgrade extends LoggedBy {

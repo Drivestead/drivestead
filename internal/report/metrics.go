@@ -40,6 +40,8 @@ const (
 	MWorstEconomy      = "worst_economy"
 	MAvgPrice          = "avg_fuel_price"
 	MServiceSpend      = "service_spend"
+	MMaintenanceSpend  = "maintenance_spend"
+	MRepairSpend       = "repair_spend"
 	MServiceCount      = "service_count"
 	MUpgradeSpend      = "upgrade_spend"
 	MRemindersDue      = "reminders_attention"
@@ -66,7 +68,12 @@ var builtin = []Metric{
 	{Key: MWorstEconomy, Label: "Worst fill-up economy", Group: "Fuel", Kind: KindEconomy},
 	{Key: MAvgPrice, Label: "Average fuel price", Group: "Fuel", Kind: KindPrice,
 		Help: "Fuel spend divided by fuel volume."},
-	{Key: MServiceSpend, Label: "Service spend", Group: "Maintenance", Kind: KindMoney},
+	{Key: MServiceSpend, Label: "Service spend", Group: "Maintenance", Kind: KindMoney,
+		Help: "Maintenance and repairs together."},
+	{Key: MMaintenanceSpend, Label: "Maintenance spend", Group: "Maintenance", Kind: KindMoney,
+		Help: "Service records that are not marked as repairs."},
+	{Key: MRepairSpend, Label: "Repair spend", Group: "Maintenance", Kind: KindMoney,
+		Help: "Service records marked as repairs."},
 	{Key: MServiceCount, Label: "Services done", Group: "Maintenance", Kind: KindCount},
 	{Key: MUpgradeSpend, Label: "Upgrade spend", Group: "Maintenance", Kind: KindMoney,
 		Help: "Installed or removed upgrades, by install date. Planned upgrades are left out."},

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/csv"
 	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -375,7 +376,7 @@ func TestCharts(t *testing.T) {
 			{ID: 1, VehicleID: 1, At: day(t, loc, "2026-10-05 08:00"), Odometer: odo(1000), Liters: 40, CostCents: 4000, IsFull: true},
 			{ID: 2, VehicleID: 1, At: day(t, loc, "2026-11-05 08:00"), Odometer: odo(1300), Liters: 40, CostCents: 5000, IsFull: true},
 		},
-		Services:  []Service{{VehicleID: 2, Date: "2026-11-10", CostCents: 9000}},
+		Services:  []Service{{VehicleID: 2, Date: "2026-11-10", CostCents: 7000, Repair: true}, {VehicleID: 2, Date: "2026-11-10", CostCents: 2000}},
 		Attention: []Attention{{VehicleID: 1, Line: "[DUE NOW] Truck: Oil change (in 0 days)"}},
 	}
 	def := Definition{Name: "Monthly", PeriodKind: PeriodPrevMonth, ComparePrevious: true, PerVehicle: true,
@@ -384,8 +385,13 @@ func TestCharts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(res.Breakdown) != 2 || res.Breakdown[0].Label != "Service" || res.Breakdown[0].Value != 90 {
+	if fmt.Sprint(res.Breakdown) != "[{Repairs 70} {Fuel 50} {Maintenance 20}]" {
 		t.Errorf("breakdown = %+v", res.Breakdown)
+	}
+	// Service spend alone is drawn as its two parts.
+	def.Metrics = []string{MServiceSpend}
+	if only, err := Compute(def, in, day(t, loc, "2026-12-01 07:00")); err != nil || fmt.Sprint(only.Breakdown) != "[{Repairs 70} {Maintenance 20}]" || *only.Total.Values[MServiceSpend] != 90 {
+		t.Errorf("service only = %+v %v", only, err)
 	}
 	if len(res.Trend) != 6 || res.Trend[5].Label != "Nov" || res.Trend[0].Spend != nil || *res.Trend[4].Spend != 40 || *res.Trend[5].Spend != 140 {
 		t.Errorf("trend = %+v", res.Trend)
@@ -412,7 +418,7 @@ func TestCharts(t *testing.T) {
 	// The app's preview is drawn from the same layout as the email.
 	view := res.View("")
 	b, err := json.Marshal(view)
-	if err != nil || strings.Contains(string(b), "null") || len(view.Charts) != 2 || len(view.Money) != 2 || len(view.Vehicles) != 2 {
+	if err != nil || strings.Contains(string(b), "null") || len(view.Charts) != 2 || len(view.Money) != 3 || len(view.Vehicles) != 2 {
 		t.Errorf("view = %s, %v", b, err)
 	}
 

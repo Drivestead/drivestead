@@ -25,7 +25,7 @@ type YearReview = {
   report: ReportResult;
   months: MonthPoint[];
   previous_months: MonthPoint[] | null;
-  biggest_services: { vehicle_id: number; vehicle_name: string; date: string; title: string; cost_cents: number }[];
+  biggest_services: { vehicle_id: number; vehicle_name: string; date: string; title: string; cost_cents: number; repair: boolean }[];
 };
 
 type MonthPoint = { label: string; spend: number | null };
@@ -118,7 +118,7 @@ function YearInReview() {
               {d.biggest_services.map((r, i) => (
                 <li key={i} className="flex items-start justify-between gap-3 py-2">
                   <div className="min-w-0">
-                    <div className="font-medium">{r.title}</div>
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 font-medium">{r.title}{r.repair && <Badge variant="outline">Repair</Badge>}</div>
                     <div className="text-xs text-muted-foreground">{r.vehicle_name}, {civilDate(r.date)}</div>
                   </div>
                   <div className="shrink-0 font-medium tabular-nums">{money(r.cost_cents, currency)}</div>

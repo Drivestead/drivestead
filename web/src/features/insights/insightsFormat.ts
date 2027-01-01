@@ -22,7 +22,7 @@ export function comparison(m: ReportMetric, s: ReportSection, units: ReportResul
   return ch.startsWith("+") ? `▲ up ${ch.slice(1)} from ${was}` : `▼ down ${ch.slice(1)} from ${was}`;
 }
 
-const parts = [["fuel_spend", "Fuel"], ["service_spend", "Service"], ["upgrade_spend", "Upgrades"], ["other_spend", "Other expenses"]] as const;
+const parts = [["fuel_spend", "Fuel"], ["maintenance_spend", "Maintenance"], ["repair_spend", "Repairs"], ["upgrade_spend", "Upgrades"], ["other_spend", "Other expenses"]] as const;
 
 /** The period's spending by kind, biggest first, leaving out what had none either time. */
 export function spendParts(s: ReportSection): { label: string; value: number; previous: number | null }[] {

@@ -41,7 +41,7 @@ const (
 	mcpMaxParts    = 20
 )
 
-const mcpInstructions = brand.Name + ` keeps a person's vehicle records: fill-ups, maintenance, upgrades, other expenses, scheduled services and warranties. These tools only read; nothing can be added or changed through them.
+const mcpInstructions = brand.Name + ` keeps a person's vehicle records: fill-ups, maintenance, repairs, upgrades, other expenses, scheduled services and warranties. These tools only read; nothing can be added or changed through them.
 
 Start with list_vehicles to get vehicle ids.
 
@@ -123,11 +123,11 @@ func (s *Server) newMCPServer(orig *http.Request, p *Principal) *mcp.Server {
 	addMCPTool(server, c, "get_upcoming_service", "Upcoming service",
 		"Scheduled services that are still open: what is due, when or at what odometer, and whether it is overdue.", c.upcomingService)
 	addMCPTool(server, c, "get_costs", "Costs",
-		"Money spent between two dates on fuel, maintenance, upgrades and other expenses, in total and per vehicle.", c.costs)
+		"Money spent between two dates on fuel, maintenance, repairs, upgrades and other expenses, in total and per vehicle.", c.costs)
 	addMCPTool(server, c, "list_fill_ups", "Fill-ups",
 		"Fuel fill-ups of one vehicle, newest first.", c.fillUps)
 	addMCPTool(server, c, "list_service_records", "Service history",
-		"Maintenance done on one vehicle, newest first, with parts.", c.serviceRecords)
+		"Maintenance and repairs done on one vehicle, newest first, with parts.", c.serviceRecords)
 	addMCPTool(server, c, "list_upgrades", "Upgrades",
 		"Upgrades and modifications of one vehicle, newest first, including planned ones.", c.upgrades)
 	addMCPTool(server, c, "list_expenses", "Other expenses",
@@ -492,6 +492,7 @@ type mcpService struct {
 	Date        string    `json:"date"`
 	Odometer    *int64    `json:"odometer,omitempty"`
 	Service     string    `json:"service"`
+	Kind        string    `json:"kind"` // maintenance | repair
 	Cost        float64   `json:"cost"`
 	PerformedBy string    `json:"performed_by,omitempty"`
 	Shop        string    `json:"shop,omitempty"`
@@ -515,9 +516,12 @@ func (c *mcpCall) serviceRecords(ctx context.Context, in mcpListArgs) (any, erro
 	}
 	rows := make([]mcpService, len(recs))
 	for i, x := range recs {
-		rows[i] = mcpService{Date: x.ServiceDate, Odometer: x.Odometer, Service: mcpText(x.TypeName, mcpMaxName),
+		rows[i] = mcpService{Date: x.ServiceDate, Odometer: x.Odometer, Service: mcpText(x.TypeName, mcpMaxName), Kind: "maintenance",
 			Cost: amount(x.CostCents), PerformedBy: mcpText(x.PerformedBy, mcpMaxName), Shop: mcpOpt(x.ShopName, mcpMaxName),
 			Notes: mcpOpt(x.Notes, mcpMaxNotes)}
+		if x.Repair {
+			rows[i].Kind = "repair"
+		}
 		for _, p := range x.Parts[:min(len(x.Parts), mcpMaxParts)] {
 			rows[i].Parts = append(rows[i].Parts, mcpPart{Name: mcpText(p.Name, mcpMaxName), Brand: mcpOpt(p.Brand, mcpMaxName),
 				PartNumber: mcpOpt(p.PartNumber, mcpMaxName), Quantity: p.Quantity})
@@ -646,6 +650,7 @@ type mcpCostLine struct {
 	Vehicle   string  `json:"vehicle,omitempty"`
 	Fuel      float64 `json:"fuel"`
 	Service   float64 `json:"maintenance"`
+	Repairs   float64 `json:"repairs"`
 	Upgrades  float64 `json:"upgrades"`
 	Other     float64 `json:"other_expenses"`
 	Total     float64 `json:"total"`
@@ -654,14 +659,15 @@ type mcpCostLine struct {
 }
 
 type costSum struct {
-	fuel, service, upgrades, other int64 // cents
-	fillUps                        int
-	liters                         float64
+	fuel, service, repairs, upgrades, other int64 // cents; service is without repairs
+	fillUps                                 int
+	liters                                  float64
 }
 
 func (a *costSum) add(b costSum) {
 	a.fuel += b.fuel
 	a.service += b.service
+	a.repairs += b.repairs
 	a.upgrades += b.upgrades
 	a.other += b.other
 	a.fillUps += b.fillUps
@@ -669,8 +675,8 @@ func (a *costSum) add(b costSum) {
 }
 
 func (a costSum) line(volumeUnit string) mcpCostLine {
-	return mcpCostLine{Fuel: amount(a.fuel), Service: amount(a.service), Upgrades: amount(a.upgrades), Other: amount(a.other),
-		Total: amount(a.fuel + a.service + a.upgrades + a.other), FillUps: a.fillUps,
+	return mcpCostLine{Fuel: amount(a.fuel), Service: amount(a.service), Repairs: amount(a.repairs), Upgrades: amount(a.upgrades), Other: amount(a.other),
+		Total: amount(a.fuel + a.service + a.repairs + a.upgrades + a.other), FillUps: a.fillUps,
 		Volume: float64(int64(units.LitersTo(a.liters, volumeUnit)*1000+0.5)) / 1000}
 }
 
@@ -692,7 +698,11 @@ func (c *mcpCall) vehicleCosts(ctx context.Context, id int64, from, to string) (
 		return sum, err
 	}
 	for _, x := range recs {
-		if within(x.ServiceDate, from, to) {
+		switch {
+		case !within(x.ServiceDate, from, to):
+		case x.Repair:
+			sum.repairs += x.CostCents
+		default:
 			sum.service += x.CostCents
 		}
 	}

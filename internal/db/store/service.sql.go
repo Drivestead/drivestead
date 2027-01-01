@@ -39,10 +39,10 @@ func (q *Queries) CreateServicePart(ctx context.Context, arg CreateServicePartPa
 
 const createServiceRecord = `-- name: CreateServiceRecord :one
 INSERT INTO service_records (user_id, vehicle_id, service_type_id, service_date, odometer,
-  performed_by, shop_name, cost_cents, notes, created_by, created_at, updated_at)
+  performed_by, shop_name, cost_cents, notes, is_repair, created_by, created_at, updated_at)
 VALUES (?1, ?2, ?3, ?4, ?5,
-  ?6, ?7, ?8, ?9, ?10, ?11, ?11)
-RETURNING id, user_id, vehicle_id, service_type_id, service_date, odometer, performed_by, shop_name, cost_cents, notes, created_at, updated_at, created_by
+  ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?12)
+RETURNING id, user_id, vehicle_id, service_type_id, service_date, odometer, performed_by, shop_name, cost_cents, notes, created_at, updated_at, created_by, is_repair
 `
 
 type CreateServiceRecordParams struct {
@@ -55,6 +55,7 @@ type CreateServiceRecordParams struct {
 	ShopName      *string
 	CostCents     int64
 	Notes         *string
+	IsRepair      int64
 	CreatedBy     *int64
 	Now           int64
 }
@@ -70,6 +71,7 @@ func (q *Queries) CreateServiceRecord(ctx context.Context, arg CreateServiceReco
 		arg.ShopName,
 		arg.CostCents,
 		arg.Notes,
+		arg.IsRepair,
 		arg.CreatedBy,
 		arg.Now,
 	)
@@ -88,6 +90,7 @@ func (q *Queries) CreateServiceRecord(ctx context.Context, arg CreateServiceReco
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.CreatedBy,
+		&i.IsRepair,
 	)
 	return i, err
 }
@@ -164,7 +167,7 @@ func (q *Queries) DeleteUnusedServiceType(ctx context.Context, arg DeleteUnusedS
 }
 
 const getServiceRecord = `-- name: GetServiceRecord :one
-SELECT service_records.id, service_records.user_id, service_records.vehicle_id, service_records.service_type_id, service_records.service_date, service_records.odometer, service_records.performed_by, service_records.shop_name, service_records.cost_cents, service_records.notes, service_records.created_at, service_records.updated_at, service_records.created_by, service_types.name AS type_name
+SELECT service_records.id, service_records.user_id, service_records.vehicle_id, service_records.service_type_id, service_records.service_date, service_records.odometer, service_records.performed_by, service_records.shop_name, service_records.cost_cents, service_records.notes, service_records.created_at, service_records.updated_at, service_records.created_by, service_records.is_repair, service_types.name AS type_name
 FROM service_records JOIN service_types ON service_types.id = service_records.service_type_id
 WHERE service_records.id = ?1 AND service_records.user_id = ?2
 `
@@ -188,6 +191,7 @@ type GetServiceRecordRow struct {
 	CreatedAt     int64
 	UpdatedAt     int64
 	CreatedBy     *int64
+	IsRepair      int64
 	TypeName      string
 }
 
@@ -208,6 +212,7 @@ func (q *Queries) GetServiceRecord(ctx context.Context, arg GetServiceRecordPara
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.CreatedBy,
+		&i.IsRepair,
 		&i.TypeName,
 	)
 	return i, err
@@ -271,7 +276,7 @@ func (q *Queries) ListAllServiceParts(ctx context.Context, userID int64) ([]Serv
 }
 
 const listAllServiceRecords = `-- name: ListAllServiceRecords :many
-SELECT service_records.id, service_records.user_id, service_records.vehicle_id, service_records.service_type_id, service_records.service_date, service_records.odometer, service_records.performed_by, service_records.shop_name, service_records.cost_cents, service_records.notes, service_records.created_at, service_records.updated_at, service_records.created_by, service_types.name AS type_name
+SELECT service_records.id, service_records.user_id, service_records.vehicle_id, service_records.service_type_id, service_records.service_date, service_records.odometer, service_records.performed_by, service_records.shop_name, service_records.cost_cents, service_records.notes, service_records.created_at, service_records.updated_at, service_records.created_by, service_records.is_repair, service_types.name AS type_name
 FROM service_records JOIN service_types ON service_types.id = service_records.service_type_id
 WHERE service_records.user_id = ?
 ORDER BY service_records.vehicle_id, service_records.service_date
@@ -291,6 +296,7 @@ type ListAllServiceRecordsRow struct {
 	CreatedAt     int64
 	UpdatedAt     int64
 	CreatedBy     *int64
+	IsRepair      int64
 	TypeName      string
 }
 
@@ -317,6 +323,7 @@ func (q *Queries) ListAllServiceRecords(ctx context.Context, userID int64) ([]Li
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.CreatedBy,
+			&i.IsRepair,
 			&i.TypeName,
 		); err != nil {
 			return nil, err
@@ -374,7 +381,7 @@ func (q *Queries) ListServiceParts(ctx context.Context, arg ListServicePartsPara
 }
 
 const listServiceRecords = `-- name: ListServiceRecords :many
-SELECT service_records.id, service_records.user_id, service_records.vehicle_id, service_records.service_type_id, service_records.service_date, service_records.odometer, service_records.performed_by, service_records.shop_name, service_records.cost_cents, service_records.notes, service_records.created_at, service_records.updated_at, service_records.created_by, service_types.name AS type_name
+SELECT service_records.id, service_records.user_id, service_records.vehicle_id, service_records.service_type_id, service_records.service_date, service_records.odometer, service_records.performed_by, service_records.shop_name, service_records.cost_cents, service_records.notes, service_records.created_at, service_records.updated_at, service_records.created_by, service_records.is_repair, service_types.name AS type_name
 FROM service_records JOIN service_types ON service_types.id = service_records.service_type_id
 WHERE service_records.vehicle_id = ?1 AND service_records.user_id = ?2
 ORDER BY service_records.service_date DESC, service_records.id DESC
@@ -399,6 +406,7 @@ type ListServiceRecordsRow struct {
 	CreatedAt     int64
 	UpdatedAt     int64
 	CreatedBy     *int64
+	IsRepair      int64
 	TypeName      string
 }
 
@@ -425,6 +433,7 @@ func (q *Queries) ListServiceRecords(ctx context.Context, arg ListServiceRecords
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.CreatedBy,
+			&i.IsRepair,
 			&i.TypeName,
 		); err != nil {
 			return nil, err
@@ -476,9 +485,9 @@ const updateServiceRecord = `-- name: UpdateServiceRecord :one
 UPDATE service_records SET
   service_type_id = ?1, service_date = ?2, odometer = ?3,
   performed_by = ?4, shop_name = ?5, cost_cents = ?6,
-  notes = ?7, updated_at = ?8
-WHERE id = ?9 AND user_id = ?10
-RETURNING id, user_id, vehicle_id, service_type_id, service_date, odometer, performed_by, shop_name, cost_cents, notes, created_at, updated_at, created_by
+  notes = ?7, is_repair = COALESCE(?8, is_repair), updated_at = ?9
+WHERE id = ?10 AND user_id = ?11
+RETURNING id, user_id, vehicle_id, service_type_id, service_date, odometer, performed_by, shop_name, cost_cents, notes, created_at, updated_at, created_by, is_repair
 `
 
 type UpdateServiceRecordParams struct {
@@ -489,6 +498,7 @@ type UpdateServiceRecordParams struct {
 	ShopName      *string
 	CostCents     int64
 	Notes         *string
+	IsRepair      *int64
 	Now           int64
 	ID            int64
 	UserID        int64
@@ -503,6 +513,7 @@ func (q *Queries) UpdateServiceRecord(ctx context.Context, arg UpdateServiceReco
 		arg.ShopName,
 		arg.CostCents,
 		arg.Notes,
+		arg.IsRepair,
 		arg.Now,
 		arg.ID,
 		arg.UserID,
@@ -522,6 +533,7 @@ func (q *Queries) UpdateServiceRecord(ctx context.Context, arg UpdateServiceReco
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.CreatedBy,
+		&i.IsRepair,
 	)
 	return i, err
 }

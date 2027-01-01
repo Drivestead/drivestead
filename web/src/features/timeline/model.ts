@@ -46,7 +46,7 @@ export function wording(e: Pick<TimelineEntry, "type" | "kind" | "title"> & Part
       return { title: e.title, detail: e.kind === "fixed" ? `Issue fixed${e.detail ? ` with ${e.detail}` : ""}`
         : list("Issue noticed", e.priority !== "normal" && `${e.priority} priority`, e.open && "still open") };
     default:
-      return { title: e.title, detail: e.detail ?? "" };
+      return { title: e.title, detail: list(e.type === "service" && e.kind === "repair" && "Repair", e.detail) };
   }
 }
 

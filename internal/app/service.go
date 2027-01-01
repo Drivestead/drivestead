@@ -154,6 +154,7 @@ type serviceDTO struct {
 	CostCents     int64     `json:"cost_cents"`
 	Notes         *string   `json:"notes"`
 	Parts         []partDTO `json:"parts"`
+	Repair        bool      `json:"repair"`
 	CreatedAt     int64     `json:"created_at"`
 	loggedBy
 }
@@ -167,6 +168,9 @@ type serviceIn struct {
 	CostCents     int64     `json:"cost_cents"`
 	Notes         *string   `json:"notes"`
 	Parts         []partDTO `json:"parts"`
+	// Repair: something broke, rather than maintenance. Left out, a new record
+	// is maintenance and a changed one stays what it was.
+	Repair *bool `json:"repair"`
 	// CompleteReminders: when true (default in the UI), open scheduled
 	// services of the same type on this vehicle are completed / rolled forward.
 	CompleteReminders bool `json:"complete_reminders"`
@@ -240,7 +244,7 @@ func (s *Server) serviceDTO(ctx context.Context, acc vehicleAccess, names *nameC
 	}
 	d := serviceDTO{ID: rec.ID, VehicleID: rec.VehicleID, ServiceTypeID: rec.ServiceTypeID, TypeName: rec.TypeName,
 		ServiceDate: rec.ServiceDate, Odometer: rec.Odometer, PerformedBy: rec.PerformedBy, ShopName: rec.ShopName,
-		CostCents: rec.CostCents, Notes: rec.Notes, Parts: make([]partDTO, len(parts)), CreatedAt: rec.CreatedAt,
+		CostCents: rec.CostCents, Notes: rec.Notes, Parts: make([]partDTO, len(parts)), Repair: rec.IsRepair == 1, CreatedAt: rec.CreatedAt,
 		loggedBy: names.loggedBy(acc, rec.CreatedBy)}
 	for i, p := range parts {
 		d.Parts[i] = partDTO{p.Name, p.Brand, p.PartNumber, p.Quantity, p.UnitCostCents}
@@ -316,7 +320,7 @@ func (s *Server) handleCreateService(w http.ResponseWriter, r *http.Request) {
 		rec, err := q.CreateServiceRecord(r.Context(), store.CreateServiceRecordParams{
 			UserID: userID, VehicleID: vehicleID, ServiceTypeID: in.ServiceTypeID, ServiceDate: date,
 			Odometer: in.Odometer, PerformedBy: in.PerformedBy, ShopName: in.ShopName, CostCents: in.CostCents,
-			Notes: in.Notes, CreatedBy: &caller, Now: s.unix(),
+			Notes: in.Notes, IsRepair: b2i(in.Repair != nil && *in.Repair), CreatedBy: &caller, Now: s.unix(),
 		})
 		if err != nil {
 			return err
@@ -462,10 +466,14 @@ func (s *Server) handleUpdateService(w http.ResponseWriter, r *http.Request) {
 		httpx.FieldErrors(w, v)
 		return
 	}
+	var repair *int64
+	if in.Repair != nil {
+		repair = ptrI(b2i(*in.Repair))
+	}
 	err = s.db.Tx(r.Context(), func(q *store.Queries) error {
 		if _, err := q.UpdateServiceRecord(r.Context(), store.UpdateServiceRecordParams{
 			ServiceTypeID: in.ServiceTypeID, ServiceDate: date, Odometer: in.Odometer, PerformedBy: in.PerformedBy,
-			ShopName: in.ShopName, CostCents: in.CostCents, Notes: in.Notes, Now: s.unix(), ID: id, UserID: userID,
+			ShopName: in.ShopName, CostCents: in.CostCents, Notes: in.Notes, IsRepair: repair, Now: s.unix(), ID: id, UserID: userID,
 		}); err != nil {
 			return err
 		}

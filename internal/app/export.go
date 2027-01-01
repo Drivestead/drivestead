@@ -126,11 +126,11 @@ func (s *Server) handleExportCSV(w http.ResponseWriter, r *http.Request) {
 			pmap[p.ServiceRecordID] = append(pmap[p.ServiceRecordID], desc)
 		}
 		rows = append(rows, []string{"id", "vehicle_id", "vehicle", "date", "type", "odometer", "performed_by",
-			"shop", "cost", "parts", "notes"})
+			"shop", "cost", "parts", "notes", "repair"})
 		for _, rec := range recs {
 			rows = append(rows, []string{fmtInt(rec.ID), fmtInt(rec.VehicleID), vname[rec.VehicleID], rec.ServiceDate,
 				rec.TypeName, ip(rec.Odometer), rec.PerformedBy, sp(rec.ShopName), money(rec.CostCents),
-				strings.Join(pmap[rec.ID], "; "), sp(rec.Notes)})
+				strings.Join(pmap[rec.ID], "; "), sp(rec.Notes), fmt.Sprint(rec.IsRepair == 1)})
 		}
 	case "upgrades":
 		ups, err := s.db.R.ListAccessibleUpgrades(ctx, userID)

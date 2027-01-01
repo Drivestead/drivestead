@@ -36,7 +36,7 @@ export interface PartValues { name: string; brand: string; part_number: string; 
 
 export function serviceBody(v: {
   service_date: string; odometer: string; performed_by: "diy" | "shop"; shop_name: string;
-  cost: string; notes: string; parts: PartValues[]; complete_reminders: boolean;
+  cost: string; notes: string; parts: PartValues[]; complete_reminders: boolean; kind: "maintenance" | "repair";
 }, serviceTypeId: number) {
   const n = numberReader();
   const parts = v.parts.flatMap((p, i) => (p.name.trim() === "" ? [] : [{
@@ -49,7 +49,7 @@ export function serviceBody(v: {
     odometer: n.get("odometer", v.odometer, "whole"),
     performed_by: v.performed_by, shop_name: v.performed_by === "shop" ? opt(v.shop_name) : null,
     cost_cents: n.cents("cost", v.cost) ?? 0, notes: opt(v.notes), parts,
-    complete_reminders: v.complete_reminders,
+    complete_reminders: v.complete_reminders, repair: v.kind === "repair",
   };
   return { body, errors: n.errors };
 }

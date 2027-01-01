@@ -35,16 +35,16 @@ WHERE service_records.id = @id AND service_records.user_id = @user_id;
 
 -- name: CreateServiceRecord :one
 INSERT INTO service_records (user_id, vehicle_id, service_type_id, service_date, odometer,
-  performed_by, shop_name, cost_cents, notes, created_by, created_at, updated_at)
+  performed_by, shop_name, cost_cents, notes, is_repair, created_by, created_at, updated_at)
 VALUES (@user_id, @vehicle_id, @service_type_id, @service_date, @odometer,
-  @performed_by, @shop_name, @cost_cents, @notes, @created_by, @now, @now)
+  @performed_by, @shop_name, @cost_cents, @notes, @is_repair, @created_by, @now, @now)
 RETURNING *;
 
 -- name: UpdateServiceRecord :one
 UPDATE service_records SET
   service_type_id = @service_type_id, service_date = @service_date, odometer = @odometer,
   performed_by = @performed_by, shop_name = @shop_name, cost_cents = @cost_cents,
-  notes = @notes, updated_at = @now
+  notes = @notes, is_repair = COALESCE(sqlc.narg(is_repair), is_repair), updated_at = @now
 WHERE id = @id AND user_id = @user_id
 RETURNING *;
 

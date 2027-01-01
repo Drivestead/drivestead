@@ -562,9 +562,10 @@ func (s *Server) prepareSheets(ctx context.Context, q *store.Queries, u store.Us
 			}
 		case importer.KindService:
 			name := row.str("type")
+			repair := row.flag("repair", false)
 			in := serviceIn{ServiceDate: row.date("date"), Odometer: dist(row.whole("odometer"), vid),
 				PerformedBy: strings.ToLower(row.str("performed_by")), ShopName: row.text("shop"),
-				Notes: row.text("notes"), Parts: parseParts(row.str("parts"))}
+				Notes: row.text("notes"), Parts: parseParts(row.str("parts")), Repair: &repair}
 			if in.PerformedBy == "" {
 				in.PerformedBy = req.PerformedBy
 			}
@@ -883,7 +884,7 @@ func (s *Server) insertSheetRows(ctx context.Context, q *store.Queries, userID, 
 		}
 		rec, err := q.CreateServiceRecord(ctx, store.CreateServiceRecordParams{
 			UserID: userID, VehicleID: x.vehicle, ServiceTypeID: tid, ServiceDate: x.date, Odometer: x.in.Odometer,
-			PerformedBy: x.in.PerformedBy, ShopName: x.in.ShopName, CostCents: x.in.CostCents, Notes: x.in.Notes, CreatedBy: &userID, Now: now,
+			PerformedBy: x.in.PerformedBy, ShopName: x.in.ShopName, CostCents: x.in.CostCents, Notes: x.in.Notes, IsRepair: b2i(*x.in.Repair), CreatedBy: &userID, Now: now,
 		})
 		if err != nil {
 			return err

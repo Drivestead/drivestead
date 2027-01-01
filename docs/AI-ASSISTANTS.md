@@ -99,9 +99,9 @@ Tested with Claude and with the official MCP library for Python. Not yet tested 
 |---|---|
 | `list_vehicles` | Year, make, model, odometer, fuel economy |
 | `get_upcoming_service` | Open scheduled services, due dates and odometer |
-| `get_costs` | Totals between two dates, per vehicle |
+| `get_costs` | Totals between two dates, per vehicle, with maintenance and repairs apart |
 | `list_fill_ups` | Date, odometer, volume, price, station, notes |
-| `list_service_records` | Date, odometer, service, cost, shop, parts, notes |
+| `list_service_records` | Date, odometer, service, maintenance or repair, cost, shop, parts, notes |
 | `list_upgrades` | Name, cost, status, dates, notes |
 | `list_expenses` | Date, category, amount, vendor, notes |
 | `list_warranties` | What is covered and until when |

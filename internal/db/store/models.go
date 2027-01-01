@@ -395,6 +395,7 @@ type ServiceRecord struct {
 	CreatedAt     int64
 	UpdatedAt     int64
 	CreatedBy     *int64
+	IsRepair      int64
 }
 
 type ServiceType struct {

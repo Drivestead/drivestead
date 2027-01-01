@@ -116,6 +116,9 @@ func (s *Server) handleHistoryPDF(w http.ResponseWriter, r *http.Request) {
 		}
 		see(x.Odometer)
 		e := historyEntry{date: x.ServiceDate, odometer: x.Odometer, title: x.TypeName, who: "Done by owner", notes: sp(x.Notes), cost: &x.CostCents}
+		if x.IsRepair == 1 {
+			e.title += " (repair)"
+		}
 		if x.PerformedBy == "shop" {
 			e.who = "Done by a shop"
 			if n := sp(x.ShopName); n != "" {

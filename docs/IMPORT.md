@@ -84,6 +84,7 @@ Maintenance and repairs.
 | `cost` |  | A number without a currency sign, such as 45.20. | `89.95` |
 | `parts` |  | Parts separated by semicolons, each like 2x Name (Brand) #PartNumber. | `Oil filter (Acme) #OF-1` |
 | `notes` |  | Free text. |  |
+| `repair` |  | yes or no (true and false work too). Blank means no, which is maintenance. | `no` |
 
 ### Upgrades (`upgrades.csv`)
 

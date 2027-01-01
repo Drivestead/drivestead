@@ -108,7 +108,7 @@ Open a section for the details.
 <details>
 <summary><b>Service, upgrades and other expenses</b></summary>
 
-- Service records with the type, date, odometer, shop or DIY, cost, notes and a parts list. Attach receipts as photos or PDFs.
+- Service records, each maintenance or a repair, with the type, date, odometer, shop or DIY, cost, notes and a parts list. Attach receipts as photos or PDFs.
 - Service types you can extend, rename or hide.
 - A separate upgrades section for planned, installed and removed modifications, with cost, part numbers and photos.
 - Other expenses such as insurance, registration, parking and washes, in categories, counted in the totals.

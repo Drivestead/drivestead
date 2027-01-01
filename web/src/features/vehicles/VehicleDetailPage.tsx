@@ -16,6 +16,7 @@ import { useUser } from "@/features/auth/auth";
 import { EstimateNote, StatusBadge, dueText } from "@/features/reminders/status";
 import { FuelForm } from "@/features/fuel/FillUpPage";
 import { ServiceForm } from "@/features/service/ServiceForm";
+import { Chip } from "@/components/ui/chip";
 import { EntryViews } from "./EntryViews";
 import { UpgradeForm } from "@/features/upgrades/UpgradeForm";
 import { useViewMode, ViewToggle, type ViewMode } from "@/components/ui/view-toggle";
@@ -464,6 +465,9 @@ const partText = (p: Part, currency: string) =>
   `${p.brand ? ` (${p.brand})` : ""}${p.part_number ? ` #${p.part_number}` : ""}` +
   `${p.unit_cost_cents != null ? `, ${money(p.unit_cost_cents, currency)}` : ""}`;
 
+type ServiceKind = "all" | "maintenance" | "repair";
+const SERVICE_KINDS: [ServiceKind, string][] = [["all", "All"], ["maintenance", "Maintenance"], ["repair", "Repairs"]];
+
 function ServiceTab({ v }: { v: Vehicle }) {
   const user = useUser();
   const service = useService(v.id);
@@ -472,10 +476,14 @@ function ServiceTab({ v }: { v: Vehicle }) {
   const [err, setErr] = React.useState<unknown>(null);
   const remove = useDelete(setErr);
   const [view, setView] = useViewMode("vet-service-view");
+  const [kind, setKind] = React.useState<ServiceKind>("all");
   const warranty = useRecordWarranties(v.id, "service_record_id");
   if (service.isLoading) return <Loading />;
   if (service.error) return <ErrorBox error={service.error} />;
   const records = service.data ?? [];
+  // Nothing to choose between until there are both.
+  const both = records.some((r) => r.repair) && records.some((r) => !r.repair);
+  const listed = both && kind !== "all" ? records.filter((r) => r.repair === (kind === "repair")) : records;
   const rec = edit !== "new" ? edit : null;
 
   // The same buttons in both layouts.
@@ -488,9 +496,10 @@ function ServiceTab({ v }: { v: Vehicle }) {
     ) : (
       <Button variant="ghost" size="icon" aria-label="View receipts" onClick={() => setViewing(r)}><Eye /></Button>
     );
-  const entries = records.map((r) => ({
+  const entries = listed.map((r) => ({
     key: r.id,
     title: r.type_name,
+    badge: r.repair ? <Badge variant="outline" className="shrink-0">Repair</Badge> : undefined,
     details: [
       // "at" keeps the year and the mileage apart.
       civilDate(r.service_date) + (r.odometer != null ? ` at ${num(r.odometer)} ${distanceLabel(v.odometer_unit)}` : ""),
@@ -522,6 +531,11 @@ function ServiceTab({ v }: { v: Vehicle }) {
         {canLog(v) && <Button onClick={() => setEdit("new")}><Plus /> Log service</Button>}
       </div>
       <ErrorBox error={err} />
+      {both && (
+        <div role="group" aria-label="Show" className="mb-4 flex flex-wrap gap-2">
+          {SERVICE_KINDS.map(([k, label]) => <Chip key={k} on={kind === k} onClick={() => setKind(k)}>{label}</Chip>)}
+        </div>
+      )}
       {records.length === 0 ? (
         <EmptyState icon={<Wrench className="size-8" />} title="No service records">Log oil changes, repairs and inspections here.</EmptyState>
       ) : (
