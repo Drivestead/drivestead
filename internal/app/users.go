@@ -33,6 +33,7 @@ type prefsIn struct {
 	NotifyEmail             bool    `json:"notify_email"`
 	HideArchived            *bool   `json:"hide_archived"` // left out: unchanged
 	HomeVehicles            *string `json:"home_vehicles"` // left out: unchanged
+	Accent                  *string `json:"accent"`        // left out: unchanged
 }
 
 func (s *Server) handlePutPrefs(w http.ResponseWriter, r *http.Request) {
@@ -68,6 +69,13 @@ func (s *Server) handlePutPrefs(w http.ResponseWriter, r *http.Request) {
 			f["home_vehicles"] = "must be road, bars, photos or table"
 		}
 	}
+	accent := principal(r).User.Accent
+	if in.Accent != nil {
+		accent = *in.Accent
+		if !slices.Contains([]string{"ink", "blue", "teal", "indigo", "purple", "magenta"}, accent) {
+			f["accent"] = "must be ink, blue, teal, indigo, purple or magenta"
+		}
+	}
 	for k, v := range map[string]int64{
 		"reminder_lead_distance": in.ReminderLeadDistance, "reminder_lead_days": in.ReminderLeadDays,
 		"reminder_overdue_distance": in.ReminderOverdueDistance, "reminder_overdue_days": in.ReminderOverdueDays,
@@ -93,7 +101,7 @@ func (s *Server) handlePutPrefs(w http.ResponseWriter, r *http.Request) {
 		Currency: in.Currency, Timezone: in.Timezone, FuelTracking: in.FuelTracking,
 		ReminderLeadDistance: in.ReminderLeadDistance, ReminderLeadDays: in.ReminderLeadDays,
 		ReminderOverdueDistance: in.ReminderOverdueDistance, ReminderOverdueDays: in.ReminderOverdueDays,
-		NotifyEmail: notify, HideArchived: hideArchived, HomeVehicles: homeVehicles, Now: s.unix(), ID: uid(r),
+		NotifyEmail: notify, HideArchived: hideArchived, HomeVehicles: homeVehicles, Accent: accent, Now: s.unix(), ID: uid(r),
 	})
 	if err != nil {
 		s.dbErr(w, r, err)

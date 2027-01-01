@@ -6,18 +6,19 @@ import { useForm } from "react-hook-form";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router";
 import QRCode from "qrcode";
-import { Check, Download, KeyRound, LogOut, Pencil, Smartphone, Trash2, X } from "lucide-react";
+import { Archive, CalendarClock, Car, Check, Download, Fuel, KeyRound, LogIn, LogOut, Mail, MonitorSmartphone, Palette, Pencil, Plug, Receipt, Ruler, ShieldCheck, Smartphone, Trash2, UserRound, Wrench, X } from "lucide-react";
 import { ApiError, apiUrl, applyFieldErrors, del, get, patch, post, put } from "@/lib/api";
 import { dataKeys, useExpenseCategories, useFuelDefaults, useServiceTypes } from "@/lib/queries";
 import { clockTime, date, dateTime, duration } from "@/lib/format";
 import { useShown } from "@/lib/features";
-import type { Me, User } from "@/lib/types";
+import type { Accent, Me, User } from "@/lib/types";
+import { showAccent } from "@/components/layout/theme";
 import { useAuthConfig, useMe, useUser } from "@/features/auth/auth";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { TitledBox } from "@/components/ui/titled-box";
 import { Dialog, useConfirm } from "@/components/ui/dialog";
 import { Checkbox, Input, Select } from "@/components/ui/input";
-import { ALIGNED_FIELD_SM, Badge, ErrorBox, Field, Loading, Notice, PageHeader, Spinner, Tabs } from "@/components/ui/misc";
+import { Badge, ErrorBox, Field, Loading, Notice, PageHeader, Spinner, Tabs } from "@/components/ui/misc";
 import { ImportCard } from "./ImportCard";
 import { NotificationsCard } from "./NotificationsCard";
 import { ConnectedAppList, useConnectedApps } from "@/features/connect/ConnectedApps";
@@ -44,7 +45,7 @@ export function SettingsPage() {
           ]}
         />
       } />
-      <div className="sections grid grid-cols-[minmax(0,1fr)] gap-4">
+      <div className={`grid grid-cols-[minmax(0,1fr)] gap-4 ${tab === "profile" ? "lg:grid-cols-3" : "lg:grid-cols-2"}`}>
         {tab === "profile" && <><UsernameCard /><EmailCard /><PasswordCard /></>}
         {tab === "security" && <><MFACard /><PasskeysCard /><ConnectedAppsCard /><IdentitiesCard /><TrustedDevicesCard /><SessionsCard /></>}
         {tab === "preferences" && <><PreferencesCard /><NotificationsCard /></>}
@@ -60,13 +61,11 @@ function ConnectedAppsCard() {
   const q = useConnectedApps(false);
   if (!q.data?.length) return q.error ? <ErrorBox error={q.error} /> : null;
   return (
-    <Card>
-      <CardHeader><CardTitle>Connected apps</CardTitle></CardHeader>
-      <CardContent className="grid gap-3 text-sm">
-        <p className="text-muted-foreground">Apps that can read your records.</p>
+    <TitledBox title="Connected apps" hint="Apps that can read your records" icon={Plug}>
+      <div className="grid gap-3 text-sm">
         <ConnectedAppList apps={q.data} admin={false} />
-      </CardContent>
-    </Card>
+      </div>
+    </TitledBox>
   );
 }
 
@@ -84,37 +83,43 @@ function Saved({ show }: { show: boolean }) {
 
 // ---------- Profile ----------
 
+function ChangeButton({ what, label = "Change", onClick }: { what: string; label?: string; onClick: () => void }) {
+  return <Button variant="outline" size="sm" aria-label={`${label} ${what}`} onClick={onClick}>{label}</Button>;
+}
+
 function UsernameCard() {
   const user = useUser();
   const refreshMe = useSetUser();
+  const [open, setOpen] = React.useState(false);
   const [ok, setOk] = React.useState(false);
   const [err, setErr] = React.useState<string | null>(null);
-  const { register, handleSubmit, setError, formState, resetField } = useForm({ defaultValues: { username: user.username, password: "" } });
+  const { register, handleSubmit, setError, formState, reset } = useForm({ defaultValues: { username: user.username, password: "" } });
   const submit = handleSubmit(async (v) => {
     setErr(null); setOk(false);
     try {
       await post("api/account/username", v);
-      refreshMe(); setOk(true); resetField("password");
+      refreshMe(); setOk(true); setOpen(false);
     } catch (e) { const m = applyFieldErrors(e, setError); if (m) setErr(m); }
   });
   return (
-    <Card>
-      <CardHeader><CardTitle>Username</CardTitle></CardHeader>
-      <CardContent>
-        <form onSubmit={submit} className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:gap-y-1.5" noValidate>
-          {err && <div className="sm:col-span-full"><ErrorBox error={new Error(err)} /></div>}
-          <Field label="Username" htmlFor="u_name" className={ALIGNED_FIELD_SM} error={formState.errors.username?.message}>
+    <TitledBox title="Username" hint="The name you sign in with" icon={UserRound} aside={<ChangeButton what="username" onClick={() => { reset({ username: user.username, password: "" }); setErr(null); setOk(false); setOpen(true); }} />}>
+      <p className="break-words text-lg font-semibold">{user.username}</p>
+      <Saved show={ok} />
+      <Dialog open={open} onClose={() => setOpen(false)} title="Change username">
+        <form onSubmit={submit} className="grid gap-3" noValidate>
+          {err && <ErrorBox error={new Error(err)} />}
+          <Field label="Username" htmlFor="u_name" error={formState.errors.username?.message}>
             <Input id="u_name" autoComplete="username" {...register("username")} />
           </Field>
           {user.has_password && (
-            <Field label="Current password" htmlFor="u_pw" className={ALIGNED_FIELD_SM} error={formState.errors.password?.message}>
+            <Field label="Current password" htmlFor="u_pw" error={formState.errors.password?.message}>
               <Input id="u_pw" type="password" autoComplete="current-password" {...register("password")} />
             </Field>
           )}
-          <div className={`flex items-center gap-2 sm:row-start-2 ${user.has_password ? "sm:col-start-3" : "sm:col-start-2"}`}><Button type="submit" disabled={formState.isSubmitting}>Save</Button><Saved show={ok} /></div>
+          <Button type="submit" disabled={formState.isSubmitting}>Save username</Button>
         </form>
-      </CardContent>
-    </Card>
+      </Dialog>
+    </TitledBox>
   );
 }
 
@@ -145,6 +150,7 @@ function EmailCard() {
   const user = useUser();
   const me = useMe();
   const refreshMe = useSetUser();
+  const [open, setOpen] = React.useState(false);
   const [msg, setMsg] = React.useState<string | null>(null);
   const [err, setErr] = React.useState<string | null>(null);
   const [code, setCode] = React.useState("");
@@ -178,7 +184,7 @@ function EmailCard() {
     try {
       const r = await post<Verification>("api/account/email", v);
       refreshMe();
-      form.resetField("password");
+      setOpen(false);
       if (!v.email) { setMsg("Email removed."); return; }
       if (r.unchanged) { setMsg("That's already your address."); apply(r); return; }
       apply(r);
@@ -210,27 +216,15 @@ function EmailCard() {
   const cooldown = Math.max(0, Math.ceil((resendAt - now) / 1000));
   const expired = expiresAt !== null && expiresAt <= now;
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          Email {user.email && (user.email_verified ? <Badge variant="success">Verified</Badge> : <Badge variant="warning">Not verified</Badge>)}
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="grid gap-3">
-        <p className="text-sm text-muted-foreground">Used for service reminders and email sign-in codes. Only verified addresses receive mail.</p>
-        {err && <ErrorBox error={new Error(err)} />}
+    <TitledBox title="Email" hint="For alerts and codes" icon={Mail}
+      aside={<ChangeButton what="email" label={user.email ? "Change" : "Add"} onClick={() => { form.reset({ email: user.email ?? "", password: "" }); setErr(null); setOpen(true); }} />}>
+      <div className="grid gap-3">
+        <div className="flex flex-wrap items-center gap-x-2.5">
+          <p className="min-w-0 break-words text-lg font-semibold">{user.email || "No address"}</p>
+          {user.email && (user.email_verified ? <Badge variant="success">Verified</Badge> : <Badge variant="warning">Not verified</Badge>)}
+        </div>
+        {!user.email_verified && <p className="text-sm text-muted-foreground">Only verified addresses receive mail.</p>}
         {msg && <Notice>{msg}</Notice>}
-        <form onSubmit={submit} className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:gap-y-1.5" noValidate>
-          <Field label="Email address" htmlFor="e_mail" className={ALIGNED_FIELD_SM} error={form.formState.errors.email?.message}>
-            <Input id="e_mail" type="email" autoComplete="email" {...form.register("email")} />
-          </Field>
-          {user.has_password && (
-            <Field label="Current password" htmlFor="e_pw" className={ALIGNED_FIELD_SM} error={form.formState.errors.password?.message}>
-              <Input id="e_pw" type="password" autoComplete="current-password" {...form.register("password")} />
-            </Field>
-          )}
-          <Button type="submit" disabled={form.formState.isSubmitting} className={`justify-self-start sm:row-start-2 ${user.has_password ? "sm:col-start-3" : "sm:col-start-2"}`}>Save</Button>
-        </form>
         {needsCode && (
           <div className="grid gap-2 rounded-md border p-3">
             <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); if (code) void verify(); }}>
@@ -254,8 +248,22 @@ function EmailCard() {
             </div>
           </div>
         )}
-      </CardContent>
-    </Card>
+      </div>
+      <Dialog open={open} onClose={() => setOpen(false)} title={user.email ? "Change email" : "Add email"}>
+        <form onSubmit={submit} className="grid gap-3" noValidate>
+          {err && <ErrorBox error={new Error(err)} />}
+          <Field label="Email address" htmlFor="e_mail" error={form.formState.errors.email?.message} hint="Only verified addresses receive mail.">
+            <Input id="e_mail" type="email" autoComplete="email" {...form.register("email")} />
+          </Field>
+          {user.has_password && (
+            <Field label="Current password" htmlFor="e_pw" error={form.formState.errors.password?.message}>
+              <Input id="e_pw" type="password" autoComplete="current-password" {...form.register("password")} />
+            </Field>
+          )}
+          <Button type="submit" disabled={form.formState.isSubmitting}>Save email</Button>
+        </form>
+      </Dialog>
+    </TitledBox>
   );
 }
 
@@ -277,6 +285,7 @@ function useRemovePasskeys() {
 function PasswordCard() {
   const user = useUser();
   const refreshMe = useSetUser();
+  const [open, setOpen] = React.useState(false);
   const [ok, setOk] = React.useState(false);
   const [err, setErr] = React.useState<string | null>(null);
   const qc = useQueryClient();
@@ -287,15 +296,17 @@ function PasswordCard() {
     if (v.new_password !== v.confirm) { setError("confirm", { message: "passwords don't match" }); return; }
     try {
       await post("api/account/password", { current_password: v.current_password, new_password: v.new_password, ...passkeys.body });
-      reset(); passkeys.reset(); setOk(true); refreshMe();
+      reset(); passkeys.reset(); setOk(true); setOpen(false); refreshMe();
       void qc.invalidateQueries({ queryKey: ["passkeys"] });
     } catch (e) { const m = applyFieldErrors(e, setError); if (m) setErr(m); }
   });
   const e = formState.errors;
   return (
-    <Card>
-      <CardHeader><CardTitle>{user.has_password ? "Change password" : "Set a password"}</CardTitle></CardHeader>
-      <CardContent>
+    <TitledBox title="Password" hint="For signing in" icon={KeyRound}
+      aside={<ChangeButton what="password" label={user.has_password ? "Change" : "Set"} onClick={() => { reset(); passkeys.reset(); setErr(null); setOk(false); setOpen(true); }} />}>
+      <p className="text-lg font-semibold">{user.has_password ? <><span aria-hidden>••••••••••••</span><span className="sr-only">Set</span></> : "Not set"}</p>
+      <Saved show={ok} />
+      <Dialog open={open} onClose={() => setOpen(false)} title={user.has_password ? "Change password" : "Set a password"}>
         <form onSubmit={submit} className="grid gap-3" noValidate>
           {err && <ErrorBox error={new Error(err)} />}
           {user.has_password && (
@@ -303,7 +314,7 @@ function PasswordCard() {
               <Input id="p_cur" type="password" autoComplete="current-password" {...register("current_password")} />
             </Field>
           )}
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-3">
             <Field label="New password" htmlFor="p_new" error={e.new_password?.message} hint="At least 15 characters. A passphrase of a few words works well.">
               <Input id="p_new" type="password" autoComplete="new-password" {...register("new_password")} />
             </Field>
@@ -312,14 +323,11 @@ function PasswordCard() {
             </Field>
           </div>
           {passkeys.checkbox}
-          <div className="flex items-center gap-2">
-            <Button type="submit" disabled={formState.isSubmitting}>Update password</Button>
-            <Saved show={ok} />
-          </div>
+          <Button type="submit" disabled={formState.isSubmitting}>Update password</Button>
           <p className="text-xs text-muted-foreground">Changing your password signs out your other sessions and forgets your other trusted devices.</p>
         </form>
-      </CardContent>
-    </Card>
+      </Dialog>
+    </TitledBox>
   );
 }
 
@@ -371,14 +379,9 @@ function MFACard() {
   const titles = { totp: "Set up authenticator app", email: "Email sign-in codes", disable: "Turn off two-factor", codes: "Recovery codes" };
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex flex-wrap items-center gap-x-2">
-          Two-factor authentication
-          {s.method === "none" ? <Badge variant="warning">Off</Badge> : <Badge variant="success">{s.method === "totp" ? "Authenticator app" : "Email sign-in codes"}</Badge>}
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="grid gap-3 text-sm">
+    <TitledBox title="Two-factor authentication" hint="A second step after your password" icon={ShieldCheck}
+      note={s.method === "none" ? <Badge variant="warning">Off</Badge> : <Badge variant="success">{s.method === "totp" ? "Authenticator app" : "Email sign-in codes"}</Badge>}>
+<div className="grid gap-3 text-sm">
         <p className="text-muted-foreground">After your password, you'll also need a 6-digit code to sign in. Choose where it comes from:</p>
         <ul className="grid gap-1 pl-5 text-muted-foreground [list-style:disc]">
           <li><strong className="text-foreground">Authenticator app</strong> (TOTP), such as 1Password, Aegis or Google Authenticator. The stronger option.</li>
@@ -401,7 +404,7 @@ function MFACard() {
             Email sign-in codes need {!s.email_available ? "the administrator to configure SMTP" : "a verified email address (Profile tab)"}.
           </p>
         )}
-      </CardContent>
+      </div>
       <Dialog open={dialog !== null} onClose={() => { setDialog(null); setCodes(null); }} title={dialog ? titles[dialog] : ""}>
         {dialog === "totp" && <TOTPEnroll needsPassword={user.has_password} onDone={done} />}
         {dialog === "email" && (
@@ -424,7 +427,7 @@ function MFACard() {
             onSubmit={async (pw) => setCodes((await post<{ recovery_codes: string[] }>("api/account/mfa/recovery-codes", { password: pw })).recovery_codes)} />
         ))}
       </Dialog>
-    </Card>
+    </TitledBox>
   );
 }
 
@@ -492,9 +495,8 @@ function IdentitiesCard() {
   const fail = (e: unknown) => setErr(e instanceof ApiError && e.fields?.password ? new Error(e.fields.password) : e);
   const linked = (p: string) => ids.data?.some((i) => i.provider === p);
   return (
-    <Card>
-      <CardHeader><CardTitle>Single sign-on</CardTitle></CardHeader>
-      <CardContent className="grid gap-3 text-sm">
+    <TitledBox title="Single sign-on" hint="Sign in with an account you have elsewhere" icon={LogIn}>
+      <div className="grid gap-3 text-sm">
         <ErrorBox error={err} />
         {ids.data?.length ? (
           <ul className="divide-y rounded-md border">
@@ -515,8 +517,8 @@ function IdentitiesCard() {
           {cfg.data.oidc && !linked("oidc") && <Button variant="outline" onClick={() => link("oidc")}>Link {cfg.data.oidc.name}</Button>}
           {cfg.data.saml && !linked("saml") && <Button variant="outline" onClick={() => link("saml")}>Link {cfg.data.saml.name}</Button>}
         </div>
-      </CardContent>
-    </Card>
+      </div>
+    </TitledBox>
   );
 }
 
@@ -566,12 +568,9 @@ function TrustedDevicesCard() {
   const list = devices.data?.devices ?? [];
   if (devices.data && !devices.data.enabled && list.length === 0) return null;
   return (
-    <Card>
-      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
-        <CardTitle>Trusted devices</CardTitle>
-        {list.length > 0 && <Button variant="outline" size="sm" onClick={() => setAsking("all")}><Trash2 /> Forget all</Button>}
-      </CardHeader>
-      <CardContent className="grid gap-3 text-sm">
+    <TitledBox title="Trusted devices" hint="Devices that stay signed in" icon={Smartphone}
+      aside={list.length > 0 && <Button variant="outline" size="sm" onClick={() => setAsking("all")}><Trash2 /> Forget all</Button>}>
+<div className="grid gap-3 text-sm">
         <p className="text-muted-foreground">
           Devices where you chose "Keep me signed in" sign back in on their own when a session ends. Each is forgotten
           after {devices.data?.idle_days ?? 90} days without use, or {devices.data?.max_days ?? 365} days after it was
@@ -609,7 +608,7 @@ function TrustedDevicesCard() {
             ))}
           </ul>
         )}
-      </CardContent>
+      </div>
       <Dialog open={asking !== null} onClose={() => setAsking(null)} title={asking === "all" ? "Forget all trusted devices" : "Forget this trusted device"}>
         <div className="grid gap-3">
           <p className="text-sm">
@@ -619,7 +618,7 @@ function TrustedDevicesCard() {
           <PasswordPrompt label="Forget" danger needsPassword={user.has_password} onSubmit={forget} />
         </div>
       </Dialog>
-    </Card>
+    </TitledBox>
   );
 }
 
@@ -670,12 +669,9 @@ function SessionsCard() {
     qc.invalidateQueries({ queryKey: ["devices"] });
   };
   return (
-    <Card>
-      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
-        <CardTitle>Active sessions</CardTitle>
-        <Button variant="outline" size="sm" className="h-auto min-h-9 whitespace-normal" onClick={() => { setMsg(null); setAsking(true); }}><LogOut /> Sign out other devices</Button>
-      </CardHeader>
-      <CardContent className="text-sm">
+    <TitledBox title="Active sessions" hint="Where you are signed in now" icon={MonitorSmartphone}
+      aside={<Button variant="outline" size="sm" className="h-auto min-h-9 whitespace-normal" onClick={() => { setMsg(null); setAsking(true); }}><LogOut /> Sign out others</Button>}>
+<div className="text-sm">
         {msg && <Notice className="mb-3">{msg}</Notice>}
         {sessions.isLoading ? <Loading /> : (
           <ul className="divide-y">
@@ -683,7 +679,7 @@ function SessionsCard() {
               <li key={i} className="py-2">
                 <div className="flex items-center gap-2">
                   <span className="truncate">{s.user_agent ?? "Unknown device"}</span>
-                  {s.current && <Badge>This device</Badge>}
+                  {s.current && <Badge className="shrink-0 whitespace-nowrap">This device</Badge>}
                 </div>
                 <div className="text-xs text-muted-foreground">
                   {s.ip ?? "unknown IP"}, via {s.auth_method}, signed in {dateTime(s.created_at)}, last active {dateTime(s.last_seen_at)}
@@ -692,7 +688,7 @@ function SessionsCard() {
             ))}
           </ul>
         )}
-      </CardContent>
+      </div>
       <Dialog open={asking} onClose={() => { setAsking(false); passkeys.reset(); }} title="Sign out other devices">
         <div className="grid gap-3">
           <p className="text-sm">Every other device is signed out, and other trusted devices are forgotten.</p>
@@ -700,7 +696,7 @@ function SessionsCard() {
           <PasswordPrompt label="Sign out other devices" danger needsPassword={user.has_password} onSubmit={revoke} />
         </div>
       </Dialog>
-    </Card>
+    </TitledBox>
   );
 }
 
@@ -716,6 +712,27 @@ const HOME_VEHICLES: Record<User["home_vehicles"], { name: string; hint: string 
   table: { name: "Table", hint: "Only the figures, one line per vehicle." },
 };
 
+const ACCENTS = [["ink", "Ink"], ["blue", "Blue"], ["teal", "Teal"], ["indigo", "Indigo"], ["purple", "Purple"], ["magenta", "Magenta"]] as const;
+
+/** Shows the color at once. It is saved with the other preferences. */
+function AccentBox({ value, onChange, error }: { value: Accent; onChange: (a: Accent) => void; error?: string }) {
+  return (
+    <TitledBox title="Highlight color" hint="For buttons, the open tab, links and icons" icon={Palette} className="lg:col-span-full">
+      <fieldset className="grid grid-cols-3 gap-2 sm:grid-cols-6 lg:max-w-3xl">
+        <legend className="sr-only">Highlight color</legend>
+        {ACCENTS.map(([key, name]) => (
+          <label key={key} className="grid cursor-pointer justify-items-center gap-1.5 rounded-md border border-input/60 px-2 py-2.5 text-sm hover:bg-muted has-checked:border-primary has-checked:font-medium has-checked:ring-1 has-checked:ring-primary has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring">
+            <input type="radio" name="accent" value={key} className="sr-only" checked={value === key} onChange={() => onChange(key)} />
+            <span data-accent={key} className="grid size-9 place-items-center rounded-full bg-primary text-primary-foreground">{value === key && <Check className="size-5" aria-hidden />}</span>
+            {name}
+          </label>
+        ))}
+      </fieldset>
+      {error && <p className="mt-2 text-sm text-destructive">{error}</p>}
+    </TitledBox>
+  );
+}
+
 function PreferencesCard() {
   const user = useUser();
   const setUser = useSetUser();
@@ -723,7 +740,7 @@ function PreferencesCard() {
   const [ok, setOk] = React.useState(false);
   const [err, setErr] = React.useState<string | null>(null);
   type V = Omit<Record<keyof Pick<User, "distance_unit" | "volume_unit" | "economy_unit" | "currency" | "timezone" | "fuel_tracking">, string>, never> & {
-    reminder_lead_distance: string; reminder_lead_days: string; reminder_overdue_distance: string; reminder_overdue_days: string; notify_email: boolean; hide_archived: boolean; home_vehicles: User["home_vehicles"];
+    reminder_lead_distance: string; reminder_lead_days: string; reminder_overdue_distance: string; reminder_overdue_days: string; notify_email: boolean; hide_archived: boolean; home_vehicles: User["home_vehicles"]; accent: Accent;
   };
   const { register, handleSubmit, setError, formState, setValue, watch } = useForm<V>({
     defaultValues: {
@@ -731,9 +748,15 @@ function PreferencesCard() {
       currency: user.currency, timezone: user.timezone, fuel_tracking: user.fuel_tracking,
       reminder_lead_distance: String(user.reminder_lead_distance), reminder_lead_days: String(user.reminder_lead_days),
       reminder_overdue_distance: String(user.reminder_overdue_distance), reminder_overdue_days: String(user.reminder_overdue_days),
-      notify_email: user.notify_email, hide_archived: user.hide_archived, home_vehicles: user.home_vehicles,
+      notify_email: user.notify_email, hide_archived: user.hide_archived, home_vehicles: user.home_vehicles, accent: user.accent,
     },
   });
+  // The chosen color shows at once; leaving without saving puts the saved one back.
+  const accent = watch("accent");
+  React.useEffect(() => {
+    showAccent(accent);
+    return () => showAccent(user.accent);
+  }, [accent, user.accent]);
   const submit = handleSubmit(async (v) => {
     setOk(false); setErr(null);
     const windows = reminderWindows(v);
@@ -755,14 +778,11 @@ function PreferencesCard() {
   const dist = watch("distance_unit") === "km" ? "km" : "mi";
 
   return (
-    <form onSubmit={submit} className="grid gap-4" noValidate>
-      {err && <ErrorBox error={new Error(err)} />}
-      <Card>
-        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
-          <CardTitle>Units</CardTitle>
-          <div className="flex flex-wrap gap-1"><Button size="sm" variant="ghost" onClick={us}>Use US units</Button><Button size="sm" variant="ghost" onClick={metric}>Use metric units</Button></div>
-        </CardHeader>
-        <CardContent className="grid gap-3 sm:grid-cols-3">
+    <form onSubmit={submit} className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:col-span-full lg:grid-cols-2" noValidate>
+      {err && <div className="lg:col-span-full"><ErrorBox error={new Error(err)} /></div>}
+      <TitledBox title="Units and region" hint="How distances, money and dates are shown" icon={Ruler} className="lg:col-span-full"
+        aside={<div className="flex flex-wrap gap-1.5"><Button size="sm" variant="outline" onClick={us}>Use US units</Button><Button size="sm" variant="outline" onClick={metric}>Use metric units</Button></div>}>
+        <div className="grid gap-3 sm:grid-cols-3">
           <Field label="Distance" htmlFor="distance_unit" error={e.distance_unit?.message}>
             <Select id="distance_unit" {...register("distance_unit")}><option value="mi">Miles</option><option value="km">Kilometers</option></Select>
           </Field>
@@ -787,35 +807,33 @@ function PreferencesCard() {
               <option value="trip">Trip distance per fill-up</option>
             </Select>
           </Field>
-        </CardContent>
-      </Card>
-      <Card>
-        <CardHeader><CardTitle>Vehicles on Home</CardTitle></CardHeader>
-        <CardContent>
+        </div>
+      </TitledBox>
+      <AccentBox value={accent} onChange={(a) => setValue("accent", a)} error={e.accent?.message} />
+      <TitledBox title="Vehicles on Home" hint="How they look at the top of the page" icon={Car}>
+        <div>
           <Field label="Style" htmlFor="home_vehicles" error={e.home_vehicles?.message} hint={HOME_VEHICLES[watch("home_vehicles")].hint}>
             <Select id="home_vehicles" className="sm:max-w-xs" {...register("home_vehicles")}>
               {Object.entries(HOME_VEHICLES).map(([style, { name }]) => <option key={style} value={style}>{name}</option>)}
             </Select>
           </Field>
-        </CardContent>
-      </Card>
-      <Card>
-        <CardHeader><CardTitle>Archived vehicles</CardTitle></CardHeader>
-        <CardContent className="grid gap-1">
+        </div>
+      </TitledBox>
+      <TitledBox title="Archived vehicles" hint="Keep the ones you no longer drive out of the way" icon={Archive}>
+        <div className="grid gap-1">
           <Checkbox className="min-h-11" label="Hide archived vehicles" aria-describedby="hide_archived_hint" {...register("hide_archived")} />
           <p id="hide_archived_hint" className="text-sm text-muted-foreground">
             The Vehicles page keeps them under a closed line at the end. Home and Service leave out what belongs to them. What they cost stays in the totals.
           </p>
-        </CardContent>
-      </Card>
-      <Card>
-        <CardHeader><CardTitle>Service reminders</CardTitle></CardHeader>
-        <CardContent className="grid gap-3">
+        </div>
+      </TitledBox>
+      <TitledBox title="Service reminders" hint="When a service counts as approaching or past due" icon={CalendarClock} className="lg:col-span-full">
+        <div className="grid gap-3">
           <p className="text-sm text-muted-foreground">
             A scheduled service shows as <strong>approaching</strong> within the lead window, <strong>due</strong> once reached,
             and <strong>past due</strong> after the grace window.
           </p>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <Field label={`Approaching: within (${dist})`} htmlFor="rld" error={e.reminder_lead_distance?.message}>
               <Input id="rld" inputMode="numeric" {...register("reminder_lead_distance")} />
             </Field>
@@ -830,9 +848,9 @@ function PreferencesCard() {
             </Field>
           </div>
           <p className="text-sm text-muted-foreground">Choose email and push for each kind of alert under Notifications below.</p>
-        </CardContent>
-      </Card>
-      <div className="flex items-center gap-2">
+        </div>
+      </TitledBox>
+      <div className="mb-4 flex items-center gap-2 lg:col-span-full">
         <Button type="submit" disabled={formState.isSubmitting}>Save preferences</Button>
         <Saved show={ok} />
       </div>
@@ -848,17 +866,16 @@ function ExportCard() {
   ] as const;
   const user = useUser();
   return (
-    <Card>
-      <CardHeader><CardTitle>Export</CardTitle></CardHeader>
-      <CardContent className="grid gap-3 text-sm">
-        <p className="text-muted-foreground">Download your records as CSV for spreadsheets.{user.role === "admin" && " Full backups (all users, photos and settings) are under Admin → Backup."}</p>
+    <TitledBox title="Export" hint="Download your records as CSV for spreadsheets" icon={Download} className="lg:col-span-full">
+      <div className="grid gap-3 text-sm">
+        {user.role === "admin" && <p className="text-muted-foreground">Full backups (all users, photos and settings) are under Admin → Backup.</p>}
         <div className="flex flex-wrap gap-2">
           {kinds.map(([k, label]) => (
             <Button key={k} variant="outline" className="h-auto min-h-10 whitespace-normal" asChild><a href={apiUrl(`api/export/${k}`)} download><Download /> {label}</a></Button>
           ))}
         </div>
-      </CardContent>
-    </Card>
+      </div>
+    </TitledBox>
   );
 }
 
@@ -884,9 +901,8 @@ function ServiceTypesCard() {
     try { await put(`api/service-types/${t.id}`, { name: t.name, archived: t.archived }); setEdit(null); refresh(); } catch (x) { setErr(x); }
   };
   return (
-    <Card>
-      <CardHeader><CardTitle>Service types</CardTitle></CardHeader>
-      <CardContent className="grid gap-3 text-sm">
+    <TitledBox title="Service types" hint="The list to choose from when you log a service" icon={Wrench}>
+      <div className="grid gap-3 text-sm">
         <ErrorBox error={err} />
         <form onSubmit={add} className="flex gap-2">
           <Input placeholder="New type, e.g. Coolant flush" value={name} onChange={(e) => setName(e.target.value)} aria-label="New service type" />
@@ -905,7 +921,7 @@ function ServiceTypesCard() {
           ))}
         </ul>
         <p className="text-xs text-muted-foreground">Hidden types stay on past records but aren't offered for new ones. Only types that nothing uses can be deleted.</p>
-      </CardContent>
+      </div>
       <Dialog open={!!edit} onClose={() => setEdit(null)} title="Rename service type">
         {edit && (
           <form className="grid gap-3" onSubmit={(e) => { e.preventDefault(); save(edit); }}>
@@ -914,7 +930,7 @@ function ServiceTypesCard() {
           </form>
         )}
       </Dialog>
-    </Card>
+    </TitledBox>
   );
 }
 
@@ -937,9 +953,8 @@ function ExpenseCategoriesCard() {
     try { await put(`api/expense-categories/${c.id}`, c); setEdit(null); refresh(); } catch (x) { setErr(x); }
   };
   return (
-    <Card>
-      <CardHeader><CardTitle>Expense categories</CardTitle></CardHeader>
-      <CardContent className="grid gap-3 text-sm">
+    <TitledBox title="Expense categories" hint="The list to choose from when you add an expense" icon={Receipt}>
+      <div className="grid gap-3 text-sm">
         <ErrorBox error={err} />
         <form onSubmit={add} className="flex gap-2">
           <Input placeholder="New category, e.g. Ferry" value={name} onChange={(e) => setName(e.target.value)} aria-label="New expense category" />
@@ -963,7 +978,7 @@ function ExpenseCategoriesCard() {
         <p className="text-xs text-muted-foreground">
           People you share a vehicle with see and can add expenses only in <strong>Shared</strong> categories (for example tolls and washes). Others, like insurance and loan payments, stay private to you. Hidden categories stay on past entries.
         </p>
-      </CardContent>
+      </div>
       <Dialog open={!!edit} onClose={() => setEdit(null)} title="Rename category">
         {edit && (
           <form className="grid gap-3" onSubmit={(e) => { e.preventDefault(); save(edit); }}>
@@ -972,7 +987,7 @@ function ExpenseCategoriesCard() {
           </form>
         )}
       </Dialog>
-    </Card>
+    </TitledBox>
   );
 }
 
@@ -1001,9 +1016,8 @@ function QuickPickCard() {
     </div>
   );
   return (
-    <Card>
-      <CardHeader><CardTitle>Remembered stations and fuel grades</CardTitle></CardHeader>
-      <CardContent className="grid gap-4 text-sm">
+    <TitledBox title="Stations and fuel grades" hint="Remembered from your fill-ups, to pick again" icon={Fuel} className="lg:col-span-full">
+      <div className="grid gap-4 text-sm">
         <ErrorBox error={err} />
         {d.isLoading ? <Loading /> : (
           <>
@@ -1012,7 +1026,7 @@ function QuickPickCard() {
           </>
         )}
         <p className="text-xs text-muted-foreground">Removing one only removes it from quick-pick; past fill-ups keep their text.</p>
-      </CardContent>
-    </Card>
+      </div>
+    </TitledBox>
   );
 }

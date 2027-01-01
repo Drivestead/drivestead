@@ -98,6 +98,23 @@
   color-scheme: dark;
 }
 
+/* The highlight color a user picked: main buttons, the open tab and
+   the icons of the boxes. Each has a shade for light and one for dark, readable
+   as text and under text. None is close to the colors that mean overdue, due
+   or fine, and those, the charts and the logo never change. */
+[data-accent="ink"] { --primary: #14181f; --primary-foreground: #ffffff; }
+.dark[data-accent="ink"], .dark [data-accent="ink"] { --primary: #f2f5f7; --primary-foreground: #14181f; }
+[data-accent="blue"] { --primary: #0f5fb5; --primary-foreground: #ffffff; --ring: #0f5fb5; }
+.dark[data-accent="blue"], .dark [data-accent="blue"], [data-accent="blue"] .dark { --primary: #74b5ff; --primary-foreground: #14181f; --ring: #74b5ff; }
+[data-accent="teal"] { --primary: #0b6672; --primary-foreground: #ffffff; --ring: #0b6672; }
+.dark[data-accent="teal"], .dark [data-accent="teal"], [data-accent="teal"] .dark { --primary: #52cdd6; --primary-foreground: #14181f; --ring: #52cdd6; }
+[data-accent="indigo"] { --primary: #4746c4; --primary-foreground: #ffffff; --ring: #4746c4; }
+.dark[data-accent="indigo"], .dark [data-accent="indigo"], [data-accent="indigo"] .dark { --primary: #aab0ff; --primary-foreground: #14181f; --ring: #aab0ff; }
+[data-accent="purple"] { --primary: #7733b8; --primary-foreground: #ffffff; --ring: #7733b8; }
+.dark[data-accent="purple"], .dark [data-accent="purple"], [data-accent="purple"] .dark { --primary: #d0a3ff; --primary-foreground: #14181f; --ring: #d0a3ff; }
+[data-accent="magenta"] { --primary: #a3246f; --primary-foreground: #ffffff; --ring: #a3246f; }
+.dark[data-accent="magenta"], .dark [data-accent="magenta"], [data-accent="magenta"] .dark { --primary: #ff9ad2; --primary-foreground: #14181f; --ring: #ff9ad2; }
+
 @layer base {
   * { @apply border-border; }
   /* A grid without columns has one that grows with its widest content, past the

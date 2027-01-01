@@ -81,3 +81,41 @@ func TestHomeVehiclesPreference(t *testing.T) {
 		t.Errorf("bob got alice's choice: %s", b)
 	}
 }
+
+func TestAccentPreference(t *testing.T) {
+	h := newHarness(t)
+	alice := h.user("alice", RoleUser)
+	bob := h.user("bob", RoleUser)
+	put := func(color any, wantStatus int, want string) {
+		t.Helper()
+		in := map[string]any{"distance_unit": "mi", "volume_unit": "gal_us", "economy_unit": "mpg_us", "currency": "USD",
+			"timezone": "UTC", "fuel_tracking": "odometer", "notify_email": true,
+			"reminder_lead_distance": 500, "reminder_lead_days": 14, "reminder_overdue_distance": 0, "reminder_overdue_days": 0}
+		if color != nil {
+			in["accent"] = color
+		}
+		st, b := alice.do("PUT", "/api/account/preferences", in)
+		var u struct {
+			Color string `json:"accent"`
+		}
+		if err := json.Unmarshal(b, &u); st != wantStatus || err != nil || u.Color != want {
+			t.Fatalf("%v: %d %s", color, st, b)
+		}
+	}
+	put(nil, http.StatusOK, "ink") // until chosen
+	for _, color := range []string{"blue", "teal", "indigo", "purple", "magenta"} {
+		put(color, http.StatusOK, color)
+	}
+	put(nil, http.StatusOK, "magenta") // a page from before the setting doesn't reset it
+	put("red", http.StatusUnprocessableEntity, "")
+	put(nil, http.StatusOK, "magenta")
+
+	var me struct {
+		User struct {
+			Color string `json:"accent"`
+		} `json:"user"`
+	}
+	if _, b := bob.do("GET", "/api/auth/me", nil); json.Unmarshal(b, &me) != nil || me.User.Color != "ink" {
+		t.Errorf("bob got alice's choice: %s", b)
+	}
+}

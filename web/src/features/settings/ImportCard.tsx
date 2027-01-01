@@ -1,13 +1,13 @@
 import { APP_NAME } from "@/lib/brand";
 import * as React from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Download, FileUp, FolderOpen, Undo2 } from "lucide-react";
+import { Download, FileUp, FolderOpen, Undo2, Upload } from "lucide-react";
 import { del, get, upload } from "@/lib/api";
 import { dataKeys, useVehicles } from "@/lib/queries";
 import { civilDate, dateTime, moneyAmount, num, vehicleTitle } from "@/lib/format";
 import { useUser } from "@/features/auth/auth";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { TitledBox } from "@/components/ui/titled-box";
 import { useConfirm } from "@/components/ui/dialog";
 import { Checkbox, Select } from "@/components/ui/input";
 import { Badge, ErrorBox, Field, Notice, Spinner } from "@/components/ui/misc";
@@ -208,16 +208,15 @@ export function ImportCard() {
   };
 
   return (
-    <Card>
-      <CardHeader><CardTitle>Import</CardTitle></CardHeader>
-      <CardContent className="grid gap-4 text-sm">
+    <TitledBox title="Import" hint="Bring in records from another app or a CSV file" icon={Upload} className="lg:col-span-full">
+      <div className="grid gap-4 text-sm">
         <p className="text-muted-foreground">
           Bring in history from <strong>Fuelly</strong>, <strong>LubeLogger</strong>, the {APP_NAME} <strong>CSV template</strong> or
           exports, or <strong>any other CSV</strong>. Several CSVs can go in one zip. You see a preview first, and nothing is saved until
           you confirm. Rows already in {APP_NAME} are skipped, so importing the same file twice is safe.
         </p>
         <div>
-          <Button variant="outline" size="sm" asChild>
+          <Button variant="outline" size="sm" className="h-auto min-h-9 whitespace-normal" asChild>
             <a href="api/import/template" download><Download /> Download the template</a>
           </Button>
         </div>
@@ -493,7 +492,7 @@ export function ImportCard() {
             </ul>
           </details>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </TitledBox>
   );
 }

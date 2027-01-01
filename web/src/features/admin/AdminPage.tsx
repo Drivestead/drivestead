@@ -4,13 +4,14 @@ import * as React from "react";
 import { useForm } from "react-hook-form";
 import { useSearchParams } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, Archive, CloudUpload, Copy, Download, Loader2, Lock, Plus, RotateCcw, ShieldCheck, Trash2, Upload, UserPlus } from "lucide-react";
+import { AlertTriangle, Archive, Bot, CalendarClock, Code, CloudUpload, Copy, Download, History, KeyRound, Loader2, Lock, Mail, Plus, RotateCcw, Send, ShieldCheck, Trash2, Upload, UserPlus, Users } from "lucide-react";
 import { api, ApiError, apiUrl, applyFieldErrors, del, ensureStepUp, get, patch, post, put } from "@/lib/api";
 import { bytes, dateTime } from "@/lib/format";
 import type { ApiKey, User } from "@/lib/types";
 import { useUser } from "@/features/auth/auth";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { TitledBox } from "@/components/ui/titled-box";
+import { cn } from "@/lib/utils";
 import { Dialog, useConfirm } from "@/components/ui/dialog";
 import { ConnectedAppList, useConnectedApps } from "@/features/connect/ConnectedApps";
 import { Checkbox, Input, Select } from "@/components/ui/input";
@@ -98,69 +99,69 @@ function UsersTab() {
 
   return (
     <>
-      <div className="mb-3 flex justify-end"><Button onClick={() => setCreating(true)}><UserPlus /> Add user</Button></div>
+      <TitledBox title="Users" hint="Who can sign in, and which vehicles they see" icon={Users}
+        aside={<Button size="sm" onClick={() => setCreating(true)}><UserPlus /> Add user</Button>}>
       <ErrorBox error={err} />
       {users.isLoading ? <Loading /> : users.error ? <ErrorBox error={users.error} /> : (
-        <div className="grid gap-2">
+        <ul className="-my-2.5 divide-y md:-my-4">
           {users.data!.map((u) => (
-            <Card key={u.id} className={u.disabled ? "text-muted-foreground" : ""}>
-              <CardContent className="flex flex-wrap items-center justify-between gap-3 py-3">
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2 font-medium wrap-anywhere">
-                    {u.username}
-                    {u.role === "admin" && <Badge>Admin</Badge>}
-                    {u.disabled && <Badge variant="destructive">Disabled</Badge>}
-                    {u.mfa_method !== "none" && <Badge variant="success">2FA</Badge>}
-                    {u.id === me.id && <Badge variant="outline">You</Badge>}
-                  </div>
-                  <div className="text-xs text-muted-foreground">
-                    {u.email ?? "no email"}{u.email && !u.email_verified ? " (unverified)" : ""}, created {dateTime(u.created_at)}
-                    {!u.has_password && ", SSO only"}
-                    {vehicleAccessLabel(u.vehicle_access) && <>, {vehicleAccessLabel(u.vehicle_access)}</>}
-                  </div>
+            <li key={u.id} className={cn("flex flex-wrap items-center justify-between gap-3 py-3", u.disabled && "text-muted-foreground")}>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2 font-medium wrap-anywhere">
+                  {u.username}
+                  {u.role === "admin" && <Badge>Admin</Badge>}
+                  {u.disabled && <Badge variant="destructive">Disabled</Badge>}
+                  {u.mfa_method !== "none" && <Badge variant="success">2FA</Badge>}
+                  {u.id === me.id && <Badge variant="outline">You</Badge>}
                 </div>
-                <div className="flex flex-wrap gap-1">
-                  {isLastAdmin(u) ? (
-                    <span className="self-center px-2 text-xs text-muted-foreground" title="Make another account an admin first, so someone can still manage the app.">
-                      Only admin, role can't be removed
-                    </span>
-                  ) : (
-                    <Button size="sm" variant="outline" onClick={() => {
-                      if (u.role === "admin" && u.id === me.id &&
-                        !confirm("Remove your own admin role? You'll lose access to this Administration page straight away.")) return;
-                      void act(async () => {
-                        await patch(`api/admin/users/${u.id}`, { role: u.role === "admin" ? "user" : "admin" });
-                        if (u.id === me.id) await qc.invalidateQueries({ queryKey: ["me"] });
-                      });
-                    }}>
-                      {u.role === "admin" ? "Remove admin role" : "Make admin"}
-                    </Button>
-                  )}
-                  {u.id !== me.id && (
-                    <Button size="sm" variant="outline" onClick={() => act(() => patch(`api/admin/users/${u.id}`, { disabled: !u.disabled }))}>
-                      {u.disabled ? "Enable" : "Disable"}
-                    </Button>
-                  )}
-                  <Button size="sm" variant="outline" onClick={() => setAccess(u)}>Vehicle access</Button>
-                  <Button size="sm" variant="outline" onClick={() => setResetPw(u)}>Reset password</Button>
-                  {u.mfa_method !== "none" && u.id !== me.id && (
-                    <Button size="sm" variant="outline" onClick={() => confirm(`Remove two-factor from ${u.username}? They'll sign in with only a password until they set it up again.`) &&
-                      act(() => patch(`api/admin/users/${u.id}`, { reset_mfa: true }))}>
-                      Reset 2FA
-                    </Button>
-                  )}
-                  {u.id !== me.id && (
-                    <Button size="sm" variant="ghost" aria-label={`Delete ${u.username}`}
-                      onClick={() => confirm(`Delete ${u.username} and ALL of their vehicles and records? This cannot be undone.`) && act(() => del(`api/admin/users/${u.id}`))}>
-                      <Trash2 />
-                    </Button>
-                  )}
+                <div className="text-xs text-muted-foreground">
+                  {u.email ?? "no email"}{u.email && !u.email_verified ? " (unverified)" : ""}, created {dateTime(u.created_at)}
+                  {!u.has_password && ", SSO only"}
+                  {vehicleAccessLabel(u.vehicle_access) && <>, {vehicleAccessLabel(u.vehicle_access)}</>}
                 </div>
-              </CardContent>
-            </Card>
+              </div>
+              <div className="flex flex-wrap gap-1">
+                {isLastAdmin(u) ? (
+                  <span className="self-center px-2 text-xs text-muted-foreground" title="Make another account an admin first, so someone can still manage the app.">
+                    Only admin, role can't be removed
+                  </span>
+                ) : (
+                  <Button size="sm" variant="outline" onClick={() => {
+                    if (u.role === "admin" && u.id === me.id &&
+                      !confirm("Remove your own admin role? You'll lose access to this Administration page straight away.")) return;
+                    void act(async () => {
+                      await patch(`api/admin/users/${u.id}`, { role: u.role === "admin" ? "user" : "admin" });
+                      if (u.id === me.id) await qc.invalidateQueries({ queryKey: ["me"] });
+                    });
+                  }}>
+                    {u.role === "admin" ? "Remove admin role" : "Make admin"}
+                  </Button>
+                )}
+                {u.id !== me.id && (
+                  <Button size="sm" variant="outline" onClick={() => act(() => patch(`api/admin/users/${u.id}`, { disabled: !u.disabled }))}>
+                    {u.disabled ? "Enable" : "Disable"}
+                  </Button>
+                )}
+                <Button size="sm" variant="outline" onClick={() => setAccess(u)}>Vehicle access</Button>
+                <Button size="sm" variant="outline" onClick={() => setResetPw(u)}>Reset password</Button>
+                {u.mfa_method !== "none" && u.id !== me.id && (
+                  <Button size="sm" variant="outline" onClick={() => confirm(`Remove two-factor from ${u.username}? They'll sign in with only a password until they set it up again.`) &&
+                    act(() => patch(`api/admin/users/${u.id}`, { reset_mfa: true }))}>
+                    Reset 2FA
+                  </Button>
+                )}
+                {u.id !== me.id && (
+                  <Button size="sm" variant="ghost" aria-label={`Delete ${u.username}`}
+                    onClick={() => confirm(`Delete ${u.username} and ALL of their vehicles and records? This cannot be undone.`) && act(() => del(`api/admin/users/${u.id}`))}>
+                    <Trash2 />
+                  </Button>
+                )}
+              </div>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
+      </TitledBox>
       <Dialog open={creating} onClose={() => setCreating(false)} title="Add user">
         {creating && <CreateUserForm onDone={() => { setCreating(false); refresh(); }} />}
       </Dialog>
@@ -238,6 +239,8 @@ function SMTPForm({ settings }: { settings: SystemSettings["smtp"] }) {
   const [ok, setOk] = React.useState<string | null>(null);
   const [err, setErr] = React.useState<string | null>(null);
   const [testTo, setTestTo] = React.useState(me.email ?? "");
+  const [testOk, setTestOk] = React.useState<string | null>(null);
+  const [testErr, setTestErr] = React.useState<unknown>(null);
   const { register, handleSubmit, setError, formState, watch, setValue } = useForm({
     defaultValues: { ...settings, port: String(settings.port || 587), password: "", clear_password: false },
   });
@@ -264,14 +267,13 @@ function SMTPForm({ settings }: { settings: SystemSettings["smtp"] }) {
     } catch (e) { setErr(e instanceof Error ? e.message : String(e)); }
   });
   const test = async () => {
-    setOk(null); setErr(null);
-    try { await post("api/admin/settings/smtp/test", { to: testTo }); setOk(`Test email sent to ${testTo}.`); }
-    catch (e) { setErr(e instanceof Error ? e.message : String(e)); }
+    setTestOk(null); setTestErr(null);
+    try { await post("api/admin/settings/smtp/test", { to: testTo }); setTestOk(`Test email sent to ${testTo}.`); }
+    catch (e) { setTestErr(e); }
   };
   return (
-    <Card>
-      <CardHeader><CardTitle>Outgoing email</CardTitle></CardHeader>
-      <CardContent>
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
+      <TitledBox title="Outgoing email" hint="The mail server the app sends through" icon={Mail}>
         <form onSubmit={submit} className="grid gap-3" noValidate>
           <p className="text-sm text-muted-foreground">Used for email sign-in codes, address verification and service reminders.</p>
           {err && <ErrorBox error={new Error(err)} />}
@@ -302,16 +304,22 @@ function SMTPForm({ settings }: { settings: SystemSettings["smtp"] }) {
           {skip && <Notice className="border-warning/50">Skipping verification lets anyone on the network path impersonate your mail server and read the password. Prefer adding a proper certificate.</Notice>}
           <Button type="submit" disabled={formState.isSubmitting} className="justify-self-start">Save email settings</Button>
         </form>
-        <div className="mt-6 flex flex-wrap items-end gap-2 border-t pt-4">
+      </TitledBox>
+      <TitledBox title="Send a test" hint="Check that the saved settings work" icon={Send}>
+        {testErr ? <div className="mb-3"><ErrorBox error={testErr} /></div> : null}
+        {testOk && <Notice className="mb-3">{testOk}</Notice>}
+        <div className="flex flex-wrap items-end gap-2">
           <Field label="Send a test to" htmlFor="s_test"><Input id="s_test" type="email" value={testTo} onChange={(e) => setTestTo(e.target.value)} className="w-72 max-w-full" /></Field>
           <Button variant="outline" onClick={test} disabled={!testTo}>Send test email</Button>
         </div>
-      </CardContent>
-    </Card>
+      </TitledBox>
+    </div>
   );
 }
 
 // ---------- API ----------
+
+const OnOff = ({ on }: { on: boolean }) => on ? <Badge variant="success">Enabled</Badge> : <Badge variant="secondary">Disabled</Badge>;
 
 function ApiTab() {
   const sys = useSystem();
@@ -346,11 +354,10 @@ function ApiTab() {
   };
 
   return (
-    <div className="grid gap-4">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
       <ErrorBox error={err} />
-      <Card>
-        <CardHeader><CardTitle>External API</CardTitle></CardHeader>
-        <CardContent className="grid gap-3 text-sm">
+      <TitledBox title="External API" hint="For scripts and home automation" icon={Code} note={sys.data && <OnOff on={sys.data.api_enabled} />}>
+        <div className="grid gap-3 text-sm">
           <p className="text-muted-foreground">
             Lets other programs (scripts, home automation) read or write data with an API key sent as
             <code className="mx-1 rounded bg-muted px-1">Authorization: Bearer &lt;key&gt;</code>.
@@ -358,21 +365,18 @@ function ApiTab() {
             <a className="text-primary underline" href={apiUrl("api/openapi.yaml")} target="_blank" rel="noreferrer">OpenAPI description</a>.
           </p>
           <div className="flex flex-wrap items-center gap-3">
-            {sys.data?.api_enabled ? <Badge variant="success">Enabled</Badge> : <Badge variant="secondary">Disabled</Badge>}
             <Button variant="outline" size="sm" onClick={toggle} disabled={!sys.data}>{sys.data?.api_enabled ? "Turn off API access" : "Turn on API access"}</Button>
           </div>
-        </CardContent>
-      </Card>
-      <Card>
-        <CardHeader><CardTitle>AI assistants</CardTitle></CardHeader>
-        <CardContent className="grid gap-3 text-sm">
+        </div>
+      </TitledBox>
+      <TitledBox title="AI assistants" hint="Let an AI app answer questions about your vehicles" icon={Bot} note={sys.data && <OnOff on={sys.data.mcp_enabled} />}>
+        <div className="grid gap-3 text-sm">
           <p className="text-muted-foreground">
             Lets an AI app that supports MCP answer questions about one user&rsquo;s vehicles. It can read, not change
             anything, and never gets documents, photos, VINs, plates or account settings.
           </p>
           <Notice>Whatever an assistant reads goes to the company that runs its model. A model on your own hardware keeps it at home.</Notice>
           <div className="flex flex-wrap items-center gap-3">
-            {sys.data?.mcp_enabled ? <Badge variant="success">Enabled</Badge> : <Badge variant="secondary">Disabled</Badge>}
             <Button variant="outline" size="sm" onClick={toggleAssistants} disabled={!sys.data}>{sys.data?.mcp_enabled ? "Turn off AI assistants" : "Turn on AI assistants"}</Button>
             <Button size="sm" onClick={() => setCreating("assistant")}><Plus /> New assistant key</Button>
           </div>
@@ -393,7 +397,7 @@ function ApiTab() {
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-3">
-                {sys.data.app_signin_enabled ? <Badge variant="success">Enabled</Badge> : <Badge variant="secondary">Disabled</Badge>}
+                <OnOff on={sys.data.app_signin_enabled} />
                 <Button variant="outline" size="sm" onClick={toggleSignin} disabled={!sys.data.app_signin_possible && !sys.data.app_signin_enabled}>
                   {sys.data.app_signin_enabled ? "Turn off app sign-in" : "Allow apps to sign in"}
                 </Button>
@@ -407,14 +411,11 @@ function ApiTab() {
               <ConnectedAppList apps={apps.data} admin />
             </div>
           )}
-        </CardContent>
-      </Card>
-      <Card>
-        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
-          <CardTitle>API keys</CardTitle>
-          <Button size="sm" onClick={() => setCreating("api")}><Plus /> New API key</Button>
-        </CardHeader>
-        <CardContent className="text-sm">
+        </div>
+      </TitledBox>
+      <TitledBox title="API keys" hint="Each one acts as the user it belongs to" icon={KeyRound}
+        aside={<Button size="sm" onClick={() => setCreating("api")}><Plus /> New API key</Button>}>
+        <div className="text-sm">
           {keys.isLoading ? <Loading /> : !keys.data?.length ? <p className="text-muted-foreground">No keys yet.</p> : (
             <ul className="divide-y">
               {keys.data.map((k) => {
@@ -438,8 +439,8 @@ function ApiTab() {
               })}
             </ul>
           )}
-        </CardContent>
-      </Card>
+        </div>
+      </TitledBox>
       <Dialog open={!!creating} onClose={() => setCreating(null)} title={creating === "assistant" ? "New assistant key" : "New API key"}>
         {creating && <CreateKeyForm assistant={creating === "assistant"} users={users.data ?? []} onCreated={(k) => { setCreating(null); setCreated(k); qc.invalidateQueries({ queryKey: ["admin", "api-keys"] }); }} />}
       </Dialog>
@@ -543,7 +544,7 @@ function BackupTab() {
   if (q.error) return <ErrorBox error={q.error} />;
   const st = q.data!;
   return (
-    <div className="grid gap-4">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
       <LocalBackupsCard st={st} />
       <CloudBackupCard />
       <BackupScheduleCard st={st} />
@@ -565,14 +566,10 @@ function LocalBackupsCard({ st }: { st: BackupState }) {
   const lastFailed = s.last_error_at > s.last_success_at;
   const low = st.free_bytes != null && st.free_bytes < st.space_needed;
   return (
-    <Card>
-      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
-        <CardTitle>Local backups</CardTitle>
-        <Button onClick={runNow} disabled={st.running}>
+    <TitledBox title="Local backups" hint="Copies kept on this server" icon={Archive} aside={<Button size="sm" onClick={runNow} disabled={st.running}>
           {st.running ? <Loader2 className="animate-spin" /> : <Archive />} {st.running ? "Backing up…" : "Back up now"}
-        </Button>
-      </CardHeader>
-      <CardContent className="grid gap-3 text-sm">
+        </Button>}>
+      <div className="grid gap-3 text-sm">
         {st.warning && <Notice className="border-warning/50"><span className="font-medium">Backup location: </span>{st.warning}</Notice>}
         <ErrorBox error={err} />
         <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
@@ -599,8 +596,8 @@ function LocalBackupsCard({ st }: { st: BackupState }) {
           </div>
         )}
         <SavedBackups st={st} />
-      </CardContent>
-    </Card>
+      </div>
+    </TitledBox>
   );
 }
 
@@ -799,9 +796,8 @@ function BackupScheduleCard({ st }: { st: BackupState }) {
   });
   const fe = formState.errors;
   return (
-    <Card>
-      <CardHeader><CardTitle>Schedule and retention</CardTitle></CardHeader>
-      <CardContent>
+    <TitledBox title="Schedule and retention" hint="When backups run and how many are kept" icon={CalendarClock}>
+      <div>
         <form onSubmit={submit} className="grid gap-4 text-sm" noValidate>
           {err && <ErrorBox error={new Error(err)} />}
           {ok && <Notice>{ok}</Notice>}
@@ -877,8 +873,8 @@ function BackupScheduleCard({ st }: { st: BackupState }) {
           </div>
           <Button type="submit" disabled={formState.isSubmitting} className="justify-self-start">Save backup settings</Button>
         </form>
-      </CardContent>
-    </Card>
+      </div>
+    </TitledBox>
   );
 }
 
@@ -985,9 +981,8 @@ function CloudSettings({ st }: { st: CloudState }) {
   const mustShow = formState.isDirty || Object.keys(fe).length > 0;
   const shown = mustShow || (open ?? (!s.keys_set || (s.enabled && !s.passphrase_confirmed)));
   return (
-    <Card>
-      <CardHeader><CardTitle>Cloud copies</CardTitle></CardHeader>
-      <CardContent className="grid gap-4 text-sm">
+    <TitledBox title="Cloud copies" hint="A second copy in case this server is lost" icon={CloudUpload}>
+      <div className="grid gap-4 text-sm">
         <p className="text-muted-foreground">
           Copy each backup to S3-compatible storage (Backblaze B2, Wasabi, AWS S3) after it passes its check, so losing this server doesn't lose the backups.
           Cloud copies are always encrypted. A failed upload is retried every hour and, if the failure emails under Schedule and retention are on, sent to admins.
@@ -1085,8 +1080,8 @@ function CloudSettings({ st }: { st: CloudState }) {
             </Button>
           </div>
         </form>
-      </CardContent>
-    </Card>
+      </div>
+    </TitledBox>
   );
 }
 
@@ -1195,9 +1190,8 @@ function OnDemandBackupCards() {
 
   return (
     <>
-      <Card>
-        <CardHeader><CardTitle>Download a fresh backup</CardTitle></CardHeader>
-        <CardContent className="grid gap-3 text-sm">
+      <TitledBox title="Download a fresh backup" hint="One file with everything, straight to your device" icon={Download}>
+        <div className="grid gap-3 text-sm">
           <p className="text-muted-foreground">
             Makes a backup on the fly and downloads it without saving it on the server: one <code>.tar.gz</code> file with the database (all users),
             uploaded photos and receipts, remembered stations and grades, settings, and the encryption key for stored secrets.
@@ -1208,11 +1202,10 @@ function OnDemandBackupCards() {
           </Notice>
           <ErrorBox error={dlErr} />
           <Button className="justify-self-start" onClick={download}><Download /> Download backup</Button>
-        </CardContent>
-      </Card>
-      <Card>
-        <CardHeader><CardTitle>Restore from a file</CardTitle></CardHeader>
-        <CardContent className="grid gap-3 text-sm">
+        </div>
+      </TitledBox>
+      <TitledBox title="Restore from a file" hint="Put a backup back in place of the current data" icon={History}>
+        <div className="grid gap-3 text-sm">
           <p className="text-muted-foreground">
             Upload a backup made by this app (<code>.tar.gz</code>, or <code>.tar.gz.age</code> if encrypted). It's checked first (file list, database integrity);
             if it passes, the app restarts and applies it. Make sure the container restart policy is <code>unless-stopped</code> or <code>always</code>.
@@ -1225,8 +1218,8 @@ function OnDemandBackupCards() {
           {status && <Notice>{status}</Notice>}
           <input ref={fileRef} type="file" accept=".tar.gz,.tgz,.age,application/gzip" className="hidden" onChange={(e) => restore(e.target.files?.[0])} />
           <Button variant="destructive" className="justify-self-start" disabled={busy} onClick={() => fileRef.current?.click()}><Upload /> Restore from file…</Button>
-        </CardContent>
-      </Card>
+        </div>
+      </TitledBox>
     </>
   );
 }

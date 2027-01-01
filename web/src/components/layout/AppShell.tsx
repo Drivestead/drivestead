@@ -14,7 +14,7 @@ import { useShown } from "@/lib/features";
 import { useMe, useUser } from "@/features/auth/auth";
 import { PullToRefresh } from "./PullToRefresh";
 import { UpdateBanner } from "./UpdateBanner";
-import { getTheme, setTheme, type Theme } from "./theme";
+import { applyAccent, getTheme, setTheme, type Theme } from "./theme";
 
 const nav = [
   { to: "/", label: "Home", icon: Gauge, end: true },
@@ -115,6 +115,7 @@ export function AppShell() {
     // Wipe offline documents first, so they go even if the request fails.
     try { await wipeOfflineDocs(); await post("api/auth/logout"); } finally {
       qc.clear();
+      applyAccent(null);
       navigate("/login", { replace: true });
     }
   };

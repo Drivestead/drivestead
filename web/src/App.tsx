@@ -8,7 +8,7 @@ import { ApiError } from "@/lib/api";
 import { lazyPage } from "@/lib/lazyPage";
 import { OfflineDocuments, useHasSavedDocs } from "@/features/documents/OfflineDocuments";
 import { AppShell } from "@/components/layout/AppShell";
-import { useMe, useUnauthorizedListener } from "@/features/auth/auth";
+import { useAccent, useMe, useUnauthorizedListener } from "@/features/auth/auth";
 import { LoginPage } from "@/features/auth/LoginPage";
 import { SetupPage } from "@/features/auth/SetupPage";
 import { VehiclesPage } from "@/features/vehicles/VehiclesPage";
@@ -30,6 +30,7 @@ const AdminPage = lazyPage(() => import("@/features/admin/AdminPage").then((m) =
 function RequireAuth() {
   const me = useMe();
   useUnauthorizedListener();
+  useAccent();
   // No response at all (offline, server unreachable), as opposed to an
   // error answer from the server.
   const unreachable = !!me.error && !(me.error instanceof ApiError);

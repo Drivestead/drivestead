@@ -4,7 +4,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ## [Unreleased]
 
-**Upgrading from 0.3.0:** back up first. Six database migrations (0026 to 0031) run on start; they only add columns, tables and triggers. From this version on, the app makes that backup itself (see below), so the first start takes a little longer. While it works, `/healthz` answers and `/readyz` does not: a script that waits for the app should ask `/readyz`.
+**Upgrading from 0.3.0:** back up first. Seven database migrations (0026 to 0032) run on start; they only add columns, tables and triggers. From this version on, the app makes that backup itself (see below), so the first start takes a little longer. While it works, `/healthz` answers and `/readyz` does not: a script that waits for the app should ask `/readyz`.
 
 ### Added
 
@@ -14,6 +14,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - **Import from any CSV.** A downloadable template covers vehicles, fill-ups, service records, upgrades, other expenses, scheduled services and warranties; Drivestead's CSV exports import the same way. For any other CSV you say what it holds and match its columns. The preview lists problems by row, and asks when a date or unit is unclear. Imports can be undone. See [docs/IMPORT.md](docs/IMPORT.md). Migration 0027 only adds columns and one table.
 - **New version notice.** Admins can turn on a daily check for new releases under **Admin → System**, and choose whether it shows a banner. Off by default. The server asks `api.github.com` and sends nothing about your install. Drivestead never updates itself.
 - **Choose how vehicles look on Home** under **Settings → Preferences → Vehicles on Home**: a road to the next service, fuel economy bars, photos, or a table. Each user has their own choice; the road is the default. Migration 0028 only adds one column.
+- **Highlight color** under **Settings → Preferences**: ink, blue, teal, indigo, purple or magenta for buttons, the open tab, links and icons, in light and dark. Each user has their own; ink, today's look, is the default. Charts and warnings keep their colors. Migration 0032 only adds one column.
 - A vehicle's **Schedule** tab has a list view, like Service and Upgrades.
 - **Tires and wheels.** A tab on each vehicle keeps every tire: position, miles, tread, age and cost, front and rear of different sizes, seasonal sets in storage, and the wheels they are on. Rotate, swap or replace them in a few taps, with or without a service record. After three tread readings the app estimates when to replace them; that date, or the age check, is in the schedule and can send an alert. Migration 0029 only adds tables.
 - **Issues.** Note a problem on a vehicle, with photos and a priority, and close it with the service that fixed it. High priority ones show on Home. Migration 0030 adds one table and one column.
@@ -25,6 +26,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ### Changed
 
+- **Settings and Admin have a box for each subject**, with an icon and a line on what it is for. Your username, email address, password and passkeys are shown, and open in a small window to change them. Nothing was removed.
 - Error messages are full sentences next to the field they are about, and the summary at the end of a form takes you to each one.
 - Every page has its own title in the browser tab. With a keyboard or screen reader: tabs move with the arrow keys, dialogs start in the first field, and there is a link that skips to the content.
 - A vehicle's overview has the same boxes as Home, and a bar that shows what its spending is made of.
