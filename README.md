@@ -27,6 +27,9 @@
   <b><a href="CHANGELOG.md">Changelog</a></b>
 </p>
 
+> [!NOTE]
+> **AI assistance disclosure:** Most of Drivestead's code and documentation is written with AI tools. A human maintainer directs the work, decides what ships and uses the app every day. Changes go through automated tests and security scans, but the code hasn't had an independent professional audit. Found a problem? See [SECURITY.md](SECURITY.md).
+
 ## Highlights
 
 - **Fill-ups in seconds.** Enter any two of volume, price and total, and the third is worked out. Economy is measured between full tanks, so partial fills don't skew it.
@@ -255,9 +258,6 @@ make sec        # gosec, govulncheck, npm audit
 ```
 
 For frontend work, run `npm run dev` in `web/`. It proxies `/api` to the Go server.
-
-> [!NOTE]
-> **AI assistance disclosure:** Most of Drivestead's code and documentation is written with AI tools. A human maintainer directs the work, decides what ships and uses the app every day. Changes go through automated tests and security scans, but the code hasn't had an independent professional audit. Found a problem? See [SECURITY.md](SECURITY.md).
 
 ## License
 
