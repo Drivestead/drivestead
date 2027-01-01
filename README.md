@@ -35,6 +35,7 @@
 - **Fill-ups in seconds.** Enter any two of volume, price and total, and the third is worked out. Economy is measured between full tanks, so partial fills don't skew it.
 - **Maintenance that comes to you.** Schedule by mileage, date or whichever comes first. Due dates are estimated from your recent driving, with email and push alerts.
 - **The whole cost.** Fuel, service, upgrades and other expenses, per vehicle and per mile, with reports you design yourself.
+- **Tires and issues too.** Tread, age and miles for every tire, problems with photos until they are fixed, and one timeline with everything.
 - **Papers in your pocket.** Registration, insurance and warranties, with expiry reminders and optional offline copies on your phone.
 - **Yours to keep.** One container, one data folder, optional encrypted backups, CSV export, and imports from Fuelly, LubeLogger or any CSV.
 - **Locked down by default.** No open sign-up, two-factor and passkeys, optional single sign-on, and a non-root, read-only container.
@@ -60,10 +61,9 @@
 
 ```sh
 mkdir drivestead && cd drivestead
-R=https://raw.githubusercontent.com/Drivestead/drivestead/v0.3.0
-curl -fsSLO $R/compose.yaml
-curl -fsSL -o .env $R/.env.example
-echo "DRIVESTEAD_IMAGE=drivestead/drivestead:latest" >> .env
+R=https://raw.githubusercontent.com/Drivestead/drivestead/v0.4.0
+curl -fsSLO --retry 3 $R/compose.yaml
+curl -fsSL --retry 3 -o .env $R/.env.example
 # edit .env: set DRIVESTEAD_BASE_URL and DRIVESTEAD_TRUSTED_PROXIES
 docker compose pull
 docker compose up -d
@@ -99,6 +99,7 @@ Open a section for the details.
 
 - A one-tap fill-up screen with numeric keypads. It defaults to the current time and your last-used vehicle, and shows the previous odometer reading.
 - Enter any two of volume, price per unit and total, and the third is calculated.
+- An alert when a vehicle's economy drops noticeably below its usual, by email, push or both.
 - Accurate economy: MPG (or L/100 km, km/L) is measured only between full fill-ups. Partial fills roll into the next full one, and a missed fill-up breaks the chain instead of skewing the numbers.
 - Track by odometer reading (the default) or by trip distance per fill-up. This is a per-user setting.
 - Optional station and fuel grade fields. Past entries are remembered for quick selection.
@@ -160,7 +161,7 @@ Open a section for the details.
 <summary><b>Dashboard and reports</b></summary>
 
 - Year-to-date spending, fuel spend, total cost per mile, fuel cost per mile, average economy and distance driven.
-- A monthly cost chart split into fuel, service and upgrades, with a table view, and a monthly economy trend.
+- A monthly cost chart split into fuel, service, upgrades and other expenses, with a table view, and a monthly economy trend.
 - Per-vehicle economy and cost per mile.
 - A year in review, and fuel prices compared by station.
 - CSV export for every record type.
@@ -183,7 +184,7 @@ Open a section for the details.
 - Role-based access. The first account is the administrator, and only administrators create accounts. There is no open sign-up.
 - Two-factor sign-in with an authenticator app (TOTP) or emailed codes, plus one-time recovery codes.
 - Optional single sign-on with OpenID Connect or SAML 2.0. Local two-factor still applies after SSO.
-- Per-user settings: username, email, password, two-factor, units (US or metric), currency, time zone, fuel tracking mode and reminder thresholds.
+- Per-user settings: username, email, password, two-factor, units (US or metric), currency, time zone, fuel tracking mode, reminder thresholds, highlight color and how vehicles look on Home.
 - A full audit log of security events.
 
 </details>
@@ -205,7 +206,9 @@ Open a section for the details.
 - Scheduled local backups (daily or weekly) to their own volume, each one read back and verified, with configurable retention (last N, weekly, monthly), optional passphrase encryption (age), and email alerts on failure.
 - Optional encrypted cloud copies to S3-compatible storage (Backblaze B2, Wasabi, AWS S3), with their own retention and restore from the bucket.
 - Works behind a reverse proxy, including on a sub-path such as `https://example.com/drivestead/`, with [tested examples](docs/REVERSE-PROXY.md) for Caddy, nginx, Nginx Proxy Manager, SWAG, Traefik and Cloudflare.
-- Installable as a PWA, with light and dark modes.
+- Installable as a PWA, with light and dark modes and a highlight color for each user.
+- An automatic, checked backup before a new version changes the database.
+- An optional daily check for new releases, off by default.
 - Images for amd64 and arm64.
 - Hide features nobody uses, for everyone, from the admin page. Nothing is deleted.
 

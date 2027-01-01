@@ -90,7 +90,7 @@
           <li>Due dates for mileage services are estimated from your recent driving.</li>
           <li>Recurring services roll forward when you log the work.</li>
           <li>Optional email and push reminders.</li>
-          <li>Service records keep cost, shop, parts and receipts.</li>
+          <li>Service records, maintenance or repair, keep cost, shop, parts and receipts.</li>
         </ul>
       </div>
       <div class="row-media">
@@ -130,9 +130,12 @@
         <li><h3>Every vehicle</h3><p>Any number of them, each with photos, VIN, plate and notes. Archive the ones you sell and keep their history.</p></li>
         <li><h3>Upgrades and expenses</h3><p>Track planned and installed modifications, plus insurance, registration, parking, washes and other costs, one-off or recurring.</p></li>
         <li><h3>Share a vehicle</h3><p>Give another person on your server access to a car, without opening up the rest of your garage.</p></li>
-        <li><h3>Reports and insights</h3><p>A year in review, fuel prices by station, a maintenance history PDF, CSV export and scheduled email reports.</p></li>
-        <li><h3>Bring your history</h3><p>Import from Fuelly and LubeLogger with a preview, duplicate skipping and one-click undo.</p></li>
+        <li><h3>Reports and insights</h3><p>A year in review, fuel prices by station, a timeline of everything you logged, a maintenance history PDF, CSV export and scheduled email reports.</p></li>
+        <li><h3>Tires and issues</h3><p>Follow the tread, age and miles of every tire, and note problems with photos until a service fixes them.</p></li>
+        <li><h3>Bring your history</h3><p>Import from Fuelly, LubeLogger or any CSV file with a preview, duplicate skipping and one-click undo.</p></li>
         <li><h3>Open API</h3><p>A documented REST API with read-only or read-write keys for scripts, home automation and assistants.</p></li>
+        <li><h3>Ask an AI app</h3><p>Let Claude, ChatGPT or a model you run yourself read your records to answer questions. Off until you turn it on, and it can't change anything.</p></li>
+        <li><h3>Make it yours</h3><p>Pick a highlight color and how your vehicles look on the home page, and hide the features you don't use.</p></li>
         </ul>
       </section>
     </div>
@@ -147,7 +150,7 @@
         <li><h3>Backups built in</h3><p>Scheduled and verified, with optional encryption and copies to S3-compatible storage.</p></li>
         <li><h3>Careful sign-in</h3><p>Passkeys, two-factor codes, optional single sign-on, no open sign-up and an audit log.</p></li>
         <li><h3>Locked-down container</h3><p>Runs as a non-root user on a read-only filesystem with all Linux capabilities dropped.</p></li>
-        <li><h3>Works like an app</h3><p>Install it on your phone or desktop. Light and dark modes, US or metric units.</p></li>
+        <li><h3>Works like an app</h3><p>Install it on your phone or desktop. Light and dark modes, a highlight color you choose, US or metric units.</p></li>
         </ul>
       </div>
     </section>
@@ -160,10 +163,9 @@
       <div class="terminal">
         <div class="terminal-bar"><span>Terminal</span></div>
         <pre tabindex="0" role="group" aria-label="Quick start commands"><code>mkdir drivestead && cd drivestead
-R=https://raw.githubusercontent.com/Drivestead/drivestead/v0.3.0
-curl -fsSLO $R/compose.yaml
-curl -fsSL -o .env $R/.env.example
-echo "DRIVESTEAD_IMAGE=drivestead/drivestead:latest" &gt;&gt; .env
+R=https://raw.githubusercontent.com/Drivestead/drivestead/v0.4.0
+curl -fsSLO --retry 3 $R/compose.yaml
+curl -fsSL --retry 3 -o .env $R/.env.example
 <span class="comment"># edit .env: set DRIVESTEAD_BASE_URL and DRIVESTEAD_TRUSTED_PROXIES</span>
 docker compose pull
 docker compose up -d
@@ -180,11 +182,11 @@ docker compose logs drivestead | grep -i "setup"   <span class="comment"># one-t
       </details>
       <details>
         <summary>Does my data leave my server?</summary>
-        <p>Your records and files are stored on your server, and there is no telemetry. Data is sent elsewhere only by features you set up: email through your mail server, push notifications through your browser maker’s push service, cloud backups to your storage provider and single sign-on with your identity provider.</p>
+        <p>Your records and files are stored on your server, and there is no telemetry. Data is sent elsewhere only by features you set up: email through your mail server, push notifications through your browser maker’s push service, cloud backups to your storage provider, single sign-on with your identity provider, AI apps you connect, and a check for new versions on GitHub that is off by default.</p>
       </details>
       <details>
-        <summary>Can I import from Fuelly or LubeLogger?</summary>
-        <p>Yes. Fuelly fuel-up CSV files, and LubeLogger fuel, service, repair and upgrade CSV exports or a zip of them. You see a preview first and can undo an import.</p>
+        <summary>Can I import from Fuelly, LubeLogger or a spreadsheet?</summary>
+        <p>Yes. Fuelly fuel-up CSV files, and LubeLogger fuel, service, repair and upgrade CSV exports or a zip of them. Any other CSV works too, with a downloadable template or by matching its columns. You see a preview first and can undo an import.</p>
       </details>
       <details>
         <summary>What do I need to run it?</summary>
