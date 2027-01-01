@@ -6,7 +6,7 @@ import { Field } from "@/components/ui/misc";
 import { ServiceForm } from "./ServiceForm";
 
 /** Logging a service from a page that isn't about one vehicle: choose it first. */
-export function LogService({ vehicles, onSaved }: { vehicles: Vehicle[]; onSaved: () => void }) {
+export function LogService({ vehicles, onSaved }: { vehicles: Vehicle[]; onSaved: (v: Vehicle) => void }) {
   const [id, setId] = React.useState(vehicles.length === 1 ? String(vehicles[0].id) : "");
   const v = vehicles.find((x) => String(x.id) === id);
   return (
@@ -20,7 +20,7 @@ export function LogService({ vehicles, onSaved }: { vehicles: Vehicle[]; onSaved
         </Field>
       )}
       {/* The service types belong to the vehicle's owner, so a shared car starts the form afresh. */}
-      {v && <ServiceForm key={v.access === "owner" ? "own" : v.id} vehicleId={v.id} isOwner={v.access === "owner"} onSaved={onSaved} />}
+      {v && <ServiceForm key={v.access === "owner" ? "own" : v.id} vehicleId={v.id} isOwner={v.access === "owner"} onSaved={() => onSaved(v)} />}
     </div>
   );
 }

@@ -77,6 +77,12 @@ export function todayISO(): string {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
+/** The first day of the month eleven months before today: Home's "last 12 months". */
+export function last12From(today = todayISO()): string {
+  const [y, m] = today.split("-").map(Number);
+  return m === 12 ? `${y}-01-01` : `${y - 1}-${String(m + 1).padStart(2, "0")}-01`;
+}
+
 /** Value for <input type="datetime-local"> in local time. */
 export function toLocalInput(unix: number): string {
   const d = new Date(unix * 1000);

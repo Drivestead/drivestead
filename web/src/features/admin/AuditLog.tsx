@@ -1,3 +1,4 @@
+import { auditWords } from "./auditWords";
 import { loadError } from "@/lib/loadError";
 import * as React from "react";
 import { keepPreviousData, useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -97,7 +98,7 @@ export function AuditTab() {
                       <tr key={e.id} className="align-top">
                         <td className="p-2 whitespace-nowrap">{date(e.created_at)}<span className="max-md:hidden">,</span> <span className="max-md:block">{clockTime(e.created_at * 1000)}</span></td>
                         <td className="p-2">
-                          <Badge variant={tone(e.event)}>{e.event}</Badge>
+                          <Badge variant={tone(e.event)} title={e.event}>{auditWords(e.event)}</Badge>
                           {/* On a phone the detail sits under the event. */}
                           {e.detail ? <div className="mt-1 break-words text-xs text-muted-foreground md:hidden">{e.detail}</div> : null}
                         </td>

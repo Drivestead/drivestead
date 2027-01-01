@@ -28,14 +28,16 @@ type Values = {
  * and makes the record a repair unless changed.
  * reminderId is the scheduled service a new record is logged from ("Mark done").
  */
-export function ServiceForm({ vehicleId, record, onSaved, defaultTypeId, fixes, reminderId, isOwner = true }: { vehicleId: number; record?: ServiceRecord; onSaved: () => void; defaultTypeId?: number; fixes?: number; reminderId?: number; isOwner?: boolean }) {
+export function ServiceForm({ vehicleId, record, onSaved, defaultTypeId, fixes, reminderId, suggest, isOwner = true }: { vehicleId: number; record?: ServiceRecord; onSaved: () => void; defaultTypeId?: number; fixes?: number; reminderId?: number; /** A schedule with no service type: its name, to start the form with. */ suggest?: string; isOwner?: boolean }) {
   const qc = useQueryClient();
   const types = useServiceTypes(vehicleId);
   const [err, setErr] = React.useState<string | null>(null);
+  const named = suggest?.trim();
+  const match = named ? types.data?.find((t) => !t.archived && t.name.toLowerCase() === named.toLowerCase()) : undefined;
   const { register, handleSubmit, setError, control, watch, formState } = useForm<Values>({
     defaultValues: {
       kind: record?.repair || fixes ? "repair" : "maintenance",
-      service_type_id: String(record?.service_type_id ?? defaultTypeId ?? ""),
+      service_type_id: String(record?.service_type_id ?? defaultTypeId ?? match?.id ?? (named && isOwner ? "new" : "")),
       service_date: record?.service_date ?? todayISO(),
       odometer: record?.odometer?.toString() ?? "",
       performed_by: record?.performed_by ?? "diy",
@@ -44,7 +46,7 @@ export function ServiceForm({ vehicleId, record, onSaved, defaultTypeId, fixes, 
       notes: record?.notes ?? "",
       parts: record?.parts.map((p) => ({ name: p.name, brand: p.brand ?? "", part_number: p.part_number ?? "", quantity: String(p.quantity), unit_cost: centsToInput(p.unit_cost_cents) })) ?? [],
       complete_reminders: true,
-      new_type: "",
+      new_type: named && !defaultTypeId && !match ? named : "",
       fixes: fixes ? [String(fixes)] : [],
     },
   });

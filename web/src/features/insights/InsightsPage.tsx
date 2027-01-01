@@ -2,8 +2,9 @@ import { loadError } from "@/lib/loadError";
 import * as React from "react";
 import { HiddenNote } from "@/components/HiddenNote";
 import { useQuery } from "@tanstack/react-query";
-import { useSearchParams } from "react-router";
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { Link, useSearchParams } from "react-router";
+import { Button } from "@/components/ui/button";
+import { ChartColumn, ChevronDown, ChevronRight } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { get } from "@/lib/api";
 import { civilDate, distanceLabel, money, moneyAmount, vehicleTitle, volumeLabel } from "@/lib/format";
@@ -93,6 +94,14 @@ function YearInReview() {
   if (q.isLoading) return <Loading />;
   if (loadError(q) || !q.data) return <ErrorBox error={loadError(q)} />;
   const d = q.data;
+  if (d.report.vehicles.length === 0 && d.years.length <= 1 && spendParts(d.report.total).length === 0) {
+    return (
+      <EmptyState icon={<ChartColumn className="size-8" />} title="Nothing to review yet">
+        The year's spending, distance and fuel economy show here once something is logged.
+        <div><Button asChild className="mt-3"><Link to="/vehicles">Go to vehicles</Link></Button></div>
+      </EmptyState>
+    );
+  }
   const currency = d.report.units.currency;
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4">

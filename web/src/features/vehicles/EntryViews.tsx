@@ -26,7 +26,7 @@ export function EntryViews({ view, entries }: { view: ViewMode; entries: Entry[]
       <Card>
         <ul className="divide-y">
           {entries.map((e) => (
-            <li key={e.key} className="flex items-center gap-3 py-3">
+            <li key={e.key} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-3">
               <div className="min-w-0 flex-1 wrap-anywhere">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                   <span className="font-semibold">{e.title}</span>
@@ -39,7 +39,7 @@ export function EntryViews({ view, entries }: { view: ViewMode; entries: Entry[]
                 <div className="text-sm font-semibold tabular-nums sm:hidden">{e.cost}</div>
               </div>
               <span className="hidden w-28 shrink-0 text-right font-semibold tabular-nums sm:block">{e.cost}</span>
-              <div className="flex shrink-0 justify-end sm:w-32">{e.actions}</div>
+              <div className="flex shrink-0 justify-end max-sm:basis-full sm:min-w-56">{e.actions}</div>
             </li>
           ))}
         </ul>
@@ -61,7 +61,7 @@ export function EntryViews({ view, entries }: { view: ViewMode; entries: Entry[]
             </div>
             {e.body}
             {/* mt-auto keeps cost and actions level across cards in a row. */}
-            <div className="mt-auto flex items-center justify-between pt-2">
+            <div className="mt-auto flex flex-wrap items-center justify-between gap-x-2 pt-2">
               <span className="font-semibold tabular-nums">{e.cost}</span>
               {e.actions}
             </div>

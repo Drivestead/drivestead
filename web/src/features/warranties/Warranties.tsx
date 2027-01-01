@@ -6,7 +6,7 @@ import { useShown } from "@/lib/features";
 import { useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { Link } from "react-router";
-import { Pencil, Plus, ShieldCheck, ShieldPlus, Trash2 } from "lucide-react";
+import { Pencil, Plus, ShieldCheck, Trash2 } from "lucide-react";
 import { applyFieldErrors, del, post, put } from "@/lib/api";
 import { civilDate, distanceLabel, num } from "@/lib/format";
 import { warrantyBody } from "@/lib/payloads";
@@ -224,7 +224,7 @@ export function useRecordWarranties(vehicleId: number, link: RecordKey) {
       </span>
     )),
     button: (id: number) => shown && (
-      <Button variant="ghost" size="icon" aria-label="Add warranty" title="Add warranty" onClick={() => setAdding(id)}><ShieldPlus /></Button>
+      <Button variant="ghost" size="sm" aria-label="Add warranty" onClick={() => setAdding(id)}>Warranty</Button>
     ),
     dialog: (
       <Dialog open={adding !== null} onClose={() => setAdding(null)} title="Add warranty">

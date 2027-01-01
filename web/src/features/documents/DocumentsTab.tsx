@@ -44,7 +44,7 @@ export function DocumentsTab({ v }: { v: Vehicle }) {
   return (
     <div className="grid grid-cols-1 gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm text-muted-foreground">Registration, insurance card, inspection and other papers, with expiry reminders.</p>
+        <p className="text-sm text-muted-foreground">{list.data?.length === 0 && "Registration, insurance card, inspection and other papers, with expiry reminders."}</p>
         {isOwner && <Button onClick={() => setEditing({ doc: null })}><Plus /> Add document</Button>}
       </div>
       {!offlineSupported() && (

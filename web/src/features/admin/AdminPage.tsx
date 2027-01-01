@@ -1,3 +1,4 @@
+import { More } from "@/components/ui/menu";
 import { loadError } from "@/lib/loadError";
 import { APP_NAME } from "@/lib/brand";
 import { numberReader, parseNumber, UNREADABLE_WHOLE } from "@/lib/numbers";
@@ -121,9 +122,11 @@ function UsersTab() {
                   {vehicleAccessLabel(u.vehicle_access) && <>, {vehicleAccessLabel(u.vehicle_access)}</>}
                 </div>
               </div>
-              <div className="flex flex-wrap gap-1">
+              <div className="flex flex-wrap items-center gap-1">
+                <Button size="sm" variant="outline" onClick={() => setAccess(u)}>Vehicle access</Button>
+                <More name={`More for ${u.username}`}>
                 {isLastAdmin(u) ? (
-                  <span className="self-center px-2 text-xs text-muted-foreground" title="Make another account an admin first, so someone can still manage the app.">
+                  <span className="px-2 py-1 text-xs text-muted-foreground" title="Make another account an admin first, so someone can still manage the app.">
                     Only admin, role can't be removed
                   </span>
                 ) : (
@@ -143,7 +146,6 @@ function UsersTab() {
                     {u.disabled ? "Enable" : "Disable"}
                   </Button>
                 )}
-                <Button size="sm" variant="outline" onClick={() => setAccess(u)}>Vehicle access</Button>
                 <Button size="sm" variant="outline" onClick={() => setResetPw(u)}>Reset password</Button>
                 {u.mfa_method !== "none" && u.id !== me.id && (
                   <Button size="sm" variant="outline" onClick={() => confirm(`Remove two-factor from ${u.username}? They'll sign in with only a password until they set it up again.`) &&
@@ -152,11 +154,12 @@ function UsersTab() {
                   </Button>
                 )}
                 {u.id !== me.id && (
-                  <Button size="sm" variant="ghost" aria-label={`Delete ${u.username}`}
+                  <Button size="sm" variant="ghost"
                     onClick={() => confirm(`Delete ${u.username} and ALL of their vehicles and records? This cannot be undone.`) && act(() => del(`api/admin/users/${u.id}`))}>
-                    <Trash2 />
+                    <Trash2 /> Delete
                   </Button>
                 )}
+                </More>
               </div>
             </li>
           ))}
@@ -680,9 +683,9 @@ function SavedBackups({ st }: { st: BackupState }) {
       {st.backups.length === 0 ? (
         <p className="text-muted-foreground">No backups in the folder yet. Use <span className="font-medium">Back up now</span> or turn on the schedule below.</p>
       ) : (
-        <ul className="divide-y rounded-lg border">
+        <ul className="divide-y">
           {st.backups.map((e) => (
-            <li key={e.name} className="flex flex-wrap items-center justify-between gap-2 p-2">
+            <li key={e.name} className="flex flex-wrap items-center justify-between gap-2 py-2">
               <div className="grid min-w-0 gap-1">
                 <span className="font-medium" title={e.name}>{dateTime(e.created_at_unix)}</span>
                 <span className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
@@ -1121,9 +1124,9 @@ function CloudCopies({ uploadedAt }: { uploadedAt: number }) {
       {open && q.data && !q.isFetching && (q.data.length === 0 ? (
         <p className="text-muted-foreground">No backups in the bucket yet.</p>
       ) : (
-        <ul className="max-h-96 divide-y overflow-y-auto rounded-lg border">
+        <ul className="max-h-96 divide-y overflow-y-auto">
           {q.data.map((e) => (
-            <li key={e.name} className="flex flex-wrap items-center justify-between gap-2 p-2">
+            <li key={e.name} className="flex flex-wrap items-center justify-between gap-2 py-2">
               <div className="grid min-w-0 gap-1">
                 <span className="font-medium" title={e.name}>{dateTime(e.created_at_unix)}</span>
                 <span className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
