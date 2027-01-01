@@ -848,8 +848,8 @@ export function ReminderList({ reminders, showVehicle, view = "grid" }: { remind
           {groups.map((g) => {
             const projected = g.items.find((r) => !r.completed && (r.estimate || r.estimate_unavailable === "stale"));
             const list = g.items.map((r) => {
-              const card = <ReminderCard key={r.id} r={r} actions={actions(r)} />;
-              return r.completed || r.status !== "ok" ? card : <FoldedService key={r.id} r={r}>{card}</FoldedService>;
+              if (r.completed || r.status !== "ok") return <ReminderCard key={r.id} r={r} actions={actions(r)} />;
+              return <FoldedService key={r.id} r={r}><ReminderCard r={r} actions={actions(r)} bare /></FoldedService>;
             });
             return showVehicle ? (
               <VehicleBox key={g.vehicleId} name={g.name} vehicleId={g.vehicleId} vehicle={vehicles.data?.find((v) => v.id === g.vehicleId)} items={g.items} projected={projected}>

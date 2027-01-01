@@ -1072,6 +1072,8 @@ test("Mark done logs the service it was for", async () => {
 
   const due = page.getByText("E2E later service");
   await expect(due).toBeVisible();
+  // Not due yet, so it is one line until opened.
+  await due.click();
   await page.locator("details", { has: page.getByRole("heading", { name: /Privatecar/ }) }).getByRole("button", { name: "Mark done" }).click();
   await expect(dialog().getByText(/Saving this marks E2E later service on/)).toBeVisible();
   await expect(dialog().getByLabel("Service", { exact: true }).locator("option").nth(2)).toBeAttached();
