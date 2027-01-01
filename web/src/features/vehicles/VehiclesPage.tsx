@@ -2,7 +2,7 @@ import { loadError } from "@/lib/loadError";
 import * as React from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { Car, ChevronRight, Plus } from "lucide-react";
-import { useDashboard, useVehicles } from "@/lib/queries";
+import { useDashboard, useReminders, useVehicles } from "@/lib/queries";
 import { distanceLabel, economyLabel, num, vehicleTitle } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { Vehicle } from "@/lib/types";
@@ -13,6 +13,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { Badge, EmptyState, ErrorBox, Loading, PageHeader } from "@/components/ui/misc";
 import { useViewMode, ViewToggle } from "@/components/ui/view-toggle";
 import { Thumb } from "./Thumb";
+import { StatusBadge } from "@/features/reminders/status";
 import { VehicleForm } from "./VehicleForm";
 import { SharedBadge } from "./VehicleDetailPage";
 
@@ -23,21 +24,29 @@ function odometerText(v: Vehicle) {
 }
 
 function VehicleGrid({ vehicles }: { vehicles: Vehicle[] }) {
+  const reminders = useReminders();
+  /** The worst of what needs doing on a vehicle, if anything is due. */
+  const late = (id: number) => {
+    const open = (reminders.data ?? []).filter((r) => r.vehicle_id === id && !r.completed);
+    return open.find((r) => r.status === "overdue") ?? open.find((r) => r.status === "due");
+  };
   return (
     // auto-rows-fr makes every row as tall as the tallest one, so tiles stay the
     // same size when a long name or details line wraps.
     <div className="grid auto-rows-fr gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
       {vehicles.map((v) => {
         const faded = v.archived && "opacity-60";
+        const due = !v.archived && late(v.id);
         return (
           <Link key={v.id} to={`/vehicles/${v.id}`} className="flex rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring">
             <div className="group w-full">
               <div className="relative">
-                <Thumb v={v} className={cn("aspect-[16/9] rounded-lg", faded)} iconClassName="size-12" />
+                <Thumb v={v} className={cn("aspect-[12/5] rounded-lg sm:aspect-[2/1]", faded)} iconClassName="size-12" />
                 {/* Badges sit on the photo so they don't squeeze the name. They
                     are not faded with an archived tile, to stay readable. */}
                 <div className="absolute inset-x-2 top-2 flex flex-col items-end gap-1 [&>*]:ring-1 [&>*]:ring-border">
                   {v.archived && <Badge variant="secondary">Archived</Badge>}
+                  {due && <StatusBadge status={due.status} estimated={due.status_estimated} />}
                   <SharedBadge v={v} />
                 </div>
               </div>
