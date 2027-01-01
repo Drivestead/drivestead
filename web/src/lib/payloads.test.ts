@@ -9,7 +9,7 @@ import {
 const part = { name: "Filter", brand: "", part_number: "", quantity: "2", unit_cost: "1,100.25" };
 const service = {
   service_date: "2026-01-01", odometer: "16,300", performed_by: "diy" as const, shop_name: "", cost: "1,234.50",
-  notes: "", parts: [part], complete_reminders: true,
+  notes: "", parts: [part], complete_reminders: true, kind: "maintenance" as const,
 };
 const expense = { expense_date: "2026-01-01", amount: "1,200", odometer: "16,300", vendor: "", notes: "", repeat: "", end_date: "" };
 const upgrade = {
@@ -44,6 +44,8 @@ describe("form payloads", () => {
     const bad = serviceBody({ ...service, cost: "12..0", odometer: "x", parts: [{ ...part, unit_cost: "?" }] }, 7);
     expect(Object.keys(bad.errors).sort()).toEqual(["cost", "odometer", "parts.0.unit_cost"]);
     expect(serviceBody({ ...service, cost: "", odometer: "", parts: [] }, 7).body).toMatchObject({ cost_cents: 0, odometer: null });
+    expect(r.body.repair).toBe(false);
+    expect(serviceBody({ ...service, kind: "repair" }, 7).body.repair).toBe(true);
   });
   it("expense and repeating expense", () => {
     expect(expenseBody(expense, 3, false).body).toMatchObject({ amount_cents: 120000, odometer: 16300 });

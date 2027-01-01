@@ -40,7 +40,7 @@ type timelineNote struct {
 
 type timelineEntry struct {
 	Type       string         `json:"type"`
-	Kind       string         `json:"kind"` // what happened, where a type has several: installed, removed, noticed, fixed, a tire change
+	Kind       string         `json:"kind"` // what happened, where a type has several: installed, removed, noticed, fixed, a tire change, repair
 	ID         int64          `json:"id"`   // of the record; 0 for a tire change
 	Date       string         `json:"date"`
 	Odometer   *int64         `json:"odometer"`
@@ -318,8 +318,12 @@ func (s *Server) timeline(ctx context.Context, u store.User, acc vehicleAccess, 
 			if detail == "" && x.PerformedBy == "diy" {
 				detail = "DIY"
 			}
+			kind := ""
+			if x.IsRepair == 1 {
+				kind = "repair"
+			}
 			cents := x.CostCents
-			add(timelineEntry{Type: "service", ID: x.ID, Date: x.ServiceDate, Odometer: x.Odometer, Title: x.TypeName,
+			add(timelineEntry{Type: "service", Kind: kind, ID: x.ID, Date: x.ServiceDate, Odometer: x.Odometer, Title: x.TypeName,
 				Detail: detail, CostCents: &cents, Notes: notes[x.ID]})
 		}
 	}

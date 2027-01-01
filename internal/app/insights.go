@@ -233,10 +233,11 @@ type repairDTO struct {
 	Date        string `json:"date"`
 	Title       string `json:"title"`
 	CostCents   int64  `json:"cost_cents"`
+	Repair      bool   `json:"repair"`
 }
 
 var yearMetrics = []string{
-	report.MDistance, report.MTotalSpend, report.MFuelSpend, report.MServiceSpend, report.MUpgradeSpend, report.MOtherSpend,
+	report.MDistance, report.MTotalSpend, report.MFuelSpend, report.MServiceSpend, report.MMaintenanceSpend, report.MRepairSpend, report.MUpgradeSpend, report.MOtherSpend,
 	report.MCostPerDistance, report.MFillUps, report.MServiceCount, report.MEconomy, report.MBestEconomy, report.MWorstEconomy,
 }
 
@@ -305,7 +306,7 @@ func (s *Server) handleYearReview(w http.ResponseWriter, r *http.Request) {
 		}
 		addYear(sv.ServiceDate)
 		if sv.CostCents > 0 && strings.HasPrefix(sv.ServiceDate, strconv.Itoa(year)+"-") {
-			repairs = append(repairs, repairDTO{VehicleID: sv.VehicleID, VehicleName: name, Date: sv.ServiceDate, Title: sv.TypeName, CostCents: sv.CostCents})
+			repairs = append(repairs, repairDTO{VehicleID: sv.VehicleID, VehicleName: name, Date: sv.ServiceDate, Title: sv.TypeName, CostCents: sv.CostCents, Repair: sv.IsRepair == 1})
 		}
 	}
 	slices.SortStableFunc(repairs, func(a, b repairDTO) int { return cmp.Compare(b.CostCents, a.CostCents) })

@@ -303,7 +303,7 @@ func (q *Queries) ListAccessibleServiceParts(ctx context.Context, userID int64) 
 }
 
 const listAccessibleServiceRecords = `-- name: ListAccessibleServiceRecords :many
-SELECT service_records.id, service_records.user_id, service_records.vehicle_id, service_records.service_type_id, service_records.service_date, service_records.odometer, service_records.performed_by, service_records.shop_name, service_records.cost_cents, service_records.notes, service_records.created_at, service_records.updated_at, service_records.created_by, service_types.name AS type_name
+SELECT service_records.id, service_records.user_id, service_records.vehicle_id, service_records.service_type_id, service_records.service_date, service_records.odometer, service_records.performed_by, service_records.shop_name, service_records.cost_cents, service_records.notes, service_records.created_at, service_records.updated_at, service_records.created_by, service_records.is_repair, service_types.name AS type_name
 FROM service_records JOIN service_types ON service_types.id = service_records.service_type_id
 WHERE service_records.vehicle_id IN (SELECT vehicle_id FROM vehicle_access WHERE vehicle_access.user_id = ?)
 ORDER BY service_records.vehicle_id, service_records.service_date
@@ -323,6 +323,7 @@ type ListAccessibleServiceRecordsRow struct {
 	CreatedAt     int64
 	UpdatedAt     int64
 	CreatedBy     *int64
+	IsRepair      int64
 	TypeName      string
 }
 
@@ -349,6 +350,7 @@ func (q *Queries) ListAccessibleServiceRecords(ctx context.Context, userID int64
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.CreatedBy,
+			&i.IsRepair,
 			&i.TypeName,
 		); err != nil {
 			return nil, err

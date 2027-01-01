@@ -45,6 +45,7 @@ type Service struct {
 	Date      string
 	Odometer  *int64
 	CostCents int64
+	Repair    bool
 }
 
 // Upgrade is an installed (or since removed) upgrade with a cost.
@@ -304,7 +305,8 @@ type totals struct {
 	costEstimated                 bool
 	fills, services               int
 	days                          map[string]bool
-	fuel, service, upgrade, other int64
+	fuel, service, upgrade, other int64 // service includes repairs
+	repairs                       int64
 	category                      map[int64]int64
 	best, worst                   *float64
 	attention                     int
@@ -351,6 +353,9 @@ func (c *computer) sums(ids []int64, p Period) totals {
 			if in {
 				t.services++
 				t.service += s.CostCents
+				if s.Repair {
+					t.repairs += s.CostCents
+				}
 				other += s.CostCents
 			}
 		}
@@ -470,6 +475,10 @@ func (c *computer) values(metrics []Metric, t totals, snapshot bool) map[string]
 			}
 		case MServiceSpend:
 			v = money(t.service)
+		case MMaintenanceSpend:
+			v = money(t.service - t.repairs)
+		case MRepairSpend:
+			v = money(t.repairs)
 		case MServiceCount:
 			v = f(float64(t.services))
 		case MUpgradeSpend:

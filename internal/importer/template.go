@@ -114,6 +114,7 @@ var Sheets = []Sheet{
 		text("cost", "Cost", helpMoney, "89.95"),
 		text("parts", "Parts", "Parts separated by semicolons, each like 2x Name (Brand) #PartNumber.", "Oil filter (Acme) #OF-1"),
 		text("notes", "Notes", helpNotes, ""),
+		text("repair", "Repair", helpYesNo+"no, which is maintenance.", "no"),
 	}},
 	{KindUpgrade, "upgrades.csv", "Upgrades", "Upgrades and modifications.", []Field{
 		vehicleColumn,

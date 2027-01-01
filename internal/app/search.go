@@ -162,8 +162,12 @@ func (s *Server) search(r *http.Request, q *searcher) error {
 		return err
 	}
 	for _, x := range services {
+		repair := ""
+		if x.IsRepair == 1 {
+			repair = "repair"
+		}
 		q.add(searchResult{Type: "service", ID: x.ID, VehicleID: x.VehicleID, Title: x.TypeName, Date: x.ServiceDate},
-			append(partText[x.ID], sp(x.ShopName), sp(x.Notes))...)
+			append(partText[x.ID], sp(x.ShopName), sp(x.Notes), repair)...)
 	}
 
 	upgrades, err := s.db.R.ListAccessibleUpgrades(ctx, userID)

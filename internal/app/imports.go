@@ -700,7 +700,7 @@ func (s *Server) insertImport(ctx context.Context, q *store.Queries, userID, bat
 			}
 			sr, err := q.CreateServiceRecord(ctx, store.CreateServiceRecordParams{
 				UserID: userID, VehicleID: vid, ServiceTypeID: tid, ServiceDate: rec.Date, Odometer: rec.Odometer,
-				PerformedBy: req.PerformedBy, CostCents: rec.CostCents, Notes: rec.Notes, CreatedBy: &userID, Now: now,
+				PerformedBy: req.PerformedBy, CostCents: rec.CostCents, Notes: rec.Notes, IsRepair: b2i(rec.Kind == importer.KindRepair), CreatedBy: &userID, Now: now,
 			})
 			if err != nil {
 				return err

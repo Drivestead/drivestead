@@ -586,6 +586,7 @@ test("issues: note one with a photo, and close it with a service", async () => {
   await page.getByRole("button", { name: "Mark fixed: E2E squeak" }).click();
   await dialog().getByRole("button", { name: "Log it now" }).click();
   await expect(dialog().getByLabel("E2E squeak")).toBeChecked();
+  await expect(dialog().getByRole("radio", { name: "Repair" })).toBeChecked();
   await expect(dialog().getByLabel("Service", { exact: true }).locator("option").nth(2)).toBeAttached();
   await dialog().getByLabel("Service", { exact: true }).selectOption({ label: "Brake pads" });
   await dialog().getByRole("button", { name: "Log service" }).click();
@@ -594,6 +595,38 @@ test("issues: note one with a photo, and close it with a service", async () => {
   await expect(page.getByRole("link", { name: "Brake pads" })).toBeVisible();
   await page.goto("/");
   await expect(page.getByRole("link", { name: /E2E squeak/ })).toHaveCount(0);
+});
+
+test("repairs: marked in the service history, and filtered", async () => {
+  await openVehicle("Service");
+  const show = page.getByRole("group", { name: "Show" }), edit = page.getByRole("button", { name: "Edit service" });
+  await expect(show).toBeVisible(); // the issue's repair, and the maintenance from before
+  const all = await edit.count();
+  await show.getByRole("button", { name: "Repairs" }).click();
+  await expect(edit).toHaveCount(1);
+  await expect(page.getByText("Repair", { exact: true })).toBeVisible();
+  await show.getByRole("button", { name: "Maintenance" }).click();
+  await expect(edit).toHaveCount(all - 1);
+  await expect(page.getByText("Repair", { exact: true })).toHaveCount(0);
+  await show.getByRole("button", { name: "All" }).click();
+
+  // New records start as maintenance; an existing one can be changed.
+  await page.getByRole("button", { name: "Log service" }).click();
+  await expect(dialog().getByRole("radio", { name: "Maintenance" })).toBeChecked();
+  await page.keyboard.press("Escape");
+  await expect(dialog()).toBeHidden();
+  const change = async (from, to) => {
+    await show.getByRole("button", { name: from }).click();
+    await edit.first().click();
+    await dialog().getByText(to, { exact: true }).click();
+    await dialog().getByRole("button", { name: "Save service" }).click();
+    await expect(dialog()).toBeHidden();
+  };
+  await change("Maintenance", "Repair");
+  await show.getByRole("button", { name: "Repairs" }).click();
+  await expect(edit).toHaveCount(2);
+  await change("Repairs", "Maintenance");
+  await expect(edit).toHaveCount(1);
 });
 
 test("the timeline has every kind of record, and can be filtered", async () => {

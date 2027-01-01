@@ -1111,6 +1111,7 @@ components:
         cost_cents: { type: integer }
         notes: { type: [string, "null"] }
         parts: { type: array, items: { $ref: "#/components/schemas/Part" } }
+        repair: { type: boolean, description: "A repair, something that broke, rather than maintenance" }
     ServiceInput:
       type: object
       required: [service_type_id, service_date, performed_by]
@@ -1123,6 +1124,7 @@ components:
         cost_cents: { type: integer }
         notes: { type: [string, "null"] }
         parts: { type: array, items: { $ref: "#/components/schemas/Part" } }
+        repair: { type: boolean, description: "A repair rather than maintenance. Left out, a new record is maintenance and a changed one keeps what it was" }
         complete_reminders: { type: boolean, description: Complete open scheduled services of this type on the vehicle }
         fixes_issue_ids: { type: array, items: { type: integer }, description: When adding, open issues on this vehicle to close with this record }
     Upgrade:

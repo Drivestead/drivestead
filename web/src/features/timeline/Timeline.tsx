@@ -7,6 +7,7 @@ import { money, vehicleTitle } from "@/lib/format";
 import { useFuelDefaults, useVehicles } from "@/lib/queries";
 import { useShown } from "@/lib/features";
 import { cn } from "@/lib/utils";
+import { Chip } from "@/components/ui/chip";
 import { useUser } from "@/features/auth/auth";
 import { HiddenNote } from "@/components/HiddenNote";
 import { Button } from "@/components/ui/button";
@@ -151,14 +152,6 @@ function Entries({ vehicleId, chosen, onChoose }: { vehicleId: number; chosen: T
         </div>
       )}
     </>
-  );
-}
-
-function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
-  return (
-    <button type="button" aria-pressed={on} onClick={onClick}
-      className={cn("min-h-11 rounded-full border px-4 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-        on ? "border-primary bg-primary text-primary-foreground" : "border-input hover:bg-accent")}>{children}</button>
   );
 }
 

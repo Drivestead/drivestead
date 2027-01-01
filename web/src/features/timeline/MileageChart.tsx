@@ -15,7 +15,7 @@ const MARK: Record<Mark, { icon: typeof Wrench; fill: string; ink: string }> = {
 };
 const ORDER = Object.keys(MARK) as Mark[];
 
-const MARGIN = { top: 16, right: 16, bottom: 0, left: 0 }, AXIS = { width: 44, height: 28 };
+const MARGIN = { top: 16, right: 16, bottom: 0, left: 0 }, AXIS = 28; // its height
 const R = 12; // of a marker
 const APART = 2 * R + 3;
 const tick = { fill: "var(--muted-foreground)", fontSize: 12 };
@@ -37,7 +37,8 @@ export function MileageChart({ chart, units, currency, onPick }: {
   const from = Math.min(...days), to = Math.max(...days);
   const ys = mileageTicks(line[0].odometer, line[line.length - 1].odometer);
   const low = ys[0], high = ys[ys.length - 1];
-  const w = size.width - MARGIN.left - MARGIN.right - AXIS.width, h = size.height - MARGIN.top - MARGIN.bottom - AXIS.height;
+  const axis = high >= 1_000_000 ? 66 : 50; // room for 1,250k
+  const w = size.width - MARGIN.left - MARGIN.right - axis, h = size.height - MARGIN.top - MARGIN.bottom - AXIS;
   const xs = dateTicks(from, to, Math.max(2, Math.floor(w / 62)));
   const groups = w <= 0 ? [] : groupMarkers(chart.markers.map((m): Point => {
     const day = dayOf(m.date), odo = mileageOn(line, day);
@@ -66,9 +67,9 @@ export function MileageChart({ chart, units, currency, onPick }: {
         <ResponsiveContainer width="100%" height="100%" onResize={(width, height) => setSize({ width, height })}>
           <LineChart data={line} margin={MARGIN} accessibilityLayer={false}>
             <CartesianGrid vertical={false} stroke="var(--border)" />
-            <XAxis dataKey="day" type="number" domain={[from, to]} ticks={xs.map((t) => t.day)} interval={0} height={AXIS.height} tickMargin={6}
+            <XAxis dataKey="day" type="number" domain={[from, to]} ticks={xs.map((t) => t.day)} interval={0} height={AXIS} tickMargin={6}
               tickFormatter={(d: number) => xs.find((t) => t.day === d)?.label ?? ""} tickLine={false} axisLine={false} tick={tick} />
-            <YAxis domain={[low, high]} ticks={ys} interval={0} width={AXIS.width} tickLine={false} axisLine={false} tick={tick}
+            <YAxis tickMargin={8} domain={[low, high]} ticks={ys} interval={0} width={axis} tickLine={false} axisLine={false} tick={tick}
               tickFormatter={(n: number) => (high >= 10_000 && n ? `${num(n / 1000, n % 1000 ? 1 : 0)}k` : num(n))} />
             <Line type="linear" dataKey="odometer" stroke="var(--muted-foreground)" strokeWidth={2} dot={false} activeDot={false} isAnimationActive={false} />
             {groups.map((g, i) => {
@@ -87,7 +88,7 @@ export function MileageChart({ chart, units, currency, onPick }: {
         </ResponsiveContainer>
         {shown && at && (
           <div aria-hidden className={cn("pointer-events-none absolute z-10 w-64 max-w-full rounded-md border bg-card p-2.5 text-sm shadow-md", at.y > h / 2 ? "-translate-y-full" : "")}
-            style={{ left: Math.max(0, Math.min(size.width - 256, MARGIN.left + AXIS.width + at.x - 128)), top: MARGIN.top + at.y + (at.y > h / 2 ? -R - 8 : R + 8) }}>
+            style={{ left: Math.max(0, Math.min(size.width - 256, MARGIN.left + axis + at.x - 128)), top: MARGIN.top + at.y + (at.y > h / 2 ? -R - 8 : R + 8) }}>
             <ul className="grid gap-1.5">
               {shown.slice(0, 4).map((m) => (
                 <li key={m.index}>

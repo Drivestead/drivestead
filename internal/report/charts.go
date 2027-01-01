@@ -24,17 +24,19 @@ type Point struct {
 const trendLength = 6
 
 var spendParts = []struct{ key, label string }{
-	{MFuelSpend, "Fuel"}, {MServiceSpend, "Service"}, {MUpgradeSpend, "Upgrades"}, {MOtherSpend, "Other expenses"},
+	{MFuelSpend, "Fuel"}, {MMaintenanceSpend, "Maintenance"}, {MRepairSpend, "Repairs"}, {MUpgradeSpend, "Upgrades"}, {MOtherSpend, "Other expenses"},
 }
 
 // breakdown splits the spending: all of it when the report shows total spend,
 // otherwise the kinds of spend it shows, when there are at least two.
+// Service spend counts as its two parts, maintenance and repairs.
 func (c *computer) breakdown(metrics []string, t totals) []Part {
 	all := contains(metrics, MTotalSpend)
-	cents := []int64{t.fuel, t.service, t.upgrade, t.other}
+	cents := []int64{t.fuel, t.service - t.repairs, t.repairs, t.upgrade, t.other}
+	services := contains(metrics, MServiceSpend)
 	var out []Part
 	for i, p := range spendParts {
-		if (all || contains(metrics, p.key)) && cents[i] > 0 {
+		if (all || contains(metrics, p.key) || services && (p.key == MMaintenanceSpend || p.key == MRepairSpend)) && cents[i] > 0 {
 			out = append(out, Part{Label: p.label, Value: *money(cents[i])})
 		}
 	}
