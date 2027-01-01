@@ -1,10 +1,11 @@
 import * as React from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { BellRing } from "lucide-react";
 import { put } from "@/lib/api";
 import { APP_NAME } from "@/lib/brand";
 import { dateTime } from "@/lib/format";
 import { useUpdates, type Updates } from "@/lib/updates";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { TitledBox } from "@/components/ui/titled-box";
 import { Checkbox } from "@/components/ui/input";
 import { ErrorBox, Loading } from "@/components/ui/misc";
 
@@ -26,9 +27,8 @@ export function UpdatesCard() {
     }
   };
   return (
-    <Card>
-      <CardHeader><CardTitle>New versions</CardTitle></CardHeader>
-      <CardContent className="grid gap-3 text-sm">
+    <TitledBox title="New versions" hint="Hear about a new release" icon={BellRing} className="lg:col-span-full">
+      <div className="grid gap-3 text-sm">
         {q.isLoading && <Loading />}
         <ErrorBox error={err ?? q.error} />
         {u && (
@@ -44,8 +44,8 @@ export function UpdatesCard() {
             </p>
           </>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </TitledBox>
   );
 }
 

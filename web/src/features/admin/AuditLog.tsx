@@ -1,10 +1,10 @@
 import * as React from "react";
 import { keepPreviousData, useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Download } from "lucide-react";
+import { CalendarClock, Download, ScrollText } from "lucide-react";
 import { apiUrl, ensureStepUp, get, put } from "@/lib/api";
 import { clockTime, date } from "@/lib/format";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { TitledBox } from "@/components/ui/titled-box";
 import { useConfirm } from "@/components/ui/dialog";
 import { Input, Select } from "@/components/ui/input";
 import { Badge, ErrorBox, Field, Loading, Notice } from "@/components/ui/misc";
@@ -63,55 +63,59 @@ export function AuditTab() {
   const tone = (ev: string) => (/fail|lock|denied|reject/.test(ev) ? "destructive" : ev.endsWith(".delete") ? "warning" : "secondary");
 
   return (
-    <div className="space-y-4">
-      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-[repeat(4,minmax(0,1fr))_auto]">
-        <Select value={category} onChange={(e) => setCategory(e.target.value)} aria-label="Kind of event">
-          <option value="security">Admin and security</option>
-          <option value="activity">Everyday activity</option>
-          <option value="all">All events</option>
-        </Select>
-        <Select value={user} onChange={(e) => setUser(e.target.value)} aria-label="User">
-          <option value="">All users</option>
-          {choices.data?.users.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
-        </Select>
-        <Select value={vehicle} onChange={(e) => setVehicle(e.target.value)} aria-label="Vehicle">
-          <option value="">All vehicles</option>
-          {choices.data?.vehicles.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
-        </Select>
-        <Input placeholder="Search text" value={text} onChange={(e) => setText(e.target.value)} aria-label="Search audit log" />
-        <Button variant="outline" onClick={download}><Download /> Export CSV</Button>
-      </div>
-      {exportError ? <ErrorBox error={exportError} /> : null}
-      {events.error ? <ErrorBox error={events.error} /> : events.isLoading ? <Loading /> : (
-        <>
-          <div className="relative overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="border-b border-foreground/60 text-left text-sm text-muted-foreground">
-                <tr><th className="p-2">Time</th><th className="p-2">Event</th><th className="p-2">User</th><th className="hidden p-2 md:table-cell">IP</th><th className="hidden p-2 md:table-cell">Detail</th></tr>
-              </thead>
-              <tbody className="divide-y">
-                {list.map((e) => (
-                  <tr key={e.id} className="align-top">
-                    <td className="p-2 whitespace-nowrap">{date(e.created_at)}<span className="max-md:hidden">,</span> <span className="max-md:block">{clockTime(e.created_at * 1000)}</span></td>
-                    <td className="p-2">
-                      <Badge variant={tone(e.event)}>{e.event}</Badge>
-                      {/* On a phone the detail sits under the event. */}
-                      {e.detail ? <div className="mt-1 break-words text-xs text-muted-foreground md:hidden">{e.detail}</div> : null}
-                    </td>
-                    <td className="p-2">{e.username ?? e.username_attempted ?? "—"}</td>
-                    <td className="hidden p-2 font-mono text-xs md:table-cell">{e.ip ?? "—"}</td>
-                    <td className="hidden break-words p-2 text-muted-foreground md:table-cell">{e.detail ?? ""}</td>
-                  </tr>
-                ))}
-                {list.length === 0 && <tr><td colSpan={5} className="p-4 text-center text-muted-foreground">No matching events.</td></tr>}
-              </tbody>
-            </table>
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
+      <TitledBox title="Events" hint="Who did what, and when" icon={ScrollText}
+        aside={<Button variant="outline" size="sm" onClick={download}><Download /> Export CSV</Button>}>
+        <div className="space-y-4">
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+            <Select value={category} onChange={(e) => setCategory(e.target.value)} aria-label="Kind of event">
+              <option value="security">Admin and security</option>
+              <option value="activity">Everyday activity</option>
+              <option value="all">All events</option>
+            </Select>
+            <Select value={user} onChange={(e) => setUser(e.target.value)} aria-label="User">
+              <option value="">All users</option>
+              {choices.data?.users.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
+            </Select>
+            <Select value={vehicle} onChange={(e) => setVehicle(e.target.value)} aria-label="Vehicle">
+              <option value="">All vehicles</option>
+              {choices.data?.vehicles.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
+            </Select>
+            <Input placeholder="Search text" value={text} onChange={(e) => setText(e.target.value)} aria-label="Search audit log" />
           </div>
-          {events.hasNextPage && (
-            <Button variant="outline" disabled={events.isFetchingNextPage} onClick={() => void events.fetchNextPage()}>Show older events</Button>
+          {exportError ? <ErrorBox error={exportError} /> : null}
+          {events.error ? <ErrorBox error={events.error} /> : events.isLoading ? <Loading /> : (
+            <>
+              <div className="relative overflow-x-auto" role="region" aria-label="Events" tabIndex={0}>
+                <table className="w-full text-sm">
+                  <thead className="border-b border-foreground/60 text-left text-sm text-muted-foreground">
+                    <tr><th className="p-2">Time</th><th className="p-2">Event</th><th className="p-2">User</th><th className="hidden p-2 md:table-cell">IP</th><th className="hidden p-2 md:table-cell">Detail</th></tr>
+                  </thead>
+                  <tbody className="divide-y">
+                    {list.map((e) => (
+                      <tr key={e.id} className="align-top">
+                        <td className="p-2 whitespace-nowrap">{date(e.created_at)}<span className="max-md:hidden">,</span> <span className="max-md:block">{clockTime(e.created_at * 1000)}</span></td>
+                        <td className="p-2">
+                          <Badge variant={tone(e.event)}>{e.event}</Badge>
+                          {/* On a phone the detail sits under the event. */}
+                          {e.detail ? <div className="mt-1 break-words text-xs text-muted-foreground md:hidden">{e.detail}</div> : null}
+                        </td>
+                        <td className="p-2">{e.username ?? e.username_attempted ?? "—"}</td>
+                        <td className="hidden p-2 font-mono text-xs md:table-cell">{e.ip ?? "—"}</td>
+                        <td className="hidden break-words p-2 text-muted-foreground md:table-cell">{e.detail ?? ""}</td>
+                      </tr>
+                    ))}
+                    {list.length === 0 && <tr><td colSpan={5} className="p-4 text-center text-muted-foreground">No matching events.</td></tr>}
+                  </tbody>
+                </table>
+              </div>
+              {events.hasNextPage && (
+                <Button variant="outline" disabled={events.isFetchingNextPage} onClick={() => void events.fetchNextPage()}>Show older events</Button>
+              )}
+            </>
           )}
-        </>
-      )}
+        </div>
+      </TitledBox>
       <AuditSettings />
     </div>
   );
@@ -146,9 +150,8 @@ function AuditSettingsForm({ saved }: { saved: Settings }) {
   };
 
   return (
-    <Card>
-      <CardHeader><CardTitle>How long the log is kept</CardTitle></CardHeader>
-      <CardContent className="space-y-3">
+    <TitledBox title="How long the log is kept" hint="Older entries are removed by themselves" icon={CalendarClock}>
+      <div className="space-y-3">
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Keep entries for" htmlFor="audit-days">
             <Select id="audit-days" value={days} onChange={(e) => setDays(Number(e.target.value))}>
@@ -170,7 +173,7 @@ function AuditSettingsForm({ saved }: { saved: Settings }) {
         )}
         {error ? <ErrorBox error={error} /> : null}
         <Button disabled={busy || (days === saved.retention_days && max === saved.max_entries)} onClick={() => void save()}>Save</Button>
-      </CardContent>
-    </Card>
+      </div>
+    </TitledBox>
   );
 }

@@ -91,7 +91,7 @@ func (q *Queries) CreateIdentity(ctx context.Context, arg CreateIdentityParams) 
 const createUser = `-- name: CreateUser :one
 INSERT INTO users (username, email, password_hash, role, created_at, updated_at)
 VALUES (?1, ?2, ?3, ?4, ?5, ?5)
-RETURNING id, username, email, email_verified_at, password_hash, role, mfa_method, totp_secret_enc, distance_unit, volume_unit, economy_unit, currency, timezone, fuel_tracking, reminder_lead_distance, reminder_lead_days, reminder_overdue_distance, reminder_overdue_days, notify_email, disabled_at, created_at, updated_at, default_vehicle_id, hide_archived, economy_alert, economy_alert_pct, economy_alert_email, economy_alert_push, home_vehicles
+RETURNING id, username, email, email_verified_at, password_hash, role, mfa_method, totp_secret_enc, distance_unit, volume_unit, economy_unit, currency, timezone, fuel_tracking, reminder_lead_distance, reminder_lead_days, reminder_overdue_distance, reminder_overdue_days, notify_email, disabled_at, created_at, updated_at, default_vehicle_id, hide_archived, economy_alert, economy_alert_pct, economy_alert_email, economy_alert_push, home_vehicles, accent
 `
 
 type CreateUserParams struct {
@@ -141,6 +141,7 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		&i.EconomyAlertEmail,
 		&i.EconomyAlertPush,
 		&i.HomeVehicles,
+		&i.Accent,
 	)
 	return i, err
 }
@@ -235,7 +236,7 @@ func (q *Queries) GetIdentity(ctx context.Context, arg GetIdentityParams) (UserI
 }
 
 const getUserByEmail = `-- name: GetUserByEmail :one
-SELECT id, username, email, email_verified_at, password_hash, role, mfa_method, totp_secret_enc, distance_unit, volume_unit, economy_unit, currency, timezone, fuel_tracking, reminder_lead_distance, reminder_lead_days, reminder_overdue_distance, reminder_overdue_days, notify_email, disabled_at, created_at, updated_at, default_vehicle_id, hide_archived, economy_alert, economy_alert_pct, economy_alert_email, economy_alert_push, home_vehicles FROM users WHERE email = ?
+SELECT id, username, email, email_verified_at, password_hash, role, mfa_method, totp_secret_enc, distance_unit, volume_unit, economy_unit, currency, timezone, fuel_tracking, reminder_lead_distance, reminder_lead_days, reminder_overdue_distance, reminder_overdue_days, notify_email, disabled_at, created_at, updated_at, default_vehicle_id, hide_archived, economy_alert, economy_alert_pct, economy_alert_email, economy_alert_push, home_vehicles, accent FROM users WHERE email = ?
 `
 
 func (q *Queries) GetUserByEmail(ctx context.Context, email *string) (User, error) {
@@ -271,12 +272,13 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email *string) (User, erro
 		&i.EconomyAlertEmail,
 		&i.EconomyAlertPush,
 		&i.HomeVehicles,
+		&i.Accent,
 	)
 	return i, err
 }
 
 const getUserByID = `-- name: GetUserByID :one
-SELECT id, username, email, email_verified_at, password_hash, role, mfa_method, totp_secret_enc, distance_unit, volume_unit, economy_unit, currency, timezone, fuel_tracking, reminder_lead_distance, reminder_lead_days, reminder_overdue_distance, reminder_overdue_days, notify_email, disabled_at, created_at, updated_at, default_vehicle_id, hide_archived, economy_alert, economy_alert_pct, economy_alert_email, economy_alert_push, home_vehicles FROM users WHERE id = ?
+SELECT id, username, email, email_verified_at, password_hash, role, mfa_method, totp_secret_enc, distance_unit, volume_unit, economy_unit, currency, timezone, fuel_tracking, reminder_lead_distance, reminder_lead_days, reminder_overdue_distance, reminder_overdue_days, notify_email, disabled_at, created_at, updated_at, default_vehicle_id, hide_archived, economy_alert, economy_alert_pct, economy_alert_email, economy_alert_push, home_vehicles, accent FROM users WHERE id = ?
 `
 
 func (q *Queries) GetUserByID(ctx context.Context, id int64) (User, error) {
@@ -312,12 +314,13 @@ func (q *Queries) GetUserByID(ctx context.Context, id int64) (User, error) {
 		&i.EconomyAlertEmail,
 		&i.EconomyAlertPush,
 		&i.HomeVehicles,
+		&i.Accent,
 	)
 	return i, err
 }
 
 const getUserByUsername = `-- name: GetUserByUsername :one
-SELECT id, username, email, email_verified_at, password_hash, role, mfa_method, totp_secret_enc, distance_unit, volume_unit, economy_unit, currency, timezone, fuel_tracking, reminder_lead_distance, reminder_lead_days, reminder_overdue_distance, reminder_overdue_days, notify_email, disabled_at, created_at, updated_at, default_vehicle_id, hide_archived, economy_alert, economy_alert_pct, economy_alert_email, economy_alert_push, home_vehicles FROM users WHERE username = ?
+SELECT id, username, email, email_verified_at, password_hash, role, mfa_method, totp_secret_enc, distance_unit, volume_unit, economy_unit, currency, timezone, fuel_tracking, reminder_lead_distance, reminder_lead_days, reminder_overdue_distance, reminder_overdue_days, notify_email, disabled_at, created_at, updated_at, default_vehicle_id, hide_archived, economy_alert, economy_alert_pct, economy_alert_email, economy_alert_push, home_vehicles, accent FROM users WHERE username = ?
 `
 
 func (q *Queries) GetUserByUsername(ctx context.Context, username string) (User, error) {
@@ -353,6 +356,7 @@ func (q *Queries) GetUserByUsername(ctx context.Context, username string) (User,
 		&i.EconomyAlertEmail,
 		&i.EconomyAlertPush,
 		&i.HomeVehicles,
+		&i.Accent,
 	)
 	return i, err
 }
@@ -646,7 +650,7 @@ func (q *Queries) ListUserIdentities(ctx context.Context, userID int64) ([]UserI
 }
 
 const listUsers = `-- name: ListUsers :many
-SELECT id, username, email, email_verified_at, password_hash, role, mfa_method, totp_secret_enc, distance_unit, volume_unit, economy_unit, currency, timezone, fuel_tracking, reminder_lead_distance, reminder_lead_days, reminder_overdue_distance, reminder_overdue_days, notify_email, disabled_at, created_at, updated_at, default_vehicle_id, hide_archived, economy_alert, economy_alert_pct, economy_alert_email, economy_alert_push, home_vehicles FROM users ORDER BY username
+SELECT id, username, email, email_verified_at, password_hash, role, mfa_method, totp_secret_enc, distance_unit, volume_unit, economy_unit, currency, timezone, fuel_tracking, reminder_lead_distance, reminder_lead_days, reminder_overdue_distance, reminder_overdue_days, notify_email, disabled_at, created_at, updated_at, default_vehicle_id, hide_archived, economy_alert, economy_alert_pct, economy_alert_email, economy_alert_push, home_vehicles, accent FROM users ORDER BY username
 `
 
 func (q *Queries) ListUsers(ctx context.Context) ([]User, error) {
@@ -688,6 +692,7 @@ func (q *Queries) ListUsers(ctx context.Context) ([]User, error) {
 			&i.EconomyAlertEmail,
 			&i.EconomyAlertPush,
 			&i.HomeVehicles,
+			&i.Accent,
 		); err != nil {
 			return nil, err
 		}
@@ -917,9 +922,10 @@ UPDATE users SET
   notify_email = ?11,
   hide_archived = ?12,
   home_vehicles = ?13,
-  updated_at = ?14
-WHERE id = ?15
-RETURNING id, username, email, email_verified_at, password_hash, role, mfa_method, totp_secret_enc, distance_unit, volume_unit, economy_unit, currency, timezone, fuel_tracking, reminder_lead_distance, reminder_lead_days, reminder_overdue_distance, reminder_overdue_days, notify_email, disabled_at, created_at, updated_at, default_vehicle_id, hide_archived, economy_alert, economy_alert_pct, economy_alert_email, economy_alert_push, home_vehicles
+  accent = ?14,
+  updated_at = ?15
+WHERE id = ?16
+RETURNING id, username, email, email_verified_at, password_hash, role, mfa_method, totp_secret_enc, distance_unit, volume_unit, economy_unit, currency, timezone, fuel_tracking, reminder_lead_distance, reminder_lead_days, reminder_overdue_distance, reminder_overdue_days, notify_email, disabled_at, created_at, updated_at, default_vehicle_id, hide_archived, economy_alert, economy_alert_pct, economy_alert_email, economy_alert_push, home_vehicles, accent
 `
 
 type UpdateUserSettingsParams struct {
@@ -936,6 +942,7 @@ type UpdateUserSettingsParams struct {
 	NotifyEmail             int64
 	HideArchived            int64
 	HomeVehicles            string
+	Accent                  string
 	Now                     int64
 	ID                      int64
 }
@@ -955,6 +962,7 @@ func (q *Queries) UpdateUserSettings(ctx context.Context, arg UpdateUserSettings
 		arg.NotifyEmail,
 		arg.HideArchived,
 		arg.HomeVehicles,
+		arg.Accent,
 		arg.Now,
 		arg.ID,
 	)
@@ -989,6 +997,7 @@ func (q *Queries) UpdateUserSettings(ctx context.Context, arg UpdateUserSettings
 		&i.EconomyAlertEmail,
 		&i.EconomyAlertPush,
 		&i.HomeVehicles,
+		&i.Accent,
 	)
 	return i, err
 }

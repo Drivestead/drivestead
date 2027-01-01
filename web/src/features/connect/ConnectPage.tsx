@@ -8,6 +8,7 @@ import { ApiError, get, post } from "@/lib/api";
 import { APP_NAME } from "@/lib/brand";
 import { forgetConnect, rememberConnect } from "@/lib/connect";
 import { passkeyConsent, passkeysSupported } from "@/lib/passkey";
+import { applyAccent } from "@/components/layout/theme";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -64,6 +65,7 @@ function Permission({ id }: { id: string }) {
     await post("api/auth/logout");
     rememberConnect(id);
     qc.clear();
+    applyAccent(null);
     navigate("/login", { replace: true });
   };
 

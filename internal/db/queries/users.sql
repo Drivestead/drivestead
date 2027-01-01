@@ -51,6 +51,7 @@ UPDATE users SET
   notify_email = @notify_email,
   hide_archived = @hide_archived,
   home_vehicles = @home_vehicles,
+  accent = @accent,
   updated_at = @now
 WHERE id = @id
 RETURNING *;

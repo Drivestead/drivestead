@@ -2,14 +2,14 @@ import { APP_NAME } from "@/lib/brand";
 import { parseNumber } from "@/lib/numbers";
 import * as React from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bell, BellOff, Smartphone, Trash2 } from "lucide-react";
+import { Bell, BellOff, Smartphone, Trash2, TrendingDown } from "lucide-react";
 import { del, get, post, put } from "@/lib/api";
 import { date, dateTime } from "@/lib/format";
 import { useShown } from "@/lib/features";
 import { useUser } from "@/features/auth/auth";
 import { browserSubscription, confirmPush, enablePush, needsHomeScreen, pushSupported } from "@/lib/push";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { TitledBox } from "@/components/ui/titled-box";
 import { useConfirm } from "@/components/ui/dialog";
 import { Checkbox, Input, Select } from "@/components/ui/input";
 import { Badge, ErrorBox, Field, Loading, Notice } from "@/components/ui/misc";
@@ -61,8 +61,8 @@ function EconomyChoices({ value, unit, disabled, onChange }: {
     if (n !== value.percent) onChange({ ...value, percent: n });
   };
   return (
-    <fieldset className="grid gap-2 rounded-md border p-3">
-      <legend className="px-1 font-semibold">Fuel economy drop</legend>
+    <fieldset className="grid gap-2">
+      <legend className="sr-only">Fuel economy drop</legend>
       <Checkbox className="min-h-11" label="Watch my vehicles for a drop in fuel economy" disabled={disabled}
         checked={value.enabled} onChange={(e) => onChange({ ...value, enabled: e.target.checked })} />
       {value.enabled && (
@@ -95,7 +95,7 @@ function EconomyChoices({ value, unit, disabled, onChange }: {
 }
 
 /** Email and push for each kind of alert. Each tick is saved at once. */
-function AlertChoices() {
+function AlertChoices({ children }: { children: React.ReactNode }) {
   const qc = useQueryClient();
   const choices = useQuery({ queryKey: ["notifications"], queryFn: () => get<Choices>("api/account/notifications"), staleTime: 0 });
   const [err, setErr] = React.useState<unknown>(null);
@@ -120,10 +120,12 @@ function AlertChoices() {
   const set = (kind: Kind, c: Channels) => save({ alerts: { [kind]: c } });
   const box = "size-5 rounded border-input accent-[var(--primary)]";
   return (
-    <div className="grid gap-2">
+    <>
+    <TitledBox title="Notifications" hint="What we alert you about. Saved as you choose" icon={Bell}>
+    <div className="grid gap-2 text-sm">
       {err != null && <ErrorBox error={err} />}
       {!d.email_ready && <Notice>Email can't reach you yet: add and verify an address on the Profile tab, and the server needs email set up by an administrator.</Notice>}
-      {d.push_devices === 0 && <Notice>Push isn't set up on any device yet. Turn it on below.</Notice>}
+      {d.push_devices === 0 && <Notice>Push isn't set up on any device yet. Turn it on under Push devices.</Notice>}
       <table className="w-full">
         <thead>
           <tr className="text-left text-xs text-muted-foreground">
@@ -158,11 +160,18 @@ function AlertChoices() {
           })}
         </tbody>
       </table>
-      <EconomyChoices value={d.economy} unit={user.economy_unit} disabled={busy} onChange={(economy) => void save({ economy })} />
       <p className="text-xs text-muted-foreground">
         {shown("reports") && "Scheduled reports are set up on the Reports page. "}Sign-in codes and security emails, such as a locked account or a changed password, are always sent.
       </p>
     </div>
+    </TitledBox>
+    <div className="grid grid-cols-[minmax(0,1fr)] content-start gap-4">
+      <TitledBox title="Fuel economy drop" hint="When a vehicle starts to use more fuel" icon={TrendingDown}>
+        <div className="text-sm"><EconomyChoices value={d.economy} unit={user.economy_unit} disabled={busy} onChange={(economy) => void save({ economy })} /></div>
+      </TitledBox>
+      {children}
+    </div>
+    </>
   );
 }
 
@@ -213,11 +222,9 @@ export function NotificationsCard() {
   });
 
   return (
-    <Card>
-      <CardHeader><CardTitle>Notifications</CardTitle></CardHeader>
-      <CardContent className="grid gap-3 text-sm">
-        <AlertChoices />
-        <h3 className="border-t pt-3 font-semibold">Push devices</h3>
+    <AlertChoices>
+    <TitledBox title="Push devices" hint="The phones and computers that get alerts" icon={Smartphone}>
+      <div className="grid gap-3 text-sm">
         <p className="text-muted-foreground">
           Push goes to the devices listed here. Each one is turned on separately. Vehicle and item names can show on a locked screen.
         </p>
@@ -259,7 +266,8 @@ export function NotificationsCard() {
             )}
           </>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </TitledBox>
+    </AlertChoices>
   );
 }

@@ -5,17 +5,26 @@ import { cn } from "@/lib/utils";
 /** The edge the boxes on Home and a vehicle's overview share. On phones a box reaches into the page's margin, so its content keeps its width. */
 export const BOX = "rounded-lg border border-input/60 max-sm:-mx-2";
 
-/** A section of a page in a box, under a filled strip with its title. */
-export function TitledBox({ title, note, icon: Icon, aside, children, className }: {
-  title: string; note?: string; icon: LucideIcon; aside?: React.ReactNode; children: React.ReactNode; className?: string;
+/** A section of a page in a box, under a filled strip with its title and, with hint, a line on what it is for. */
+export function TitledBox({ title, note, hint, icon: Icon, aside, children, className }: {
+  title: string; note?: React.ReactNode; hint?: string; icon: LucideIcon; aside?: React.ReactNode; children: React.ReactNode; className?: string;
 }) {
   return (
     <section className={cn(BOX, "min-w-0", className)}>
       <div className="flex min-h-12 flex-wrap items-center gap-x-2.5 rounded-t-[calc(var(--radius-lg)-1px)] bg-secondary px-3 md:px-5">
-        <Icon className="size-5 shrink-0" aria-hidden />
-        <h2 className="py-2 text-xl font-semibold leading-tight">{title}</h2>
-        {note && <span className="text-sm text-muted-foreground">{note}</span>}
-        {aside && <div className="ml-auto">{aside}</div>}
+        <Icon className="size-5 shrink-0 text-primary" aria-hidden />
+        {hint ? (
+          <div className="min-w-0 flex-1 basis-44 py-2">
+            <div className="flex flex-wrap items-center gap-x-2.5"><h2 className="text-xl font-semibold leading-tight">{title}</h2>{note}</div>
+            <p className="text-sm text-muted-foreground">{hint}</p>
+          </div>
+        ) : (
+          <>
+            <h2 className="py-2 text-xl font-semibold leading-tight">{title}</h2>
+            {note && <span className="text-sm text-muted-foreground">{note}</span>}
+          </>
+        )}
+        {aside && <div className={cn("ml-auto", hint && "py-1.5")}>{aside}</div>}
       </div>
       <div className="px-3 py-2.5 md:px-5 md:py-4">{children}</div>
     </section>

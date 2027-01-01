@@ -1,9 +1,10 @@
 import * as React from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { Eye } from "lucide-react";
 import { put } from "@/lib/api";
 import { FEATURES, useShown, type Feature } from "@/lib/features";
 import type { Me } from "@/lib/types";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { TitledBox } from "@/components/ui/titled-box";
 import { ErrorBox } from "@/components/ui/misc";
 
 /** Which optional parts of the app are on the screen, for everyone. Each tick is saved at once. */
@@ -27,11 +28,10 @@ export function FeaturesTab() {
     }
   };
   return (
-    <Card>
-      <CardHeader><CardTitle>Feature visibility</CardTitle></CardHeader>
-      <CardContent className="grid gap-3 text-sm">
+    <TitledBox title="Feature visibility" hint="Untick what you don't use, for a simpler app" icon={Eye}>
+      <div className="grid gap-3 text-sm">
         <p className="max-w-3xl text-muted-foreground">
-          Untick what you don't use, for a simpler app. This applies to everyone on this server; others see it the next time the app loads.
+          This applies to everyone on this server; others see it the next time the app loads.
         </p>
         <ErrorBox error={err} />
         <ul className="divide-y border-y" aria-busy={busy}>
@@ -55,7 +55,7 @@ export function FeaturesTab() {
         <p className="max-w-3xl text-muted-foreground">
           This isn't a way to keep people out: anyone with a link can still open a hidden page. To limit who sees a vehicle, use Users.
         </p>
-      </CardContent>
-    </Card>
+      </div>
+    </TitledBox>
   );
 }

@@ -5,6 +5,9 @@ import type { Feature } from "./features";
 export type Role = "admin" | "user";
 export type MFAMethod = "none" | "totp" | "email";
 
+/** A highlight color. The colors themselves are in index.css. */
+export type Accent = "ink" | "blue" | "teal" | "indigo" | "purple" | "magenta";
+
 export interface User {
   id: number;
   username: string;
@@ -27,6 +30,7 @@ export interface User {
   hide_archived: boolean;
   /** How the vehicles look at the top of Home. */
   home_vehicles: "road" | "bars" | "photos" | "table";
+  accent: Accent;
   disabled: boolean;
   created_at: number;
   /** Admin user list only. */

@@ -1,15 +1,15 @@
 import * as React from "react";
 import { useForm } from "react-hook-form";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, KeyRound, Pencil, Trash2, X } from "lucide-react";
+import { Check, Fingerprint, KeyRound, Pencil, Plus, Trash2, X } from "lucide-react";
 import { applyFieldErrors, del, get, patch } from "@/lib/api";
 import { date, dateTime } from "@/lib/format";
 import { passkeysSupported, registerPasskey } from "@/lib/passkey";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { TitledBox } from "@/components/ui/titled-box";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { ALIGNED_FIELD_SM, ErrorBox, Field, Loading, Notice } from "@/components/ui/misc";
+import { ErrorBox, Field, Loading, Notice } from "@/components/ui/misc";
 import { PasswordPrompt } from "./PasswordPrompt";
 
 type Passkey = { id: number; name: string; created_at: number; last_used_at: number | null };
@@ -19,6 +19,7 @@ export function PasskeysCard() {
   const q = useQuery({ queryKey: ["passkeys"], queryFn: () => get<{ available: boolean; passkeys: Passkey[] }>("api/account/passkeys") });
   const [editing, setEditing] = React.useState<number | null>(null);
   const [err, setErr] = React.useState<unknown>(null);
+  const [adding, setAdding] = React.useState(false);
   const [added, setAdded] = React.useState(false);
   const { register, handleSubmit, setError, reset, formState } = useForm({ defaultValues: { name: "", password: "" } });
   const refresh = () => qc.invalidateQueries({ queryKey: ["passkeys"] });
@@ -28,7 +29,7 @@ export function PasskeysCard() {
     setErr(null); setAdded(false);
     try {
       await registerPasskey(v.password, v.name);
-      reset(); setAdded(true); void refresh();
+      reset(); setAdded(true); setAdding(false); void refresh();
     } catch (e) {
       const m = applyFieldErrors(e, setError);
       if (m) setErr(new Error(m));
@@ -44,14 +45,12 @@ export function PasskeysCard() {
   // Nothing to offer (single sign-on account, or this address can't use them).
   if (q.data && !q.data.available && list.length === 0) return null;
   return (
-    <Card>
-      <CardHeader><CardTitle>Passkeys</CardTitle></CardHeader>
-      <CardContent className="grid gap-3 text-sm">
+    <TitledBox title="Passkeys" hint="Sign in with your face, a fingerprint or a PIN" icon={Fingerprint}
+      aside={q.data?.available && passkeysSupported() && <Button variant="outline" size="sm" onClick={() => { reset(); setErr(null); setAdded(false); setAdding(true); }}><Plus /> Add passkey</Button>}>
+      <div className="grid gap-3 text-sm">
         <p className="text-muted-foreground">
-          Sign in with Face ID, a fingerprint or your device's PIN instead of typing a password and code. Optional: your
-          password and two-factor settings keep working.
+          Used instead of typing a password and code. Optional: your password and two-factor settings keep working.
         </p>
-        {err != null && <ErrorBox error={err} />}
         {added && <Notice>Passkey added.</Notice>}
         {q.isLoading ? <Loading /> : (
           <ul className="divide-y">
@@ -75,18 +74,20 @@ export function PasskeysCard() {
             ))}
           </ul>
         )}
-        {q.data?.available && (passkeysSupported() ? (
-          <form onSubmit={add} className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:gap-y-1.5" noValidate>
-            <Field label="Name (optional)" htmlFor="pk_name" className={ALIGNED_FIELD_SM} error={formState.errors.name?.message}>
-              <Input id="pk_name" maxLength={80} placeholder="My phone" {...register("name")} />
-            </Field>
-            <Field label="Current password" htmlFor="pk_pw" className={ALIGNED_FIELD_SM} error={formState.errors.password?.message}>
-              <Input id="pk_pw" type="password" autoComplete="current-password" {...register("password", { required: "Enter your password" })} />
-            </Field>
-            <Button type="submit" disabled={formState.isSubmitting} className="sm:col-start-3 sm:row-start-2"><KeyRound /> Add passkey</Button>
-          </form>
-        ) : <Notice>This browser doesn't support passkeys.</Notice>)}
-      </CardContent>
+        {q.data?.available && !passkeysSupported() && <Notice>This browser doesn't support passkeys.</Notice>}
+      </div>
+      <Dialog open={adding} onClose={() => setAdding(false)} title="Add passkey">
+        <form onSubmit={add} className="grid gap-3" noValidate>
+          {err != null && <ErrorBox error={err} />}
+          <Field label="Name (optional)" htmlFor="pk_name" error={formState.errors.name?.message}>
+            <Input id="pk_name" maxLength={80} placeholder="My phone" {...register("name")} />
+          </Field>
+          <Field label="Current password" htmlFor="pk_pw" error={formState.errors.password?.message}>
+            <Input id="pk_pw" type="password" autoComplete="current-password" {...register("password", { required: "Enter your password" })} />
+          </Field>
+          <Button type="submit" disabled={formState.isSubmitting}><KeyRound /> Add passkey</Button>
+        </form>
+      </Dialog>
       <Dialog open={removing !== null} onClose={() => setRemoving(null)} title="Remove passkey">
         <div className="grid gap-3">
           <p className="text-sm"><strong>{removing?.name}</strong> can no longer sign in. You may also want to delete it from that device's password manager.</p>
@@ -94,7 +95,7 @@ export function PasskeysCard() {
           <PasswordPrompt label="Remove passkey" danger needsPassword onSubmit={remove} />
         </div>
       </Dialog>
-    </Card>
+    </TitledBox>
   );
 }
 

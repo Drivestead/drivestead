@@ -1,8 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
-import { CheckCircle2, RefreshCw, TriangleAlert } from "lucide-react";
+import { CheckCircle2, ListTree, Network, RefreshCw, TriangleAlert } from "lucide-react";
 import { get } from "@/lib/api";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { TitledBox } from "@/components/ui/titled-box";
 import { Badge, ErrorBox, Loading, Notice } from "@/components/ui/misc";
 
 type ProxyCheckResult = {
@@ -35,15 +35,13 @@ export function ProxyTab() {
   if (q.error) return <ErrorBox error={q.error} />;
   const r = q.data!;
   return (
-    <div className="grid gap-4">
-      <Card>
-        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
-          <CardTitle>Proxy check</CardTitle>
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
+      <TitledBox title="Proxy check" hint="How your own request reaches the app" icon={Network} aside={
           <Button variant="outline" size="sm" onClick={() => q.refetch()} disabled={q.isFetching}>
             <RefreshCw className={q.isFetching ? "size-4 animate-spin" : "size-4"} /> Check again
           </Button>
-        </CardHeader>
-        <CardContent className="grid gap-4 text-sm">
+        }>
+        <div className="grid gap-4 text-sm">
           <p className="text-muted-foreground">
             This is what the app sees for your own request. Your IP below should match your public IP. If it shows your
             proxy's address instead, follow the warning or the guide for your proxy in <span className="font-mono">docs/REVERSE-PROXY.md</span>.
@@ -79,11 +77,10 @@ export function ProxyTab() {
             <dt className="text-muted-foreground">Base URL</dt>
             <dd className="font-mono break-all">{r.base_url}</dd>
           </dl>
-        </CardContent>
-      </Card>
-      <Card>
-        <CardHeader><CardTitle>Forwarding headers received</CardTitle></CardHeader>
-        <CardContent className="text-sm">
+        </div>
+      </TitledBox>
+      <TitledBox title="Forwarding headers received" hint="What your proxy sent along with this request" icon={ListTree}>
+        <div className="text-sm">
           {Object.keys(r.headers).length === 0 ? (
             <Notice>No forwarding headers arrived with this request.</Notice>
           ) : (
@@ -100,8 +97,8 @@ export function ProxyTab() {
             The app reads only the client IP header above, and only from trusted proxies. It never uses
             X-Forwarded-Proto or X-Forwarded-Host: every link and redirect is built from the base URL.
           </p>
-        </CardContent>
-      </Card>
+        </div>
+      </TitledBox>
     </div>
   );
 }

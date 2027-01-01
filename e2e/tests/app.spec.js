@@ -765,9 +765,11 @@ test("add a passkey and sign in with it", async () => {
   });
   await page.goto("/settings");
   await tab("Security").click();
-  await page.getByLabel("Name (optional)").fill("E2E key");
-  await page.locator("#pk_pw").fill(admin.password);
   await page.getByRole("button", { name: "Add passkey" }).click();
+  await dialog().getByLabel("Name (optional)").fill("E2E key");
+  await dialog().getByLabel("Current password").fill(admin.password);
+  await dialog().getByRole("button", { name: "Add passkey" }).click();
+  await expect(dialog()).toBeHidden();
   await expect(page.getByText("Passkey added.")).toBeVisible();
   await expect(page.getByText("E2E key", { exact: true })).toBeVisible();
 
@@ -778,7 +780,7 @@ test("add a passkey and sign in with it", async () => {
   await page.goto("/settings");
   await tab("Security").click();
   // Signing out other devices offers to remove passkeys; unticked, they stay.
-  await page.getByRole("button", { name: "Sign out other devices" }).click();
+  await page.getByRole("button", { name: "Sign out others" }).click();
   await dialog().getByLabel(/Also remove my passkeys \(1\)/).uncheck();
   await dialog().getByLabel("Confirm with your password").fill(admin.password);
   await dialog().getByRole("button", { name: "Sign out other devices" }).click();
@@ -803,7 +805,7 @@ test("sign out other devices and remove a passkey, with the password", async ({ 
     await expect(dialog()).toBeHidden();
     await expect(page.getByRole("button", { name: "Remove E2E key" })).toHaveCount(0);
 
-    await page.getByRole("button", { name: "Sign out other devices" }).click();
+    await page.getByRole("button", { name: "Sign out others" }).click();
     await dialog().getByLabel("Confirm with your password").fill(admin.password);
     await dialog().getByRole("button", { name: "Sign out other devices" }).click();
     await expect(dialog()).toBeHidden();
@@ -814,6 +816,89 @@ test("sign out other devices and remove a passkey, with the password", async ({ 
   } finally {
     await other.close();
   }
+});
+
+test("change a username and password in their own windows", async ({ browser }, info) => {
+  const other = await newContext(browser, info.project.use);
+  try {
+    const p = await other.newPage();
+    watch(p);
+    await signIn(p, bob);
+    await p.goto("/settings");
+    const window = p.getByRole("dialog");
+    await p.getByRole("button", { name: "Change username" }).click();
+    await window.getByLabel("Username").fill("e2e-robert");
+    await window.getByLabel("Current password").fill("not the right passphrase");
+    await window.getByRole("button", { name: "Save username" }).click();
+    await expect(window.getByText("incorrect password")).toBeVisible();
+    await window.getByLabel("Current password").fill(bob.password);
+    await window.getByRole("button", { name: "Save username" }).click();
+    await expect(window).toBeHidden();
+    await expect(p.getByText("e2e-robert", { exact: true }).filter({ visible: true }).first()).toBeVisible();
+
+    const next = password();
+    await p.getByRole("button", { name: "Change password" }).click();
+    await window.getByLabel("Current password").fill(bob.password);
+    await window.getByLabel("New password", { exact: true }).fill(next);
+    await window.getByLabel("Confirm new password").fill(next);
+    await window.getByRole("button", { name: "Update password" }).click();
+    await expect(window).toBeHidden();
+    Object.assign(bob, { name: "e2e-robert", password: next });
+  } finally {
+    await other.close();
+  }
+  const again = await newContext(browser, info.project.use);
+  try {
+    const p = await again.newPage();
+    watch(p);
+    await signIn(p, bob);
+  } finally {
+    await again.close();
+  }
+});
+
+test("a highlight color is saved with the account", async ({ browser }, info) => {
+  const shown = (/** @type {import("@playwright/test").Page} */ p) => p.evaluate(() => document.documentElement.dataset.accent);
+  const other = await newContext(browser, info.project.use);
+  try {
+    const p = await other.newPage();
+    watch(p);
+    await signIn(p, bob);
+    await p.goto("/settings");
+    const settingsTab = (/** @type {string} */ name) => p.getByRole("tab", { name, exact: true });
+    const color = (/** @type {string} */ name) => p.getByRole("group", { name: "Highlight color" }).getByText(name, { exact: true });
+    const save = p.getByRole("button", { name: "Save preferences" });
+    const painted = () => save.evaluate((b) => getComputedStyle(b).backgroundColor);
+
+    await settingsTab("Preferences").click();
+    await expect(p.getByLabel("Ink", { exact: true })).toBeChecked();
+    const ink = await painted();
+    // Shows at once, and goes back when you leave without saving.
+    await color("Teal").click();
+    await expect.poll(painted).not.toBe(ink);
+    await settingsTab("Profile").click();
+    await expect.poll(() => shown(p)).toBe("ink");
+
+    await settingsTab("Preferences").click();
+    await color("Purple").click();
+    await save.click();
+    await expect(p.getByText("Saved", { exact: true })).toBeVisible();
+    await p.reload();
+    await expectSignedIn(p);
+    expect(await shown(p)).toBe("purple");
+
+    // It goes when you sign out, and comes back with the account.
+    await signOut(p);
+    await expect.poll(() => shown(p)).toBe("ink");
+    await signIn(p, bob);
+    await expect.poll(() => shown(p)).toBe("purple");
+  } finally {
+    await other.close();
+  }
+  // Nobody else's changes.
+  await page.goto("/settings");
+  await expectSignedIn(page);
+  expect(await shown(page)).toBe("ink");
 });
 
 test("past imports are closed until opened, and can be undone", async () => {

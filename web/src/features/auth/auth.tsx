@@ -2,6 +2,7 @@ import * as React from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError, get, resumeSession, setCsrfToken } from "@/lib/api";
 import { ensureOwner, wipeOfflineDocs } from "@/lib/offlineDocs";
+import { applyAccent } from "@/components/layout/theme";
 import type { AuthConfig, Me } from "@/lib/types";
 
 export function useAuthConfig() {
@@ -50,6 +51,14 @@ export function useUser() {
   const { data } = useMe();
   if (!data) throw new Error("useUser outside an authenticated route");
   return data.user;
+}
+
+/** Shows the signed-in user's highlight color, and the plain one once nobody is signed in. */
+export function useAccent() {
+  const { data } = useMe();
+  // undefined: not known yet, so the color from last time stays.
+  const accent = data === undefined ? undefined : (data?.user.accent ?? null);
+  React.useEffect(() => { if (accent !== undefined) applyAccent(accent); }, [accent]);
 }
 
 /** Sends the user to login when any API call reports an expired session. */
