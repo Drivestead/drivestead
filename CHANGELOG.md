@@ -38,6 +38,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - **Home shows the last 12 months** for spending and fuel, so a new year doesn't start at zero. The year in review opens on last year until the new one has something in it.
 - **Preferences are saved as you make each choice**; the Save button is gone. Service types and expense categories start closed.
 - In long forms, Save stays at the bottom of the screen.
+- On a phone a vehicle's tabs other than Overview have a one-line header, with the name and service status.
 - A vehicle's first photo becomes its cover. A cover you chose stays.
 
 ### Fixed

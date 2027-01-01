@@ -241,6 +241,16 @@ test("log a service", async () => {
   await expect(page.getByText("$45.00").first()).toBeVisible();
 });
 
+test("the vehicle header is one line on a phone, except on Overview", async () => {
+  await openVehicle("Service");
+  const edit = page.getByRole("button", { name: "Edit vehicle" });
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(edit).toBeVisible({ visible: !phone });
+  await expect(page.getByRole("link", { name: "Vehicles", exact: true }).first()).toBeVisible();
+  await tab("Overview").click();
+  await expect(edit).toBeVisible();
+});
+
 test("the menu: light or dark, Escape, and the way to other pages", async () => {
   test.skip(!phone, "phones only");
   await page.goto("/");
