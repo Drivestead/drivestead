@@ -3,6 +3,7 @@ package app
 import (
 	"cmp"
 	"fmt"
+	"maps"
 	"math"
 	"net/http"
 	"slices"
@@ -276,7 +277,7 @@ func (s *Server) handleYearReview(w http.ResponseWriter, r *http.Request) {
 	for _, v := range in.Vehicles {
 		names[v.ID] = v.Name
 	}
-	years := map[int]bool{now.Year(): true}
+	years := map[int]bool{} // with something logged
 	addYear := func(date string) {
 		if len(date) >= 4 {
 			if y, err := strconv.Atoi(date[:4]); err == nil && y >= 1900 && y <= now.Year() {
@@ -313,6 +314,13 @@ func (s *Server) handleYearReview(w http.ResponseWriter, r *http.Request) {
 	if len(repairs) > topRepairs {
 		repairs = repairs[:topRepairs]
 	}
+	// The page opens on the latest year with anything in it, so that a new
+	// year doesn't start as a page of zeros.
+	opening := now.Year()
+	if len(years) > 0 {
+		opening = slices.Max(slices.Collect(maps.Keys(years)))
+	}
+	years[now.Year()] = true
 	yl := make([]int, 0, len(years))
 	for y := range years {
 		yl = append(yl, y)
@@ -329,7 +337,7 @@ func (s *Server) handleYearReview(w http.ResponseWriter, r *http.Request) {
 	if years[year-1] {
 		before = report.Months(in, year-1, time.Date(year-1, 12, 31, 12, 0, 0, 0, now.Location()))
 	}
-	httpx.JSON(w, http.StatusOK, map[string]any{"year": year, "years": yl, "report": res, "biggest_services": repairs,
+	httpx.JSON(w, http.StatusOK, map[string]any{"year": year, "years": yl, "default_year": opening, "report": res, "biggest_services": repairs,
 		"months": months, "previous_months": before})
 }
 

@@ -383,25 +383,30 @@ export interface MonthBucket {
   economy: number | null;
 }
 
+/** What one period cost and how far it went. */
+export interface Spend {
+  fuel_cents: number;
+  service_cents: number;
+  upgrade_cents: number;
+  expense_cents: number;
+  total_cents: number;
+  fill_ups: number;
+  volume: number;
+  distance: number;
+  avg_price_per_unit?: number;
+  cost_per_distance?: number;
+  fuel_cost_per_distance?: number;
+  distance_estimated: boolean;
+  cost_estimated?: boolean;
+  no_fuel: boolean;
+}
+
 export interface Dashboard {
   units: { distance: string; volume: string; economy: string; currency: string };
-  ytd: {
-    year: number;
-    fuel_cents: number;
-    service_cents: number;
-    upgrade_cents: number;
-    expense_cents: number;
-    total_cents: number;
-    fill_ups: number;
-    volume: number;
-    distance: number;
-    avg_price_per_unit?: number;
-    cost_per_distance?: number;
-    fuel_cost_per_distance?: number;
-    distance_estimated: boolean;
-    cost_estimated?: boolean;
-    no_fuel: boolean;
-  };
+  /** The calendar year. */
+  ytd: Spend & { year: number };
+  /** The months of the monthly chart; from is their first day. */
+  last_12_months: Spend & { from: string };
   overall_economy: number | null;
   vehicles: {
     vehicle_id: number;

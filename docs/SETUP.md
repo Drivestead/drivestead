@@ -685,7 +685,7 @@ A walk-through to confirm a deployment works. For an automated browser run throu
 6. **Data.**
    - Add a vehicle and a few fill-ups, including one partial fill. MPG appears only on full fills.
    - Log a service with parts, add an upgrade, and schedule a service by "whichever comes first".
-7. **Photos.** Upload a phone photo. It appears upright, and its location data is stripped. Mark it as the cover.
+7. **Photos.** Upload a phone photo. It appears upright, and its location data is stripped. The first photo of a vehicle becomes its cover.
 8. **Isolation.** Create a second user (**Admin → Users**) and sign in as them in a private window. They see none of the first user's data. Opening `/vehicles/1` shows nothing.
 9. **Email.** Configure SMTP and send a test. Verify an address under **Settings → Profile**.
 10. **API.**

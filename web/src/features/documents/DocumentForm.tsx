@@ -1,3 +1,4 @@
+import { FormActions } from "@/components/ui/form-actions";
 import * as React from "react";
 import { useForm } from "react-hook-form";
 import { useQueryClient } from "@tanstack/react-query";
@@ -186,11 +187,13 @@ export function DocumentForm({ vehicleId, doc, onSaved }: {
         <Input id="remind_days" inputMode="numeric" placeholder="e.g. 30" {...register("remind_days")} />
       </Field>
       <Field label="Notes" htmlFor="notes" error={e.notes?.message}><Textarea id="notes" {...register("notes")} /></Field>
-      <SubmitErrors errors={e} />
-      <Button type="submit" disabled={formState.isSubmitting}>
-        {formState.isSubmitting && <Spinner />}
-        {doc ? "Save document" : formState.isSubmitting && chosen.length ? "Adding and uploading…" : "Add document"}
-      </Button>
+      <FormActions>
+        <SubmitErrors errors={e} />
+        <Button type="submit" disabled={formState.isSubmitting}>
+          {formState.isSubmitting && <Spinner />}
+          {doc ? "Save document" : formState.isSubmitting && chosen.length ? "Adding and uploading…" : "Add document"}
+        </Button>
+      </FormActions>
     </form>
   );
 }

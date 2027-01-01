@@ -1,3 +1,4 @@
+import { FormActions } from "@/components/ui/form-actions";
 import * as React from "react";
 import { useForm } from "react-hook-form";
 import { useQueryClient } from "@tanstack/react-query";
@@ -147,10 +148,12 @@ export function ExpenseForm({ vehicleId, list, expense, onSaved }: {
         )}
       </div>
       <Field label="Notes" htmlFor="notes"><Textarea id="notes" {...register("notes")} /></Field>
-      <SubmitErrors errors={e} />
-      <Button type="submit" disabled={formState.isSubmitting}>
-        {expense ? "Save expense" : repeat ? "Add repeating expense" : "Add expense"}
-      </Button>
+      <FormActions>
+        <SubmitErrors errors={e} />
+        <Button type="submit" disabled={formState.isSubmitting}>
+          {expense ? "Save expense" : repeat ? "Add repeating expense" : "Add expense"}
+        </Button>
+      </FormActions>
     </form>
   );
 }
@@ -205,8 +208,10 @@ export function RecurrenceForm({ list, recurrence, onSaved }: { list: ExpenseLis
       </div>
       <Field label="Paid to" htmlFor="r_vendor"><Input id="r_vendor" {...register("vendor")} /></Field>
       <Field label="Notes" htmlFor="r_notes"><Textarea id="r_notes" {...register("notes")} /></Field>
-      <SubmitErrors errors={e} />
-      <Button type="submit" disabled={formState.isSubmitting}>Save</Button>
+      <FormActions>
+        <SubmitErrors errors={e} />
+        <Button type="submit" disabled={formState.isSubmitting}>Save</Button>
+      </FormActions>
     </form>
   );
 }

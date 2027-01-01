@@ -72,7 +72,7 @@ export function Dialog({
             <h2 id={titleId} tabIndex={-1} className="text-lg font-semibold outline-none">{title}</h2>
             <Button variant="ghost" size="icon" onClick={requestClose} aria-label="Close"><X /></Button>
           </div>
-          <div className="overflow-y-auto p-4"
+          <div className="overflow-y-auto p-4 has-data-form-actions:scroll-pb-24"
             onInput={(e) => touched(e.target)} onChange={(e) => touched(e.target)}
             // Buttons that change the form without typing, such as removing a part.
             onClickCapture={(e) => { if ((e.target as Element).closest("[data-changes]")) touched(e.target); }}>

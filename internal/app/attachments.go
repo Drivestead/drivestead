@@ -253,6 +253,13 @@ func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.activity(r, &acc.Vehicle, a.Kind+".add", "%s %d on %s", a.Kind, a.ID, onVehicle(acc.Vehicle))
+	// A vehicle without a cover takes its own photo as one. The upload stands
+	// either way, so a failure here is only logged.
+	if n, err := s.db.W.SetFirstCover(r.Context(), store.SetFirstCoverParams{ID: a.ID, UserID: userID}); err != nil {
+		s.log.Warn("set first cover", "attachment", a.ID, "err", err)
+	} else if n == 1 {
+		a.IsCover = 1
+	}
 	d := toAttachmentDTO(a)
 	d.loggedBy = s.newNameCache(r.Context()).loggedBy(acc, a.CreatedBy)
 	httpx.JSON(w, http.StatusCreated, d)

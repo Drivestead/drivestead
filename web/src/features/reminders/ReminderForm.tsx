@@ -1,3 +1,4 @@
+import { FormActions } from "@/components/ui/form-actions";
 import * as React from "react";
 import { useForm } from "react-hook-form";
 import { useQueryClient } from "@tanstack/react-query";
@@ -109,7 +110,7 @@ export function ReminderForm({ vehicleId, reminder, onSaved }: { vehicleId?: num
       </div>
       <Field label="Notes" htmlFor="notes"><Textarea id="notes" {...register("notes")} /></Field>
       <SubmitErrors errors={e} />
-      <Button type="submit" disabled={formState.isSubmitting}>{reminder ? "Save schedule" : "Add scheduled service"}</Button>
+      <FormActions><Button type="submit" disabled={formState.isSubmitting}>{reminder ? "Save schedule" : "Add scheduled service"}</Button></FormActions>
     </form>
   );
 }

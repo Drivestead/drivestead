@@ -71,11 +71,15 @@ paths:
   /api/dashboard:
     get:
       tags: [Reports]
-      summary: Year-to-date totals, cost per distance, monthly costs and due services
+      summary: Year-to-date and last-12-months totals, cost per distance, monthly costs and due services
       parameters:
         - { name: vehicle_id, in: query, schema: { type: integer }, description: Limit to one vehicle }
       responses:
-        "200": { description: OK, content: { application/json: { schema: { type: object } } } }
+        "200":
+          description: >
+            OK. ytd is the calendar year. last_12_months has the same figures for the months in the monthly chart,
+            with from, their first day, in place of year.
+          content: { application/json: { schema: { type: object } } }
 
   /api/vehicles:
     get:
@@ -231,7 +235,8 @@ paths:
         "201":
           description: >-
             Created. With complete_reminders, completed_reminders lists the IDs of scheduled services marked done, and
-            skipped_reminders those left unchanged because the record is older than their current schedule.
+            skipped_reminders those left unchanged because the record is older than their current schedule. The one named
+            by complete_reminder_id is always marked done and listed first.
           content:
             application/json:
               schema:
@@ -742,7 +747,9 @@ paths:
       parameters:
         - { name: year, in: query, schema: { type: integer }, description: Defaults to the current year }
       responses:
-        "200": { description: OK, content: { application/json: { schema: { type: object } } } }
+        "200":
+          description: OK. default_year is the latest year with anything logged, which the app opens on.
+          content: { application/json: { schema: { type: object } } }
 
   /api/vehicles/{id}/history.pdf:
     get:
@@ -1126,6 +1133,7 @@ components:
         parts: { type: array, items: { $ref: "#/components/schemas/Part" } }
         repair: { type: boolean, description: "A repair rather than maintenance. Left out, a new record is maintenance and a changed one keeps what it was" }
         complete_reminders: { type: boolean, description: Complete open scheduled services of this type on the vehicle }
+        complete_reminder_id: { type: integer, description: "When adding, an open scheduled service on this vehicle that this record was logged from. It is marked done whatever its type or date, once, even with complete_reminders" }
         fixes_issue_ids: { type: array, items: { type: integer }, description: When adding, open issues on this vehicle to close with this record }
     Upgrade:
       allOf:

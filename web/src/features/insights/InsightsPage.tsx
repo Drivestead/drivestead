@@ -22,6 +22,7 @@ type Tab = "year" | "fuel" | "timeline";
 type YearReview = {
   year: number;
   years: number[];
+  default_year: number;
   report: ReportResult;
   months: MonthPoint[];
   previous_months: MonthPoint[] | null;
@@ -81,7 +82,11 @@ function YearInReview() {
   const [year, setYear] = React.useState("");
   const q = useQuery({
     queryKey: ["insights", "year", year],
-    queryFn: () => get<YearReview>(`api/insights/year${year ? `?year=${year}` : ""}`),
+    // With no year chosen, a new year with nothing logged yet opens on the last one that has something.
+    queryFn: async () => {
+      const review = await get<YearReview>(`api/insights/year${year ? `?year=${year}` : ""}`);
+      return year || review.default_year === review.year ? review : get<YearReview>(`api/insights/year?year=${review.default_year}`);
+    },
     staleTime: 0,
   });
   if (q.isLoading) return <Loading />;
@@ -96,6 +101,7 @@ function YearInReview() {
         </Select>
       </Field>
       <p className="text-sm text-muted-foreground">
+        {!year && d.year !== d.years[0] && <>Nothing is logged in {d.years[0]} yet, so this is {d.year}. </>}
         {civilDate(d.report.period_start)} to {civilDate(d.report.period_end)}
         {d.report.previous_label && <>, compared with {d.year === new Date().getFullYear() ? "the same dates in " : ""}{d.year - 1}</>}
       </p>

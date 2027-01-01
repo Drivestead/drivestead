@@ -6,9 +6,9 @@ import type { Dashboard } from "@/lib/types";
 import { Split } from "@/components/SpendSplit";
 import { Facts, TitledBox } from "@/components/ui/titled-box";
 
-/** The year's spending: a total, one bar, four labelled amounts, and what that makes per mile. */
+/** The last twelve months' spending: a total, one bar, four labelled amounts, and what that makes per mile. */
 export function YearSpend({ d, className }: { d: Dashboard; className?: string }) {
-  const y = d.ytd, cur = d.units.currency, word = distanceWord(d.units.distance);
+  const y = d.last_12_months, cur = d.units.currency, word = distanceWord(d.units.distance);
   const shown = useShown();
   // A hidden kind with money in it stays, so the amounts still add up to the total.
   const parts = [
@@ -20,7 +20,7 @@ export function YearSpend({ d, className }: { d: Dashboard; className?: string }
   const estimated = y.distance_estimated || y.cost_estimated;
   const about = estimated ? "About " : "";
   return (
-    <TitledBox title={`Spent in ${y.year}`} icon={Wallet} className={className}
+    <TitledBox title="Spent in the last 12 months" icon={Wallet} className={className}
       aside={<span className="text-xl font-semibold tabular-nums">{money(y.total_cents, cur)}</span>}>
       <div className="grid gap-3">
         <Split parts={parts} currency={cur} />
@@ -29,19 +29,19 @@ export function YearSpend({ d, className }: { d: Dashboard; className?: string }
           y.fuel_cost_per_distance != null && [`Fuel per ${word}`, about + moneyAmount(y.fuel_cost_per_distance, cur, 3)],
           y.distance > 0 && ["Driven", `${about}${num(y.distance)} ${distanceLabel(d.units.distance)}`],
         ]} />
-        {estimated && <p className="text-sm text-muted-foreground">The distance is an estimate from readings before and after January 1.</p>}
-        {y.distance > 0 && y.no_fuel && <p className="text-sm text-muted-foreground">No fuel logged in {y.year}.</p>}
+        {estimated && <p className="text-sm text-muted-foreground">The distance is an estimate from readings before and after these 12 months began.</p>}
+        {y.distance > 0 && y.no_fuel && <p className="text-sm text-muted-foreground">No fuel logged in the last 12 months.</p>}
       </div>
     </TitledBox>
   );
 }
 
-/** The year's fill-ups, and the chart of fuel economy by month when there is enough for one. */
+/** The same months' fill-ups, and the chart of fuel economy by month when there is enough for one. */
 export function YearFuel({ d, chart, className }: { d: Dashboard; chart: React.ReactNode; className?: string }) {
-  const y = d.ytd, unit = economyLabel(d.units.economy);
+  const y = d.last_12_months, unit = economyLabel(d.units.economy);
   if (!y.fill_ups && !chart && d.overall_economy == null) return null;
   return (
-    <TitledBox title={`Fuel in ${y.year}`} icon={Fuel} className={className}>
+    <TitledBox title="Fuel, last 12 months" icon={Fuel} className={className}>
       <Facts items={[
         ["Fill-ups", num(y.fill_ups)],
         y.fill_ups > 0 && ["Bought", `${num(y.volume, 1)} ${volumeLabel(d.units.volume)}`],

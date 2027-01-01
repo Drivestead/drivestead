@@ -3,6 +3,7 @@ package app
 import (
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/Drivestead/drivestead/internal/db/store"
@@ -45,6 +46,61 @@ type vehicleStats struct {
 	// out are planned upgrades, expenses a schedule added by itself, and dates
 	// in the future. Null without entries.
 	LastEntryAt *int64 `json:"last_entry_at"`
+}
+
+// spend sums what one period cost and how far it went.
+type spend struct {
+	start time.Time
+	in    func(month string) bool // "YYYY-MM"
+
+	FuelCents, ServiceCents, UpgradeCents int64
+	ExpenseCents                          int64
+	Liters                                float64
+	FillUps                               int
+	PriceSum                              float64 // per the user's volume unit
+	DistanceKm                            float64
+	// Cost per distance counts only vehicles with fill-ups and distance in
+	// the period, so that one without fuel does not distort it.
+	CostKm              float64
+	CostFuel, CostOther int64
+	Estimated           bool
+	CostEstimated       bool
+	NoFuel              bool
+
+	// The vehicle being summed.
+	fuel, other int64
+	trip        float64
+	filled      bool
+}
+
+func newSpend(start time.Time, in func(string) bool) *spend {
+	return &spend{start: start, in: in, NoFuel: true}
+}
+
+func (y *spend) json(u store.User) map[string]any {
+	out := map[string]any{
+		"fuel_cents":    y.FuelCents,
+		"service_cents": y.ServiceCents,
+		"upgrade_cents": y.UpgradeCents,
+		"expense_cents": y.ExpenseCents,
+		"total_cents":   y.FuelCents + y.ServiceCents + y.UpgradeCents + y.ExpenseCents,
+		"fill_ups":      y.FillUps,
+		"volume":        units.LitersTo(y.Liters, u.VolumeUnit),
+		"distance":      units.FromKm(y.DistanceKm, u.DistanceUnit),
+	}
+	if y.FillUps > 0 {
+		out["avg_price_per_unit"] = y.PriceSum / float64(y.FillUps)
+	}
+	out["distance_estimated"] = y.Estimated
+	out["no_fuel"] = y.NoFuel
+	if d := units.FromKm(y.CostKm, u.DistanceUnit); d > 0 {
+		// Running cost: fuel, service and other expenses. Upgrades are
+		// optional spending and stay out (see docs/DECISIONS.md).
+		out["cost_per_distance"] = float64(y.CostFuel+y.CostOther) / 100 / d
+		out["fuel_cost_per_distance"] = float64(y.CostFuel) / 100 / d
+		out["cost_estimated"] = y.CostEstimated
+	}
+	return out
 }
 
 // recentTanks is how many measured tanks the home page's small chart shows.
@@ -114,23 +170,13 @@ func (s *Server) handleDashboard(w http.ResponseWriter, r *http.Request) {
 		idx[m] = months[i]
 	}
 
-	type ytd struct {
-		FuelCents, ServiceCents, UpgradeCents int64
-		ExpenseCents                          int64
-		Volume, Liters                        float64
-		FillUps                               int
-		PriceSum                              float64 // per the user's volume unit
-		DistanceKm                            float64
-		// Cost per distance counts only vehicles with fill-ups and distance
-		// this year, so that one without fuel does not distort it.
-		CostKm              float64
-		CostFuel, CostOther int64
-		Estimated           bool
-		CostEstimated       bool
-		NoFuel              bool
-	}
-	y := ytd{NoFuel: true}
-	yearStart := time.Date(now.Year(), 1, 1, 0, 0, 0, 0, loc)
+	// The sums are made twice: for the calendar year, which reports and the
+	// API's ytd keep meaning, and for the months the chart shows.
+	thisYear := newSpend(time.Date(now.Year(), 1, 1, 0, 0, 0, 0, loc),
+		func(month string) bool { return strings.HasPrefix(month, year+"-") })
+	lastYear := newSpend(time.Date(now.Year(), now.Month()-11, 1, 0, 0, 0, 0, loc),
+		func(month string) bool { return idx[month] != nil })
+	periods := []*spend{thisYear, lastYear}
 	var stats []vehicleStats
 	var allSegKm, allSegLiters float64
 
@@ -148,9 +194,9 @@ func (s *Server) handleDashboard(w http.ResponseWriter, r *http.Request) {
 		var fuelCents, svcCents, upgCents, expCents int64
 		minOdo, maxOdo := int64(-1), int64(-1)
 		var readings []report.Reading
-		var yearFuel, yearOther int64
-		filled := false
-		var tripThisYear float64
+		for _, y := range periods {
+			y.fuel, y.other, y.trip, y.filled = 0, 0, 0, false
+		}
 		var lastEntry *int64
 		entered := func(t time.Time) {
 			// A day of leeway, so a phone's fast clock doesn't hide a fill-up.
@@ -189,17 +235,20 @@ func (s *Server) handleDashboard(w http.ResponseWriter, r *http.Request) {
 				b.FuelCents += l.TotalCostCents
 				b.Volume += units.LitersTo(units.MilliToLiters(l.VolumeMilli, l.VolumeUnit), u.VolumeUnit)
 			}
-			if t.Year() == now.Year() {
+			for _, y := range periods {
+				if !y.in(t.Format("2006-01")) {
+					continue
+				}
 				y.FuelCents += l.TotalCostCents
-				yearFuel += l.TotalCostCents
-				filled = true
+				y.fuel += l.TotalCostCents
+				y.filled = true
 				y.Liters += units.MilliToLiters(l.VolumeMilli, l.VolumeUnit)
 				y.FillUps++
 				// Each fill's price is per the unit it was logged in.
 				y.PriceSum += float64(l.PricePerUnitMills) / 1000 /
 					units.MilliToLiters(1000, l.VolumeUnit) / units.LitersTo(1, u.VolumeUnit)
 				if l.TripDistanceTenths != nil {
-					tripThisYear += float64(*l.TripDistanceTenths) / 10
+					y.trip += float64(*l.TripDistanceTenths) / 10
 				}
 			}
 		}
@@ -214,9 +263,11 @@ func (s *Server) handleDashboard(w http.ResponseWriter, r *http.Request) {
 			if b := idx[sv.ServiceDate[:7]]; b != nil {
 				b.ServiceCents += sv.CostCents
 			}
-			if sv.ServiceDate[:4] == year {
-				y.ServiceCents += sv.CostCents
-				yearOther += sv.CostCents
+			for _, y := range periods {
+				if y.in(sv.ServiceDate[:7]) {
+					y.ServiceCents += sv.CostCents
+					y.other += sv.CostCents
+				}
 			}
 		}
 		for _, ug := range upgs {
@@ -239,8 +290,10 @@ func (s *Server) handleDashboard(w http.ResponseWriter, r *http.Request) {
 			if b := idx[d[:7]]; b != nil {
 				b.UpgradeCents += *ug.CostCents
 			}
-			if d[:4] == year {
-				y.UpgradeCents += *ug.CostCents
+			for _, y := range periods {
+				if y.in(d[:7]) {
+					y.UpgradeCents += *ug.CostCents
+				}
 			}
 		}
 		for _, ex := range exps {
@@ -256,9 +309,11 @@ func (s *Server) handleDashboard(w http.ResponseWriter, r *http.Request) {
 			if b := idx[ex.ExpenseDate[:7]]; b != nil {
 				b.ExpenseCents += ex.AmountCents
 			}
-			if ex.ExpenseDate[:4] == year {
-				y.ExpenseCents += ex.AmountCents
-				yearOther += ex.AmountCents
+			for _, y := range periods {
+				if y.in(ex.ExpenseDate[:7]) {
+					y.ExpenseCents += ex.AmountCents
+					y.other += ex.AmountCents
+				}
 			}
 		}
 		// Span covered by actual records. The purchase odometer is left out so
@@ -285,23 +340,25 @@ func (s *Server) handleDashboard(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 
-		// Distance driven this year, by the same rule as reports.
-		var km float64
-		delta, estimated, ok := report.Driven(readings, yearStart,
-			func(t time.Time) bool { return t.Year() == now.Year() })
-		if ok {
-			km = units.ToKm(delta, veh.OdometerUnit)
-		} else if tripThisYear > 0 {
-			km = units.ToKm(tripThisYear, veh.OdometerUnit)
-		}
-		y.DistanceKm += km
-		y.Estimated = y.Estimated || estimated
-		y.NoFuel = y.NoFuel && !filled
-		if filled && km > 0 {
-			y.CostKm += km
-			y.CostFuel += yearFuel
-			y.CostOther += yearOther
-			y.CostEstimated = y.CostEstimated || estimated
+		// Distance driven in each period, by the same rule as reports.
+		for _, y := range periods {
+			var km float64
+			delta, estimated, ok := report.Driven(readings, y.start,
+				func(t time.Time) bool { return y.in(t.In(loc).Format("2006-01")) })
+			if ok {
+				km = units.ToKm(delta, veh.OdometerUnit)
+			} else if y.trip > 0 {
+				km = units.ToKm(y.trip, veh.OdometerUnit)
+			}
+			y.DistanceKm += km
+			y.Estimated = y.Estimated || estimated
+			y.NoFuel = y.NoFuel && !y.filled
+			if y.filled && km > 0 {
+				y.CostKm += km
+				y.CostFuel += y.fuel
+				y.CostOther += y.other
+				y.CostEstimated = y.CostEstimated || estimated
+			}
 		}
 
 		vs := vehicleStats{VehicleID: veh.ID, Name: vehicleName(veh), OdometerUnit: veh.OdometerUnit, Access: av.Level.String(),
@@ -340,29 +397,10 @@ func (s *Server) handleDashboard(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	ytdOut := map[string]any{
-		"year":          now.Year(),
-		"fuel_cents":    y.FuelCents,
-		"service_cents": y.ServiceCents,
-		"upgrade_cents": y.UpgradeCents,
-		"expense_cents": y.ExpenseCents,
-		"total_cents":   y.FuelCents + y.ServiceCents + y.UpgradeCents + y.ExpenseCents,
-		"fill_ups":      y.FillUps,
-		"volume":        units.LitersTo(y.Liters, u.VolumeUnit),
-		"distance":      units.FromKm(y.DistanceKm, u.DistanceUnit),
-	}
-	if y.FillUps > 0 {
-		ytdOut["avg_price_per_unit"] = y.PriceSum / float64(y.FillUps)
-	}
-	ytdOut["distance_estimated"] = y.Estimated
-	ytdOut["no_fuel"] = y.NoFuel
-	if d := units.FromKm(y.CostKm, u.DistanceUnit); d > 0 {
-		// Running cost: fuel, service and other expenses. Upgrades are
-		// optional spending and stay out (see docs/DECISIONS.md).
-		ytdOut["cost_per_distance"] = float64(y.CostFuel+y.CostOther) / 100 / d
-		ytdOut["fuel_cost_per_distance"] = float64(y.CostFuel) / 100 / d
-		ytdOut["cost_estimated"] = y.CostEstimated
-	}
+	ytdOut := thisYear.json(u)
+	ytdOut["year"] = now.Year()
+	lastOut := lastYear.json(u)
+	lastOut["from"] = lastYear.start.Format(time.DateOnly)
 	var overall *float64
 	if e, ok := units.Economy(allSegKm, allSegLiters, u.EconomyUnit); ok {
 		overall = &e
@@ -412,6 +450,7 @@ func (s *Server) handleDashboard(w http.ResponseWriter, r *http.Request) {
 			"distance": u.DistanceUnit, "volume": u.VolumeUnit, "economy": u.EconomyUnit, "currency": u.Currency,
 		},
 		"ytd":             ytdOut,
+		"last_12_months":  lastOut,
 		"overall_economy": overall,
 		"vehicles":        stats,
 		"months":          months,

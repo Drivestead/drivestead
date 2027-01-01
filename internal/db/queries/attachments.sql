@@ -42,6 +42,15 @@ UPDATE attachments SET is_cover = 1
 WHERE id = @id AND user_id = @user_id AND kind = 'photo'
   AND service_record_id IS NULL AND upgrade_id IS NULL AND expense_id IS NULL AND fuel_log_id IS NULL AND issue_id IS NULL;
 
+-- name: SetFirstCover :execrows
+-- A vehicle's own photo becomes its cover when it has none. One statement, so
+-- it never replaces a cover, however uploads overlap.
+UPDATE attachments SET is_cover = 1
+WHERE attachments.id = @id AND attachments.user_id = @user_id AND attachments.kind = 'photo'
+  AND attachments.service_record_id IS NULL AND attachments.upgrade_id IS NULL AND attachments.expense_id IS NULL
+  AND attachments.fuel_log_id IS NULL AND attachments.issue_id IS NULL
+  AND NOT EXISTS (SELECT 1 FROM attachments c WHERE c.vehicle_id = attachments.vehicle_id AND c.is_cover = 1);
+
 -- name: CoverForVehicles :many
 SELECT id, vehicle_id FROM attachments WHERE user_id = ? AND is_cover = 1;
 
