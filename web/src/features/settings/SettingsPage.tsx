@@ -815,7 +815,9 @@ function PreferencesCard() {
   /** A list or checkbox: saved as it changes. */
   const picked = (box: PrefsBox, what: string, k: keyof PrefsValues) =>
     register(k, { onChange: () => save(box, what, { [k]: getValues(k) }) });
-  const note = (box: PrefsBox) => status?.box === box && status.state === "saved" &&
+  // Fields with a line of their own say it there; the box's heading says it for the rest.
+  const ownLine: (keyof PrefsValues)[] = ["currency", "distance_unit", "economy_unit", "fuel_tracking", "home_vehicles", "reminder_lead_days", "reminder_lead_distance", "reminder_overdue_days", "reminder_overdue_distance", "timezone", "volume_unit"];
+  const note = (box: PrefsBox) => status?.box === box && status.state === "saved" && !status.keys.every((k) => ownLine.includes(k)) &&
     <span aria-hidden className="flex items-center gap-1 text-sm font-medium text-success"><Check className="size-4" />Saved</span>;
   /** Under the field just changed, where it is in view; otherwise its usual hint. */
   const hint = (k: keyof PrefsValues, text?: string) => (status?.state === "saved" && status.keys.includes(k)
