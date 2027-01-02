@@ -175,10 +175,10 @@ export function PasswordForm({ remember, rememberBox, onDone, onMFA, username }:
     <form onSubmit={submit} className="grid gap-4" noValidate>
       {err && <ErrorBox error={new Error(err)} />}
       <Field label="Username" htmlFor="username" error={formState.errors.username?.message}>
-        <Input id="username" autoComplete="username" autoCapitalize="none" autoFocus {...register("username", { required: "Enter your username" })} />
+        <Input id="username" autoComplete="username" autoCapitalize="none" autoFocus={!username} {...register("username", { required: "Enter your username" })} />
       </Field>
       <Field label="Password" htmlFor="password" error={formState.errors.password?.message}>
-        <Input id="password" type="password" autoComplete="current-password" {...register("password", { required: "Enter your password" })} />
+        <Input id="password" type="password" autoComplete="current-password" autoFocus={!!username} {...register("password", { required: "Enter your password" })} />
       </Field>
       {rememberBox}
       <Button type="submit" size="lg" disabled={formState.isSubmitting}><LogIn /> Sign in</Button>

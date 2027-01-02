@@ -294,7 +294,7 @@ function SMTPForm({ settings }: { settings: SystemSettings["smtp"] }) {
               </Select>
             </Field>
           </div>
-          {mode === "none" && <Notice className="border-warning/50">Without TLS, messages and the SMTP password cross the network in clear text. Use this only for a relay on a trusted local network.</Notice>}
+          {mode === "none" && <Notice className="border border-warning/50">Without TLS, messages and the SMTP password cross the network in clear text. Use this only for a relay on a trusted local network.</Notice>}
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Username" htmlFor="s_user"><Input id="s_user" autoComplete="off" {...register("username")} /></Field>
             <Field label="Password" htmlFor="s_pw" hint={settings.password_set ? "A password is stored (encrypted). Leave blank to keep it." : "Stored encrypted at rest."}>
@@ -305,7 +305,7 @@ function SMTPForm({ settings }: { settings: SystemSettings["smtp"] }) {
           </div>
           {settings.password_set && <Checkbox label="Remove the stored password" {...register("clear_password")} />}
           <Checkbox label="Skip certificate verification (self-signed relay)" {...register("skip_verify")} />
-          {skip && <Notice className="border-warning/50">Skipping verification lets anyone on the network path impersonate your mail server and read the password. Prefer adding a proper certificate.</Notice>}
+          {skip && <Notice className="border border-warning/50">Skipping verification lets anyone on the network path impersonate your mail server and read the password. Prefer adding a proper certificate.</Notice>}
           <Button type="submit" disabled={formState.isSubmitting} className="justify-self-start">Save email settings</Button>
         </form>
       </TitledBox>
@@ -574,7 +574,7 @@ function LocalBackupsCard({ st }: { st: BackupState }) {
           {st.running ? <Loader2 className="animate-spin" /> : <Archive />} {st.running ? "Backing up…" : "Back up now"}
         </Button>}>
       <div className="grid gap-3 text-sm">
-        {st.warning && <Notice className="border-warning/50"><span className="font-medium">Backup location: </span>{st.warning}</Notice>}
+        {st.warning && <Notice className="border border-warning/50"><span className="font-medium">Backup location: </span>{st.warning}</Notice>}
         <ErrorBox error={err} />
         <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
           <div><dt className="text-muted-foreground">Folder</dt><dd className="font-mono text-xs break-all">{st.dir}</dd></div>
@@ -860,7 +860,7 @@ function BackupScheduleCard({ st }: { st: BackupState }) {
             <Checkbox label="Encrypt backups with a passphrase (age)" {...register("encrypt")} />
             {encrypt && (
               <>
-                <Notice className="border-warning/50">
+                <Notice className="border border-warning/50">
                   Backups hold every user's data, password hashes, two-factor secrets and the key for stored secrets. Encryption protects copies that leave
                   this server. The passphrase is stored (encrypted) so scheduled backups can use it, so it doesn't protect against someone who already has the data volume.
                   <span className="font-medium"> Keep the passphrase in your password manager: without it, encrypted backups can't be restored.</span>
@@ -998,7 +998,7 @@ function CloudSettings({ st }: { st: CloudState }) {
           </dl>
         )}
         {s.enabled && !s.passphrase_confirmed && (
-          <Notice className="border-warning/50">
+          <Notice className="border border-warning/50">
             The backup passphrase changed, so uploads are stopped. Save it outside this server, tick the box in the settings below and save.
           </Notice>
         )}
@@ -1009,7 +1009,7 @@ function CloudSettings({ st }: { st: CloudState }) {
           </div>
         )}
         {x.not_deleted_why && (
-          <Notice className="border-warning/50">
+          <Notice className="border border-warning/50">
             {x.not_deleted > 0 ? `${x.not_deleted} old cloud copies couldn't be deleted` : "Old cloud copies couldn't be cleared"}: {x.not_deleted_why}.
             With Object Lock this is expected; a lifecycle rule on the bucket can remove them once the lock ends.
           </Notice>
@@ -1200,7 +1200,7 @@ function OnDemandBackupCards() {
             Makes a backup on the fly and downloads it without saving it on the server: one <code>.tar.gz</code> file with the database (all users),
             uploaded photos and receipts, remembered stations and grades, settings, and the encryption key for stored secrets.
           </p>
-          <Notice className="border-warning/50">
+          <Notice className="border border-warning/50">
             Treat backups like a password vault: they contain every user's data and the key that decrypts SMTP and two-factor secrets.
             Store them encrypted.
           </Notice>
