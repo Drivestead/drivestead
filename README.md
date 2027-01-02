@@ -40,7 +40,7 @@
 - **Yours to keep.** One container, one data folder, optional encrypted backups, CSV export, and imports from Fuelly, LubeLogger or any CSV.
 - **Locked down by default.** No open sign-up, two-factor and passkeys, optional single sign-on, and a non-root, read-only container.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/home-dark.webp"><img src="docs/images/home-light.webp" alt="Home page with the odometer and economy of two sample vehicles, the next service due, an expiring document and the spending for the year" width="100%"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/home-dark.webp"><img src="docs/images/home-light.webp" alt="Home page with the odometer and economy of two sample vehicles, the next service due, an expiring document and the last 12 months of spending" width="100%"></picture>
 
 <table>
   <tr>
