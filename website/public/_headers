@@ -1,0 +1,26 @@
+# Response headers on Cloudflare Pages. Keep them in step with ../Caddyfile.
+/*
+  Content-Security-Policy: default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self' https://static.cloudflareinsights.com; connect-src https://cloudflareinsights.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Strict-Transport-Security: max-age=31536000
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: no-referrer
+  Permissions-Policy: camera=(), geolocation=(), microphone=(), payment=(), usb=()
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Resource-Policy: same-origin
+  # no-transform stops Cloudflare from injecting an analytics script that would
+  # skip the consent question. Rules here can't see ?v=, so browsers check every
+  # file again; an unchanged one costs a short "304 Not Modified".
+  Cache-Control: public, no-cache, no-transform
+  ! Access-Control-Allow-Origin
+
+# The link preview image may be shown by other sites; nothing else may.
+/img/social.png
+  ! Cross-Origin-Resource-Policy
+  Cross-Origin-Resource-Policy: cross-origin
+
+# Keep the pages.dev addresses out of search engines.
+https://:project.pages.dev/*
+  X-Robots-Tag: noindex
+https://:version.:project.pages.dev/*
+  X-Robots-Tag: noindex
