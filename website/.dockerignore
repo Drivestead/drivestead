@@ -2,3 +2,5 @@
 !Caddyfile
 !version.sh
 !public/**
+# Only for Cloudflare Pages; Caddy would serve it as a page.
+public/_headers

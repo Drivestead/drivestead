@@ -3,7 +3,32 @@
 A static page and a privacy notice: hand-written HTML and CSS, no cookies, and
 three small scripts: one asks about analytics, one opens the quick start pop-up
 and one copies its commands. Nothing is requested from anyone
-else unless the visitor accepts. Caddy serves it from its own small container.
+else unless the visitor accepts. It can run on Cloudflare Pages or in its own
+small Caddy container.
+
+## On Cloudflare Pages
+
+Connect the repository as a **Pages** project with these settings:
+
+| Setting | Value |
+|---|---|
+| Production branch | `website` |
+| Framework preset | None |
+| Root directory | `website` |
+| Build command | `sh version.sh public` |
+| Build output directory | `public` |
+| Preview branches | None |
+
+The site changes only when the `website` branch moves forward to `main`. Move it
+after a release is published, because the quick start downloads from its tag.
+
+`public/_headers` sets the security headers. When you change one, change
+`Caddyfile` too. Leave **Web Analytics** off in the Pages project: it writes the
+script into the pages, which would ignore the visitor's choice.
+
+Pages redirects `/privacy.html` to `/privacy`; links to either work.
+
+## In a container
 
 ```sh
 docker compose up -d --build      # serves on 127.0.0.1:8081
@@ -55,13 +80,14 @@ The tests block all outside traffic, check what the pages try to request, and co
 
 ## Caching
 
-The image build adds a content hash to each asset address (`version.sh`), so a
-deploy needs no cache purge. Edit the files in `public/` as usual.
+Both builds add a content hash to each asset address (`version.sh`), so a deploy
+needs no cache purge. Edit the files in `public/` as usual.
 
 ## Editing
 
-The pages are in `public/`. The Content Security Policy in `Caddyfile` blocks
-inline styles and scripts, and any other site except Cloudflare's analytics.
+The pages are in `public/`. The Content Security Policy in `Caddyfile` and
+`_headers` blocks inline styles and scripts, and any other site except
+Cloudflare's analytics.
 
 The images in `public/shots/` are screenshots of a local instance filled with
 made-up data, in light and dark. Never use screenshots of a real instance.
