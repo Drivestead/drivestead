@@ -61,7 +61,7 @@
 
 ```sh
 mkdir drivestead && cd drivestead
-R=https://raw.githubusercontent.com/Drivestead/drivestead/v0.4.0
+R=https://raw.githubusercontent.com/Drivestead/drivestead/v0.4.1
 curl -fsSLO --retry 3 $R/compose.yaml
 curl -fsSL --retry 3 -o .env $R/.env.example
 # edit .env: set DRIVESTEAD_BASE_URL and DRIVESTEAD_TRUSTED_PROXIES

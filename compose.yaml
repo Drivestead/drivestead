@@ -20,7 +20,9 @@ services:
     container_name: drivestead
     restart: unless-stopped # also re-applies a staged restore after the app exits
     environment:
-      DRIVESTEAD_BASE_URL: ${DRIVESTEAD_BASE_URL:-${VET_BASE_URL:?set DRIVESTEAD_BASE_URL, e.g. https://drivestead.example.com}}
+      # Required. Without it the app stops and says so in its log. Do not use ":?" inside a
+      # default here: Compose 2.40 and older then demand the old VET_ name as well.
+      DRIVESTEAD_BASE_URL: ${DRIVESTEAD_BASE_URL:-${VET_BASE_URL:-}}
       DRIVESTEAD_TRUSTED_PROXIES: ${DRIVESTEAD_TRUSTED_PROXIES:-${VET_TRUSTED_PROXIES:-}}
       DRIVESTEAD_CLIENT_IP_HEADER: ${DRIVESTEAD_CLIENT_IP_HEADER:-${VET_CLIENT_IP_HEADER:-}}
       DRIVESTEAD_LOG_LEVEL: ${DRIVESTEAD_LOG_LEVEL:-${VET_LOG_LEVEL:-info}}
