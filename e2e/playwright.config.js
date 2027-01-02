@@ -4,6 +4,8 @@ const { defineConfig, devices } = require("@playwright/test");
 
 // One screen size per run: run.sh starts a fresh, empty Drivestead for each.
 const phone = process.env.E2E_VIEWPORT === "phone";
+// "webkit" is the engine behind Safari; not the same as a real iPhone, but close.
+const webkit = process.env.E2E_BROWSER === "webkit";
 
 module.exports = defineConfig({
   testDir: "./tests",
@@ -19,11 +21,12 @@ module.exports = defineConfig({
   reporter: [["list"]],
   use: {
     baseURL: process.env.E2E_BASE_URL || "http://localhost:8080",
-    ...(phone ? devices["Pixel 7"] : { viewport: { width: 1280, height: 800 } }),
+    ...(phone ? devices[webkit ? "iPhone 14" : "Pixel 7"] : { viewport: { width: 1280, height: 800 } }),
+    browserName: webkit ? "webkit" : "chromium",
     actionTimeout: 20_000,
     // Video and traces cost too much memory and CPU here.
     trace: "off",
     video: "off",
-    launchOptions: process.env.E2E_CHROMIUM ? { executablePath: process.env.E2E_CHROMIUM } : {},
+    launchOptions: !webkit && process.env.E2E_CHROMIUM ? { executablePath: process.env.E2E_CHROMIUM } : {},
   },
 });
