@@ -19,6 +19,9 @@ const PRIVATE = "2018 Testmake Privatecar";
 
 test.describe.configure({ mode: "serial" });
 
+// Safari's engine. Two limits of the test tool there: it cannot fake a server answer for a
+// page with a service worker, and a screenshot of the app trips its CSP.
+const webkit = process.env.E2E_BROWSER === "webkit";
 /** @type {import("@playwright/test").BrowserContext} */
 let context;
 /** @type {import("@playwright/test").Page} */
@@ -51,6 +54,8 @@ async function signIn(p, who) {
   await p.getByLabel("Password", { exact: true }).fill(who.password);
   await p.getByRole("button", { name: "Sign in", exact: true }).click();
   await expectSignedIn(p);
+  // WebKit can still be on its way home, which would cut off the test's next page.
+  if (webkit) await p.waitForURL("/");
 }
 
 /** Phones keep "Sign out" and the less used pages in the header's menu. @param {import("@playwright/test").Page} p */
@@ -106,6 +111,16 @@ async function newContext(browser, options) {
 async function offline(p, off) {
   await p.context().setOffline(off);
   await p.evaluate((type) => { window.dispatchEvent(new Event(type)); }, off ? "offline" : "online");
+}
+
+/** A real image of a sensible size, drawn on a blank page: a screenshot of the app
+ * makes WebKit add a style, which the app's CSP refuses. */
+async function picture() {
+  const p = await context.newPage();
+  await p.setContent('<body style="background: linear-gradient(45deg, navy, gold); height: 100vh">');
+  const png = await p.screenshot();
+  await p.close();
+  return png;
 }
 
 const dialog = () => page.getByRole("dialog");
@@ -282,6 +297,7 @@ test("home says which address it is connected to", async ({ baseURL }) => {
 });
 
 test("installed app: pulling down refreshes the data, not the page", async () => {
+  test.skip(webkit, "sends touches through Chromium's debugging protocol");
   test.skip(!phone, "phones only");
   const p = await context.newPage();
   try {
@@ -393,6 +409,7 @@ test("changing the vehicle on Home keeps the page in place", async () => {
   await expect(filter).toBeFocused();
   await page.unroute("**/api/dashboard?vehicle_id=*");
   // A failed request leaves the filter in place too, to choose again.
+  if (webkit) return; // the failure can't be faked here
   await page.route("**/api/dashboard?vehicle_id=*", (route) => route.fulfill({ status: 404, json: { error: "Not found" } }));
   await filter.selectOption({ index: 2 });
   await expect(page.getByRole("heading", { name: "Spending", exact: true })).toBeVisible();
@@ -416,8 +433,7 @@ test("a tab left open during an update loads the new version", async ({ browser 
 });
 
 test("upload a vehicle photo", async () => {
-  // A real image of a sensible size: a picture of the current screen.
-  const png = await page.screenshot();
+  const png = await picture();
   await openVehicle("Photos");
   await page.locator('input[type="file"]:not([capture])').first()
     .setInputFiles({ name: "car.png", mimeType: "image/png", buffer: png });
@@ -428,7 +444,7 @@ test("upload a vehicle photo", async () => {
 });
 
 test("add a document with a file", async () => {
-  const png = await page.screenshot();
+  const png = await picture();
   await openVehicle("Documents");
   await page.getByRole("button", { name: "Add document" }).first().click();
   await dialog().locator('input[type="file"]:not([capture])')
@@ -655,7 +671,7 @@ test("issues: note one with a photo, and close it with a service", async () => {
   await expect(dialog().getByText("Enter what is wrong")).toBeVisible();
   await dialog().getByLabel("What is wrong").fill("E2E squeak");
   await dialog().getByLabel("Priority").selectOption("high");
-  await dialog().getByLabel("Photos").setInputFiles({ name: "squeak.png", mimeType: "image/png", buffer: await page.screenshot() });
+  await dialog().getByLabel("Photos").setInputFiles({ name: "squeak.png", mimeType: "image/png", buffer: await picture() });
   await dialog().getByRole("button", { name: "Add issue" }).click();
   await expect(dialog()).toBeHidden();
   await expect(page.getByRole("button", { name: "View photo of E2E squeak" })).toBeVisible();
@@ -821,7 +837,8 @@ test("notification settings", async () => {
   // Turning them on needs a real push service, which this run can't reach.
   await page.goto("/settings");
   await tab("Preferences").click();
-  await expect(page.getByRole("button", { name: "Turn on notifications" })).toBeEnabled();
+  // iPhone Safari offers push only to the app added to the Home Screen.
+  if (!(webkit && phone)) await expect(page.getByRole("button", { name: "Turn on notifications" })).toBeEnabled();
   // Each tick is saved at once.
   const box = page.getByLabel("Warranty ending by push");
   await expect(box).toBeChecked();
@@ -834,6 +851,7 @@ test("notification settings", async () => {
 });
 
 test("add a passkey and sign in with it", async () => {
+  test.skip(webkit, "needs Chromium's pretend fingerprint reader");
   // A pretend fingerprint reader built into Chromium.
   const cdp = await context.newCDPSession(page);
   await cdp.send("WebAuthn.enable");
@@ -870,6 +888,7 @@ test("add a passkey and sign in with it", async () => {
 });
 
 test("sign out other devices and remove a passkey, with the password", async ({ browser }, info) => {
+  test.skip(webkit, "uses the passkey made above, which needs Chromium");
   const other = await newContext(browser, info.project.use);
   try {
     const p = await other.newPage();
@@ -939,7 +958,8 @@ test("change a username and password in their own windows", async ({ browser }, 
 
 test("a highlight color is saved with the account", async ({ browser }, info) => {
   const shown = (/** @type {import("@playwright/test").Page} */ p) => p.evaluate(() => document.documentElement.dataset.accent);
-  const other = await newContext(browser, info.project.use);
+  // This test fakes a failed save, see webkit above.
+  const other = await newContext(browser, { ...info.project.use, ...(webkit ? { serviceWorkers: /** @type {const} */ ("block") } : {}) });
   try {
     const p = await other.newPage();
     watch(p);

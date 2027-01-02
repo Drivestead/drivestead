@@ -7,6 +7,8 @@
 #   ./e2e/run.sh IMAGE        test another image
 #   ./e2e/run.sh --purge      delete the test-runner image to free disk
 #
+#   E2E_BROWSER=webkit ./e2e/run.sh IMAGE    the same in WebKit, Safari's engine
+#
 # Safe next to a live instance:
 #   - the throwaway Drivestead keeps /data and /backups in memory (tmpfs), mounts
 #     nothing from the host, gets no secrets and no SMTP settings;
@@ -120,6 +122,10 @@ rm -rf "$RESULTS"
 STATUS=0
 SUMMARY=()
 
+# WebKit drops Secure cookies on plain http://localhost; Chromium keeps them.
+BROWSER_ENV=()
+[ "${E2E_BROWSER:-}" != webkit ] || BROWSER_ENV=(-e DRIVESTEAD_COOKIE_SECURE=false)
+
 run_size() {
   local viewport="$1" token="" rc out app_peak runner_peak
   out="$RESULTS/$viewport"
@@ -139,6 +145,7 @@ run_size() {
     -e DRIVESTEAD_BASE_URL=http://localhost:8080 \
     -e DRIVESTEAD_BACKUP_DIR=/backups \
     -e GOMEMLIMIT=200MiB \
+    "${BROWSER_ENV[@]}" \
     "$IMAGE" >/dev/null || return 1
 
   for _ in $(seq 1 60); do
@@ -161,6 +168,7 @@ run_size() {
     --network "container:$APP" --init "${LIMITS[@]}" \
     --memory "$RUNNER_MEM" --memory-swap "$RUNNER_MEM" --cpus 0.8 --pids-limit 512 \
     -e E2E_VIEWPORT="$viewport" \
+    -e E2E_BROWSER="${E2E_BROWSER:-chromium}" \
     -e E2E_SETUP_TOKEN="$token" \
     "$RUNNER_IMAGE" sh -c '
       timeout '"$RUN_SECONDS"' npx --no-install playwright test
