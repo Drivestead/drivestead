@@ -2,6 +2,14 @@
 
 All notable changes to this project are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.4.1] - 2027-01-01
+
+No database changes and no app changes. To get the fix, download `compose.yaml` again.
+
+### Fixed
+
+- The quick start failed on Docker Compose 2.40 and older with `required variable VET_BASE_URL is missing a value`, although `DRIVESTEAD_BASE_URL` was set. If the address is missing altogether, the app now says so in its log and does not start.
+
 ## [0.4.0] - 2027-01-01
 
 **Upgrading from 0.3.0:** back up first. Seven database migrations (0026 to 0032) run on start; they only add columns, tables and triggers. From this version on, the app makes that backup itself (see below), so the first start takes a little longer. While it works, `/healthz` answers and `/readyz` does not: a script that waits for the app should ask `/readyz`.
