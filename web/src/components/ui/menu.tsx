@@ -25,7 +25,7 @@ export function More({ label = "More", name, children, className }: { label?: st
       </Button>
       {open && (
         <div id={id} onClick={() => setOpen(false)}
-          className="absolute right-0 z-20 mt-1 grid min-w-48 gap-1 rounded-md border bg-card p-1 text-card-foreground shadow-lg [&>*]:w-full [&>*]:justify-start">
+          className="absolute right-0 z-20 mt-1 grid min-w-48 gap-1 rounded-md border bg-card p-1 text-card-foreground shadow-lg [&>*]:w-full [&>*]:justify-start [&>*]:border-transparent">
           {children}
         </div>
       )}
